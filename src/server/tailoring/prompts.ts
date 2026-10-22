@@ -106,19 +106,22 @@ function briefFor(profile: ProfileSnapshot, budget: number, spec: TemplateSpec, 
   const totalBullets = Math.max(f.experience.length, Math.floor((lines - overhead) / 1.85));
   const weights = f.experience.map((_, i) => [5, 3, 2][i] ?? 1.2);
   const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  // Two pages leave room for the full story of the main roles; the fitter folds it back to one page when that reads better.
+  const cap = budget === 1 ? [6, 5] : [8, 6];
   const perRole = f.experience.map((e, i) => {
     const available = Math.max(1, e.highlights.length);
     const floor = Math.min(available, i === 0 ? 3 : i === 1 ? 2 : 1);
-    const max = Math.max(floor, Math.min(available, Math.round((totalBullets * weights[i]!) / sum) + (i === 0 ? 1 : 0), i === 0 ? 6 : 5));
+    const max = Math.max(floor, Math.min(available, Math.round((totalBullets * weights[i]!) / sum) + (i === 0 ? 1 : 0), i === 0 ? cap[0]! : cap[1]!));
     return { ref: e.id, label: `${e.title} at ${e.employer}`, min: Math.min(floor, max), max };
   });
+  const projectBullets = budget === 1 ? (f.projects.length ? 2 : 0) : Math.min(f.projects.length, 3) * 2;
   return {
     pages: budget,
     paper,
     charsPerBulletLine,
     maxBulletChars: Math.floor(charsPerBulletLine * 1.9),
     // No more than the evidence can carry (plus a project or two).
-    totalBullets: Math.min(totalBullets, perRole.reduce((s, r) => s + r.max, 0) + (f.projects.length ? 2 : 0)),
+    totalBullets: Math.min(totalBullets, perRole.reduce((s, r) => s + r.max, 0) + projectBullets),
     perRole,
     summary: budget === 1 ? { sentences: '2-3', maxWords: 55 } : { sentences: '3', maxWords: 70 },
     headlineMaxChars: Math.min(75, Math.floor(((width / charW) * spec.size.body) / spec.size.headline) - 10),
@@ -128,16 +131,20 @@ function briefFor(profile: ProfileSnapshot, budget: number, spec: TemplateSpec, 
 }
 
 function briefText(b: ResumeBrief): string {
-  const pages = b.pages === 1 ? 'one page' : 'two pages at most (fill the second page at least a third, or stay on one)';
+  const paper = b.paper === 'a4' ? 'A4' : 'US Letter';
   return [
-    `- Page budget: ${pages}, ${b.paper === 'a4' ? 'A4' : 'US Letter'}. The application cuts the lowest-relevance bullets if the resume runs long, so plan to fit.`,
-    `- Bullets in total: about ${b.totalBullets} across all roles and projects.`,
+    b.pages === 1
+      ? `- Page budget: one page, ${paper}. The application cuts the lowest-relevance bullets if the resume runs long, so plan to fit.`
+      : `- Length: one or two pages, ${paper}; the application sets the page count from what you write. Include every bullet the evidence supports that genuinely strengthens this application, up to the limits below, and rate relevance honestly. A second page is kept only when it is well filled; otherwise the lowest-relevance bullets are cut to keep one full page. Never pad to reach a second page.`,
+    `- Bullets in total: ${b.pages === 1 ? 'about' : 'at most'} ${b.totalBullets} across all roles and projects.`,
     `- Bullets per role: ${b.perRole.map((r) => `${r.ref} (${r.label}) ${r.min === r.max ? r.min : `${r.min}-${r.max}`}`).join('; ')}. Fewer when the evidence is thin — never pad.`,
     `- Each bullet: one line holds about ${b.charsPerBulletLine} characters; keep every bullet under ${b.maxBulletChars} characters (two lines).`,
     `- Summary: ${b.summary.sentences} sentences, at most ${b.summary.maxWords} words.`,
     `- Headline: one line, at most ${b.headlineMaxChars} characters.`,
     `- Skills: ${b.skillGroups} groups of at most ${b.maxSkillsPerGroup} items.`,
-    '- Projects: only when they add evidence the roles do not; they are cut first when space is short.',
+    b.pages === 1
+      ? '- Projects: only when they add evidence the roles do not; they are cut first when space is short.'
+      : '- Projects: include those that add evidence the roles do not (one or two bullets each); they are cut first when space is short.',
   ].join('\n');
 }
 

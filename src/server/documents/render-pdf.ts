@@ -229,7 +229,13 @@ interface Block {
   rows: Row[];
   after: number;
   keepWithNext: boolean;
+  /** `keepWithNext` is a preference: pagination may break it rather than leave a large gap at the foot of a page. */
+  softKeep?: boolean;
   splittable: boolean;
+  /** Painted above this block when it opens a page, so a role that runs over the break is labelled ("… (continued)"). */
+  continuation?: Block;
+  /** Headings stay tight to what follows them when a page is bottom-aligned; a label is added by pagination, not document content. */
+  role?: 'title' | 'entry' | 'label';
 }
 
 function textRows(
@@ -351,7 +357,15 @@ function titleBlock(c: Ctx, id: string, title: string): Block {
       },
     });
   }
-  return { id: `${id}:title`, before: spec.space.sectionBefore, rows, after: spec.sectionTitle.rule ? 0 : Math.max(0, spec.space.afterSectionTitle - 1), keepWithNext: true, splittable: false };
+  return {
+    id: `${id}:title`,
+    before: spec.space.sectionBefore,
+    rows,
+    after: spec.sectionTitle.rule ? 0 : Math.max(0, spec.space.afterSectionTitle - 1),
+    keepWithNext: true,
+    splittable: false,
+    role: 'title',
+  };
 }
 
 function bulletBlock(c: Ctx, id: string, text: string): Block {
@@ -373,11 +387,16 @@ function bulletBlock(c: Ctx, id: string, text: string): Block {
   return { id, before: 0, rows, after: spec.space.bullet, keepWithNext: false, splittable: false };
 }
 
-/** Keep a short list whole; in a longer one, keep the first two and the last two together. */
+/**
+ * Keep a short list whole; in a longer one, keep the first two and the last
+ * two together. Only the first link is firm, so a heading always opens with
+ * two bullets; the others give way when keeping them would leave a gap.
+ */
 function chainBullets(blocks: Block[]): void {
   const n = blocks.length;
   blocks.forEach((b, i) => {
     b.keepWithNext = i < n - 1 && (n <= 3 || i === 0 || i === n - 2);
+    b.softKeep = b.keepWithNext && i > 0;
   });
 }
 
@@ -418,8 +437,36 @@ function entryBlocks(c: Ctx, sectionId: string, e: DocEntry): Block[] {
     }
     rows.push(...subRows);
   }
-  const head: Block = { id: `${sectionId}:${e.id}`, before: spec.space.entryBefore, rows, after: spec.space.afterEntryHead, keepWithNext: e.bullets.length > 0, splittable: false };
-  const bullets = e.bullets.map((b, i) => bulletBlock(c, `${sectionId}:${e.id}:b${i + 1}`, b));
+  const head: Block = {
+    id: `${sectionId}:${e.id}`,
+    before: spec.space.entryBefore,
+    rows,
+    after: spec.space.afterEntryHead,
+    keepWithNext: e.bullets.length > 0,
+    splittable: false,
+    role: 'entry',
+  };
+  // No dates on the label, so a parser never reads it as a second role.
+  const continuation: Block = {
+    id: `${sectionId}:${e.id}:continued`,
+    before: 0,
+    rows: textRows(
+      c,
+      [
+        { text: e.heading, font: F.S, color: spec.color.text },
+        { text: ' (continued)', font: F.I, color: spec.color.muted },
+      ],
+      spec.size.entry,
+      c.x,
+      c.width,
+      { lineGap: spec.space.lineGap },
+    ),
+    after: spec.space.afterEntryHead,
+    keepWithNext: true,
+    splittable: false,
+    role: 'label',
+  };
+  const bullets = e.bullets.map((b, i) => ({ ...bulletBlock(c, `${sectionId}:${e.id}:b${i + 1}`, b), continuation }));
   chainBullets(bullets);
   return [head, ...bullets];
 }
@@ -533,6 +580,8 @@ const rowsHeight = (b: Block, from: number, to: number): number => b.rows.slice(
 function paginate(c: Ctx, blocks: Block[]): Page[] {
   const pages: Page[] = [{ items: [], end: c.top }];
   const pageHeight = c.bottom - c.top;
+  // More empty space than this at the foot of a page is worth breaking a soft link to avoid.
+  const maxGap = 3.5 * lineHeight(c, F.R, c.spec.size.body);
   let y = c.top;
   const page = (): Page => pages[pages.length - 1]!;
   const atTop = (): boolean => page().items.length === 0;
@@ -541,19 +590,24 @@ function paginate(c: Ctx, blocks: Block[]): Page[] {
     y = c.top;
   };
   const place = (b: Block, from: number, to: number): void => {
-    if (from === 0 && !atTop()) y += b.before;
+    if (from === 0 && atTop() && b.continuation) {
+      const label = b.continuation;
+      page().items.push({ block: label, from: 0, to: label.rows.length, y });
+      y += rowsHeight(label, 0, label.rows.length) + label.after;
+    } else if (from === 0 && !atTop()) y += b.before;
     page().items.push({ block: b, from, to, y });
     y += rowsHeight(b, from, to) + (to === b.rows.length ? b.after : 0);
     page().end = y;
   };
+  const labelHeight = (b: Block): number => (b.continuation ? rowsHeight(b.continuation, 0, b.continuation.rows.length) + b.continuation.after : 0);
   const chainHeight = (chain: Block[], top: boolean): number =>
-    chain.reduce((s, b, k) => s + (k === 0 && top ? 0 : b.before) + rowsHeight(b, 0, b.rows.length) + b.after, 0);
+    chain.reduce((s, b, k) => s + (k === 0 && top ? labelHeight(b) : b.before) + rowsHeight(b, 0, b.rows.length) + b.after, 0);
   /** Lay one block down alone, across as many pages as it needs (only for blocks taller than a page). */
   const force = (b: Block): void => {
     let from = 0;
     while (from < b.rows.length) {
       let to = from;
-      const start = from === 0 && !atTop() ? y + b.before : y;
+      const start = from === 0 ? y + (atTop() ? labelHeight(b) : b.before) : y;
       let h = 0;
       while (to < b.rows.length && start + h + b.rows[to]!.h <= c.bottom + EPS) h += b.rows[to++]!.h;
       if (to === from) {
@@ -602,6 +656,17 @@ function paginate(c: Ctx, blocks: Block[]): Page[] {
         continue;
       }
     }
+    // Moving the whole chain on would leave a large gap here: break its last soft link that lets the start fit.
+    if (!atTop() && c.bottom - y > maxGap) {
+      let k = chain.length - 2;
+      while (k >= 0 && !(chain[k]!.softKeep && y + chainHeight(chain.slice(0, k + 1), false) <= c.bottom + EPS)) k--;
+      if (k >= 0) {
+        for (const b of chain.slice(0, k + 1)) place(b, 0, b.rows.length);
+        newPage();
+        i += k + 1;
+        continue;
+      }
+    }
     if (!atTop() && chainHeight(chain, true) <= pageHeight + EPS) {
       newPage();
       continue;
@@ -613,6 +678,38 @@ function paginate(c: Ctx, blocks: Block[]): Page[] {
     i++;
   }
   return pages;
+}
+
+/** Share of a page's slack the space above a block may take: most between sections, least between bullets. */
+const STRETCH = { title: 3, entry: 2, other: 1 } as const;
+
+/**
+ * Bottom-align every page but the last, as a book is set, so a page that ends
+ * early (because the next entry had to stay whole) never leaves a gap at its
+ * foot. The slack goes into the space between sections first, then between
+ * entries, then between bullets, a few points at most per gap, and never
+ * between a heading and what it introduces or inside a block.
+ */
+function justify(c: Ctx, pages: Page[]): void {
+  const perUnit = c.spec.size.body * 0.4;
+  for (const page of pages.slice(0, -1)) {
+    const slack = c.bottom - page.end;
+    if (slack <= EPS) continue;
+    const weights = page.items.map((it, i): number => {
+      const prev = page.items[i - 1]?.block;
+      if (!prev || prev.role || it.from > 0) return 0;
+      return it.block.role === 'title' ? STRETCH.title : it.block.role === 'entry' ? STRETCH.entry : STRETCH.other;
+    });
+    const units = weights.reduce((s, w) => s + w, 0);
+    if (!units) continue;
+    const each = Math.min(perUnit, slack / units);
+    let shift = 0;
+    page.items.forEach((it, i) => {
+      shift += weights[i]! * each;
+      it.y += shift;
+    });
+    page.end += shift;
+  }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -642,7 +739,7 @@ function summarize(c: Ctx, pages: Page[], level: number): LayoutResult {
   return {
     pages: pages.length,
     lastPageFill: Math.min(1, Math.max(0, (last.end - c.top) / (c.bottom - c.top))),
-    pageStarts: pages.map((p) => p.items[0]?.block.id ?? ''),
+    pageStarts: pages.map((p) => p.items.find((i) => i.block.role !== 'label')?.block.id ?? ''),
     level,
   };
 }
@@ -727,6 +824,7 @@ export async function renderPdf(
   const c = setup(atDensity(spec, level), paper, { title, author: name });
   const pages = paginate(c, blocksFor(c, doc));
   const layout = summarize(c, pages, level);
+  justify(c, pages);
   const chunks: Buffer[] = [];
   return new Promise((resolve, reject) => {
     c.pdf.on('data', (chunk: Buffer) => chunks.push(chunk));

@@ -133,7 +133,7 @@ export class TailoringService {
       op.stage('generate');
       const template = getTemplate(settings.defaultTemplate);
       const paper = settings.paperSize;
-      const budget = pageBudget(profile.computed.totalYearsExperience, profile.facts.experience.length, settings.resumeLength ?? 'auto');
+      const budget = pageBudget(settings.resumeLength);
       const brief = resumeBrief(profile, budget, TEMPLATE_IDS.map(getTemplate), paper);
       const gen = await this.d.ai.generate({
         task: 'suit.generate',
@@ -185,6 +185,7 @@ export class TailoringService {
       // Fit the page budget in every template, so switching template later never spills a page.
       const fit = fitResume(draft, {
         templates: TEMPLATE_IDS.map(getTemplate),
+        primary: template,
         paper,
         budget,
         keepEvidenceFor: new Set(evidenced.filter((r) => r.importance === 'required').map((r) => r.id)),
@@ -198,7 +199,7 @@ export class TailoringService {
           retryable: true,
         });
       }
-      const [resumePdf, coverPdf] = await Promise.all([renderPdf(draft.resume, template, paper, { maxPages: budget }), renderPdf(draft.cover, template, paper, { maxPages: 1 })]);
+      const [resumePdf, coverPdf] = await Promise.all([renderPdf(draft.resume, template, paper, { maxPages: fit.target }), renderPdf(draft.cover, template, paper, { maxPages: 1 })]);
       const [resumeDocx, coverDocx] = await Promise.all([
         renderDocx(draft.resume, template, paper, { level: resumePdf.level }),
         renderDocx(draft.cover, template, paper, { level: coverPdf.level }),
@@ -344,7 +345,7 @@ function buildReport(input: {
   const historyFallback = input.draft.assemblyNotes.some((n) => n.startsWith('No tailored bullets'));
   const exportProblems = [...input.exports.resume.problems, ...input.exports.cover.problems];
   const { fit } = input;
-  const pageWord = (n: number): string => (n === 1 ? 'one page' : `${n} pages`);
+  const pageWord = (n: number): string => (n === 1 ? 'one page' : n === 2 ? 'two pages' : `${n} pages`);
   const overBudget = input.exports.resume.pages > fit.budget || input.exports.cover.pages > 1;
   const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining');
   const missing = left('missing_keyword');
@@ -421,8 +422,10 @@ function buildReport(input: {
       label: 'Fits the page cleanly',
       status: status(fit.removed.length > 0 || fit.headline !== null, overBudget),
       detail: [
-        `Resume: ${pageWord(input.exports.resume.pages)} (the right length for your experience is ${pageWord(fit.budget)}). Cover letter: ${pageWord(input.exports.cover.pages)}.`,
-        'No bullet, heading or entry is split across a page break.',
+        `Resume: ${pageWord(input.exports.resume.pages)}. Cover letter: ${pageWord(input.exports.cover.pages)}.`,
+        input.exports.resume.pages > 1
+          ? 'No bullet is split across the page break and headings stay with what follows. In the PDF, page one runs to the bottom margin and a role that carries onto page two is labelled as continued.'
+          : 'No bullet is split and every heading stays with what follows.',
         ...fit.notes,
       ].join(' '),
     },

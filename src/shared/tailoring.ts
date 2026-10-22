@@ -49,7 +49,7 @@ export const TailoringOutputSchema = z.object({
       .array(
         z.object({
           ref: z.string().max(16).describe('The experience id, e.g. "E1". Include EVERY experience entry from the profile.'),
-          bullets: z.array(SourcedBullet).max(7),
+          bullets: z.array(SourcedBullet).max(8),
         }),
       )
       .max(40),

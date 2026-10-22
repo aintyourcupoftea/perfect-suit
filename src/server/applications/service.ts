@@ -162,7 +162,7 @@ export class ApplicationService {
       recommendations: fromJson(row.recommendations),
       validation: fromJson(row.validation),
       // Suits made before page budgets existed get the budget their re-rendered files use.
-      generation: { ...fromJson<Record<string, unknown>>(row.generation_meta), pageBudget: this.budgetOf(row, fromJson<GenerationMeta>(row.generation_meta)) },
+      generation: { ...fromJson<Record<string, unknown>>(row.generation_meta), pageBudget: this.budgetOf(fromJson<GenerationMeta>(row.generation_meta)) },
       template: row.template as TemplateId,
       documents: docs,
     };
@@ -234,16 +234,14 @@ export class ApplicationService {
     const spec = getTemplate(wanted);
     const paper = (meta.paper ?? this.d.settings.get().paperSize) as PaperSize;
     // Re-rendering may tighten the type to keep the page budget, but never removes anything the person wrote.
-    const maxPages = doc.kind === 'cover_letter' ? 1 : this.budgetOf(app, meta);
+    const maxPages = doc.kind === 'cover_letter' ? 1 : this.budgetOf(meta);
     const data = format === 'pdf' ? (await renderPdf(doc, spec, paper, { maxPages })).buffer : await renderDocx(doc, spec, paper, { maxPages });
     return { data, filename, mime };
   }
 
-  /** The resume's page budget: as generated, or (for suits made before budgets existed) from the profile used. */
-  private budgetOf(app: AppRow, meta: GenerationMeta): number {
-    if (meta.pageBudget) return meta.pageBudget;
-    const p = fromJson<{ facts: ProfileFacts; computed: ProfileComputed }>(app.profile_snapshot);
-    return pageBudget(p.computed.totalYearsExperience, p.facts.experience.length, this.d.settings.get().resumeLength ?? 'auto');
+  /** The resume's page budget: as generated, or (for suits made before budgets existed) from the current setting. */
+  private budgetOf(meta: GenerationMeta): number {
+    return meta.pageBudget ?? pageBudget(this.d.settings.get().resumeLength);
   }
 
   /**
@@ -256,7 +254,7 @@ export class ApplicationService {
     if (!parsed.success) throw new AppError('INVALID_DOCUMENT', 'The document is not valid.', { status: 400 });
     const meta = fromJson<GenerationMeta>(app.generation_meta);
     const paper = (meta.paper ?? this.d.settings.get().paperSize) as PaperSize;
-    const maxPages = kind === 'cover_letter' ? 1 : this.budgetOf(app, meta);
+    const maxPages = kind === 'cover_letter' ? 1 : this.budgetOf(meta);
     const pdf = await renderPdf(parsed.data, getTemplate(template ?? (app.template as TemplateId)), paper, { maxPages });
     return { data: pdf.buffer, pages: pdf.pages };
   }

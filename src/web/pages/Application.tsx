@@ -157,7 +157,7 @@ function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: Docume
           {editing && budget !== null && pages !== null && pages > budget && (
             <div style={{ marginBottom: 'var(--s-4)' }}>
               <Notice tone="warn" title={`This version runs to ${pageWord(pages)}.`}>
-                {budget === 1 ? 'One page reads best at your experience level.' : 'Two pages is the most a recruiter expects.'} Tighten a bullet or two, or leave out the least relevant ones.
+                {budget === 1 ? 'You chose one-page resumes in Settings.' : 'Two pages is the most a recruiter expects.'} Tighten a bullet or two, or leave out the least relevant ones.
               </Notice>
             </div>
           )}

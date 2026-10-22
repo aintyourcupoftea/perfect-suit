@@ -23,8 +23,8 @@ export interface AppSettings {
   allowPaidUsage: boolean;
   defaultTemplate: TemplateId;
   paperSize: 'letter' | 'a4';
-  /** Page budget for tailored resumes: one page early in a career, two at most later (auto), or fixed. */
-  resumeLength: 'auto' | 'one' | 'two';
+  /** Tailored resume length: one or two pages as the content needs (auto), or always one page. */
+  resumeLength: 'auto' | 'one';
   privacyAcknowledgedAt: string | null;
   privacyNoticeVersion: number | null;
   activeProfileVersionId: string | null;
@@ -53,7 +53,7 @@ export const SettingsPatchSchema = z
     allowPaidUsage: z.boolean(),
     defaultTemplate: TemplateIdSchema,
     paperSize: z.enum(['letter', 'a4']),
-    resumeLength: z.enum(['auto', 'one', 'two']),
+    resumeLength: z.enum(['auto', 'one']),
   })
   .partial()
   .strict();
@@ -71,6 +71,8 @@ export class SettingsService {
     for (const row of rows) {
       if (row.key in DEFAULTS) out[row.key] = JSON.parse(row.value) as unknown;
     }
+    // "Up to two pages" was a separate choice before automatic length allowed two pages.
+    if (out.resumeLength === 'two') out.resumeLength = 'auto';
     return out as unknown as AppSettings;
   }
 

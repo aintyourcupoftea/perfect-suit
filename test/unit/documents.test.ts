@@ -6,7 +6,7 @@ import type { ResumeDocument } from '../../src/shared/documents.ts';
 import { verifyExport } from '../../src/server/documents/export-check.ts';
 import { contactLink, displayContact, displayName, downloadName, renderText } from '../../src/server/documents/format.ts';
 import { renderDocx } from '../../src/server/documents/render-docx.ts';
-import { layoutDocument, renderPdf } from '../../src/server/documents/render-pdf.ts';
+import { chooseLayout, layoutDocument, renderPdf, SHORT_LAST_PAGE } from '../../src/server/documents/render-pdf.ts';
 import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import type { Draft } from '../../src/server/tailoring/assemble.ts';
 import { fitResume, pageBudget } from '../../src/server/tailoring/fit.ts';
@@ -47,7 +47,7 @@ function docxXml(buffer: Buffer): Promise<string> {
 }
 
 /** A resume with far more than fits on a page, for pagination and fitting tests. */
-function longResume(roles = 4, bulletsPerRole = 6): ResumeDocument {
+function longResume(roles = 4, bulletsPerRole: number | number[] = 6): ResumeDocument {
   const doc: ResumeDocument = structuredClone(sampleResume);
   const exp = doc.sections.find((s) => s.id === 'experience');
   if (exp?.type !== 'entries') throw new Error('fixture');
@@ -58,7 +58,7 @@ function longResume(roles = 4, bulletsPerRole = 6): ResumeDocument {
     location: 'Remote',
     dates: `Jan ${2020 - r * 2} – Dec ${2021 - r * 2}`,
     bullets: Array.from(
-      { length: bulletsPerRole },
+      { length: Array.isArray(bulletsPerRole) ? (bulletsPerRole[r] ?? 1) : bulletsPerRole },
       (_, b) => `Role ${r + 1} bullet ${b + 1}: rebuilt the deployment pipeline for a dozen services with automated checks and staged rollouts, which shortened releases from days to hours across teams.`,
     ),
   }));
@@ -170,11 +170,87 @@ describe('document export', () => {
     expect(displayContact('Pune, India')).toBe('Pune, India');
   });
 
-  it('chooses one page early in a career and two at most later', () => {
-    expect(pageBudget(1.8, 2, 'auto')).toBe(1);
-    expect(pageBudget(12, 5, 'auto')).toBe(2);
-    expect(pageBudget(12, 5, 'one')).toBe(1);
-    expect(pageBudget(null, 2, 'auto')).toBe(1);
+  it('allows two pages at any career stage unless the person chose one', () => {
+    expect(pageBudget('auto')).toBe(2);
+    expect(pageBudget(undefined)).toBe(2);
+    expect(pageBudget('one')).toBe(1);
+  });
+
+  it('keeps a resume that fits on one page to one page, with nothing cut', () => {
+    const resume: ResumeDocument = { ...structuredClone(sampleResume), sections: sampleResume.sections.filter((s) => s.id !== 'projects') };
+    const out = fitResume(draftOf(resume), { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ budget: 2, target: 1, removed: [], pages: { savile: 1, bespoke: 1 } });
+  });
+
+  it('uses a second page, with nothing cut, when the material fills it well', () => {
+    const draft = draftOf(longResume(3, 4));
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], primary: TEMPLATES.bespoke, paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ target: 2, removed: [], pages: { savile: 2, bespoke: 2 } });
+    for (const t of [TEMPLATES.savile, TEMPLATES.bespoke]) expect(chooseLayout(draft.resume, t, 'letter', { maxPages: 2 }).lastPageFill).toBeGreaterThanOrEqual(SHORT_LAST_PAGE);
+  });
+
+  it('folds a second page that would be nearly empty back onto one full page', () => {
+    // As written, the sample spills a few lines onto page two in both templates.
+    expect(layoutDocument(sampleResume, TEMPLATES.savile, 'letter', 0)).toMatchObject({ pages: 2 });
+    expect(layoutDocument(sampleResume, TEMPLATES.savile, 'letter', 0).lastPageFill).toBeLessThan(SHORT_LAST_PAGE);
+    const draft = draftOf(structuredClone(sampleResume));
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ budget: 2, target: 1, fits: true, pages: { savile: 1, bespoke: 1 } });
+    expect(out.removed.length).toBeGreaterThan(0);
+    expect(out.notes.join(' ')).toMatch(/less than a third full, so your resume was kept to one full page/);
+  });
+
+  it('keeps two pages, and leaves the draft untouched, when one page would cut below every role’s floor', () => {
+    const resume = longResume(5, [3, 2, 1, 1, 1]);
+    resume.sections = resume.sections.filter((s) => s.id !== 'projects');
+    const draft = draftOf(resume);
+    const before = structuredClone(draft);
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ target: 2, removed: [], pages: { savile: 2, bespoke: 2 } });
+    expect(draft).toEqual(before);
+  });
+
+  it('runs every page but the last down to the bottom margin, even when the next entry had to move on whole', async () => {
+    const lowest = async (pdf: Buffer): Promise<number[]> => {
+      const task = getDocument({ data: new Uint8Array(pdf), disableFontFace: true, verbosity: 0 });
+      const doc = await task.promise;
+      const out: number[] = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        const items = (await (await doc.getPage(p)).getTextContent()).items.filter((i) => 'str' in i && i.str.trim());
+        out.push(Math.min(...items.map((i) => ('transform' in i ? (i.transform as number[])[5]! : Infinity))));
+      }
+      await task.destroy();
+      return out;
+    };
+    for (const id of ['savile', 'bespoke'] as const) {
+      for (const shape of [[3, 2, 1, 1, 1], [6, 5], [7, 3, 2]]) {
+        const pdf = await renderPdf(longResume(shape.length, shape), TEMPLATES[id], 'letter', { maxPages: 2 });
+        expect(pdf.pages, `${id} ${shape}`).toBe(2);
+        // The last baseline on page one sits within a line of the bottom margin.
+        const [first] = await lowest(pdf.buffer);
+        expect(first! - TEMPLATES[id].margin.bottom, `${id} ${shape}`).toBeLessThan(TEMPLATES[id].size.body * 1.6);
+      }
+    }
+  });
+
+  it('labels a role that runs onto the next page as continued, without repeating its dates', async () => {
+    let labelled = 0;
+    for (const id of ['savile', 'bespoke'] as const) {
+      for (const bullets of [5, 6, 7]) {
+        const doc = longResume(3, bullets);
+        const pdf = await renderPdf(doc, TEMPLATES[id], 'letter', { maxPages: 2 });
+        const pages = await pageTexts(pdf.buffer);
+        pdf.pageStarts.forEach((start, p) => {
+          const m = /^experience:E(\d+):b\d+$/.exec(start);
+          if (!m) return expect(pages[p]).not.toContain('continued');
+          const e = Number(m[1]);
+          labelled++;
+          expect(pages[p]).toContain(`page ${p + 1} of ${pdf.pages} platform engineer ${e} continued role ${e} bullet`);
+          expect(pages[p]).not.toContain(normalizeForMatch(`Jan ${2020 - (e - 1) * 2} – Dec ${2021 - (e - 1) * 2}`));
+        });
+      }
+    }
+    expect(labelled).toBeGreaterThan(0);
   });
 
   it('fits a generated resume to its budget by cutting the least relevant bullets of older roles first', () => {

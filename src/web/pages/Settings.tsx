@@ -243,11 +243,10 @@ export function Settings() {
         <div className="field" style={{ maxWidth: 320 }}>
           <label htmlFor="length">Resume length</label>
           <select id="length" className="select" value={s.resumeLength} onChange={(e) => patch.mutate({ resumeLength: e.target.value as AppSettings['resumeLength'] })}>
-            <option value="auto">Automatic (recommended)</option>
+            <option value="auto">One or two pages, as needed (recommended)</option>
             <option value="one">Always one page</option>
-            <option value="two">Up to two pages</option>
           </select>
-          <p className="xs faint">Automatic means one page under 8 years of experience and two at most after. Tailored resumes are written and fitted to this length; nothing is ever cut from a resume you edit yourself.</p>
+          <p className="xs faint">Your strongest experience for each job decides the length. A second page is used only when it will be well filled; otherwise the resume is kept to one full page. Nothing is ever cut from a resume you edit yourself.</p>
         </div>
       </Row>
 
