@@ -1,9 +1,18 @@
 import type { ResumeDocument } from '../../shared/documents.ts';
-import { chooseLayout, SHORT_LAST_PAGE, textWidth } from '../documents/render-pdf.ts';
+import { chooseLayout, textWidth } from '../documents/render-pdf.ts';
 import { MAX_DENSITY_LEVEL, PAPER, SOFT_DENSITY_LEVEL, type PaperSize, type TemplateSpec } from '../documents/templates.ts';
 import { applyEdits, type Draft } from './assemble.ts';
 
 export type ResumeLength = 'auto' | 'one';
+
+/**
+ * A fresh resume keeps a second page only when it is at least half full.
+ * Career guidance agrees on that minimum: a page with less on it reads as
+ * unfinished, and the advice is to cut back to one full page instead.
+ * (The renderer's own SHORT_LAST_PAGE, for a few lines of spill-over, is
+ * lower: it only tightens spacing and never removes anything.)
+ */
+export const MIN_SECOND_PAGE = 0.5;
 
 /**
  * The most pages a tailored resume may use. Within that, the content decides:
@@ -64,7 +73,7 @@ function fitHeadline(doc: ResumeDocument, templates: TemplateSpec[], paper: Pape
  *   3. as a last resort, the denser settings that also ease type size.
  * With a two-page budget the content picks the length: one page when it fits
  * on one, two when the second page is well filled. A second page that would
- * be less than about a third full is folded back onto one page the same way,
+ * be less than half full is folded back onto one page the same way,
  * as long as the material allows it.
  * Runs only at generation time. A document the person edited is never trimmed.
  */
@@ -141,8 +150,8 @@ export function fitResume(
     if (within(draft, 1, SOFT_DENSITY_LEVEL)) target = 1;
     else {
       const two = chooseLayout(draft.resume, primary, paper, { maxPages: budget });
-      if (two.pages < 2 || two.lastPageFill < SHORT_LAST_PAGE) {
-        // A second page with only a few lines on it looks unfinished. Try one full page instead,
+      if (two.pages < 2 || two.lastPageFill < MIN_SECOND_PAGE) {
+        // A second page less than half full looks unfinished. Try one full page instead,
         // on a copy, so the draft is untouched if the material will not allow it.
         const trial = structuredClone(draft);
         const one = trim(trial, 1);
@@ -163,7 +172,7 @@ export function fitResume(
   if (removed.length) {
     const list = `${removed.length} lower-priority bullet${removed.length > 1 ? 's were' : ' was'} left out: ${removed.map((r) => `“${r.text}”`).join(' ')}`;
     const why = foldedSecondPage
-      ? 'A second page would have been less than a third full, so your resume was kept to one full page'
+      ? 'A second page would have been less than half full, so your resume was kept to one full page'
       : `To keep your resume to ${pageWord(target)}`;
     notes.push(`${why}: ${list} You can add ${removed.length > 1 ? 'them' : 'it'} back with Edit.`);
   }

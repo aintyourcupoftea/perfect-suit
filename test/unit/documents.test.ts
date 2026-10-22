@@ -9,7 +9,7 @@ import { renderDocx } from '../../src/server/documents/render-docx.ts';
 import { chooseLayout, layoutDocument, renderPdf, SHORT_LAST_PAGE } from '../../src/server/documents/render-pdf.ts';
 import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import type { Draft } from '../../src/server/tailoring/assemble.ts';
-import { fitResume, pageBudget } from '../../src/server/tailoring/fit.ts';
+import { fitResume, MIN_SECOND_PAGE, pageBudget } from '../../src/server/tailoring/fit.ts';
 import { extractPdfText } from '../../src/server/resume/extract-pdf.ts';
 import { normalizeForMatch } from '../../src/server/text/match.ts';
 import { sampleCoverLetter, sampleResume } from '../fixtures/sample-documents.ts';
@@ -186,7 +186,24 @@ describe('document export', () => {
     const draft = draftOf(longResume(3, 4));
     const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], primary: TEMPLATES.bespoke, paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
     expect(out).toMatchObject({ target: 2, removed: [], pages: { savile: 2, bespoke: 2 } });
-    for (const t of [TEMPLATES.savile, TEMPLATES.bespoke]) expect(chooseLayout(draft.resume, t, 'letter', { maxPages: 2 }).lastPageFill).toBeGreaterThanOrEqual(SHORT_LAST_PAGE);
+    for (const t of [TEMPLATES.savile, TEMPLATES.bespoke]) expect(chooseLayout(draft.resume, t, 'letter', { maxPages: 2 }).lastPageFill).toBeGreaterThanOrEqual(MIN_SECOND_PAGE);
+  });
+
+  it('folds a second page that would be under half full, even one fuller than a spill-over', () => {
+    // Find material that leaves page two between a third and a half full.
+    let resume: ResumeDocument | null = null;
+    for (let bullets = 4; bullets <= 9 && !resume; bullets++) {
+      for (let last = 1; last <= 6 && !resume; last++) {
+        const candidate = longResume(3, [bullets, bullets, last]);
+        candidate.sections = candidate.sections.filter((s) => s.id !== 'projects');
+        const l = chooseLayout(candidate, TEMPLATES.savile, 'letter', { maxPages: 2 });
+        if (l.pages === 2 && l.lastPageFill >= SHORT_LAST_PAGE + 0.03 && l.lastPageFill < MIN_SECOND_PAGE - 0.03) resume = candidate;
+      }
+    }
+    if (!resume) throw new Error('no material in the band was found');
+    const out = fitResume(draftOf(resume, (loc) => (loc.endsWith('.b1') ? 3 : 1)), { templates: [TEMPLATES.savile], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ target: 1, fits: true, pages: { savile: 1 } });
+    expect(out.notes.join(' ')).toMatch(/less than half full/);
   });
 
   it('folds a second page that would be nearly empty back onto one full page', () => {
@@ -197,7 +214,7 @@ describe('document export', () => {
     const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
     expect(out).toMatchObject({ budget: 2, target: 1, fits: true, pages: { savile: 1, bespoke: 1 } });
     expect(out.removed.length).toBeGreaterThan(0);
-    expect(out.notes.join(' ')).toMatch(/less than a third full, so your resume was kept to one full page/);
+    expect(out.notes.join(' ')).toMatch(/less than half full, so your resume was kept to one full page/);
   });
 
   it('keeps two pages, and leaves the draft untouched, when one page would cut below every role’s floor', () => {

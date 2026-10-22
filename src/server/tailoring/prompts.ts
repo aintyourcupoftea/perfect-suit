@@ -154,7 +154,7 @@ function briefText(b: ResumeBrief): string {
   return [
     b.pages === 1
       ? `- Page budget: one page, ${paper}. The application cuts the lowest-relevance bullets if the resume runs long, so plan to fit.`
-      : `- Length: one or two pages, ${paper}; the application sets the page count from what you write. Include every bullet the evidence supports that genuinely strengthens this application, up to the limits below, and rate relevance honestly. A second page is kept only when it is well filled; otherwise the lowest-relevance bullets are cut to keep one full page. Never pad to reach a second page.`,
+      : `- Length: one or two pages, ${paper}; the application sets the page count from what you write. Include every bullet the evidence supports that genuinely strengthens this application, up to the limits below, and rate relevance honestly. A second page is kept only when it is at least half full; otherwise the lowest-relevance bullets are cut to keep one full page. Never pad to reach a second page.`,
     `- Bullets in total: ${b.pages === 1 ? 'about' : 'at most'} ${b.totalBullets} across all roles and projects.`,
     `- Bullets per role: ${b.perRole.map((r) => `${r.ref} (${r.label}) ${r.min === r.max ? r.min : `${r.min}-${r.max}`}`).join('; ')}. Fewer when the evidence is thin; never pad.`,
     `- Each bullet: one line holds about ${b.charsPerBulletLine} characters; keep every bullet under ${b.maxBulletChars} characters (two lines).`,
