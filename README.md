@@ -4,7 +4,7 @@
 
 Perfect Suit is a local, single-user app that turns your master resume into a precise professional profile, measures it against a specific job, and — only when the gap is within your limit — tailors a truthful resume and cover letter for that job. When a role is out of reach it says so plainly (*“This suit is currently out of stock.”*) and gives you a growth plan instead.
 
-It runs entirely on your Mac. The only thing that leaves the machine is the text it sends to Claude, through **your own Claude Code installation and Claude subscription**.
+It runs entirely on your own computer: a Mac, Windows or Linux. The only thing that leaves the machine is the text it sends to Claude, through **your own Claude Code installation and Claude subscription**.
 
 ---
 
@@ -12,24 +12,34 @@ It runs entirely on your Mac. The only thing that leaves the machine is the text
 
 | | |
 |---|---|
-| macOS | Built and tested on macOS 27 (Apple silicon). Linux works for development. |
-| Node.js | **24 or newer** (`node --version`). Install from nodejs.org or `brew install node`. |
-| Claude Code | Installed and signed in with a Claude **Pro or Max** account. Check with `claude auth status`. |
+| Computer | **macOS** 13+, **Windows** 10 (1809+) or 11, or **Linux** (Ubuntu 20.04+, Debian 10+ and similar), on Intel/AMD or ARM. Built and tested on macOS (Apple silicon) and on Linux with Node 24; Windows support is covered by automated tests that simulate it. |
+| Node.js | **24 or newer** (`node --version`). Install the LTS version from [nodejs.org](https://nodejs.org) (all systems), `brew install node` (Mac) or `winget install OpenJS.NodeJS.LTS` (Windows). |
+| Claude Code | Installed and signed in with a Claude **Pro or Max** account. Check with `claude auth status`. On Windows the native installer is simplest (`irm https://claude.ai/install.ps1 \| iex` in PowerShell); Git for Windows is not needed. |
 
 No API key, database server, Docker or browser extension is needed.
 
 ## Install and start
+
+Double-click the launcher for your system in the project folder. It installs dependencies on the first run (about a minute), then starts the app and opens your browser:
+
+| System | Launcher |
+|---|---|
+| Mac | **`Perfect Suit.command`** (Finder) |
+| Windows | **`Perfect Suit.cmd`** (File Explorer) |
+| Linux | **`Perfect Suit.sh`** (run `./"Perfect Suit.sh"` in a terminal, or `bash "Perfect Suit.sh"` if it came out of a zip without its run permission) |
+
+Or, in a terminal in the project folder, on any system:
 
 ```bash
 npm install          # once
 npm start            # builds the interface if needed, starts the server, opens your browser
 ```
 
-Or double-click **`Perfect Suit.command`** in Finder (it installs dependencies on first run).
-
-- The app opens at **http://127.0.0.1:7848** and only listens on your Mac’s loopback address.
-- Keep the Terminal window open while you use it. **Ctrl+C** (or closing the window) stops everything, including any Claude request in progress.
+- The app opens at **http://127.0.0.1:7848** and only listens on your computer’s loopback address.
+- Keep the window it runs in open while you use it. **Ctrl+C** (or closing the window) stops everything, including any Claude request in progress.
 - Starting it twice is safe: the second launch just opens the running app.
+
+**Moving to another computer.** Copy the project folder (leaving out `node_modules` keeps the copy small). The installed packages are specific to each kind of computer: if they came along, the launchers notice and reinstall them, and `npm start` tells you to. Your data does not travel with the project folder; it lives in the data folder below, so a new computer starts with a fresh profile. To bring your profile and history along, stop Perfect Suit on both computers and copy that whole folder into the new computer’s data location (the database is a standard SQLite file; a folder made on a Mac was checked to open on Linux).
 
 ## Using it
 
@@ -64,10 +74,16 @@ The browser never talks to Claude and never runs commands. The server calls your
 
 ## Your data
 
-Everything is stored in one folder:
+Everything is stored in one folder, in your system’s usual place for private app data:
+
+| System | Folder |
+|---|---|
+| Mac | `~/Library/Application Support/Perfect Suit/` |
+| Windows | `%LOCALAPPDATA%\Perfect Suit\` (for example `C:\Users\you\AppData\Local\Perfect Suit`) |
+| Linux | `~/.local/share/perfect-suit/` (or `$XDG_DATA_HOME/perfect-suit`) |
 
 ```
-~/Library/Application Support/Perfect Suit/
+Perfect Suit/
   perfect-suit.db      profiles, job analyses, history, settings (SQLite)
   uploads/             your uploaded resume files
   documents/           generated PDF and Word files
@@ -75,7 +91,7 @@ Everything is stored in one folder:
 ```
 
 - **See it:** Settings → *Your data* shows the path and record counts.
-- **Back it up:** quit the app and copy the folder. Time Machine includes it.
+- **Back it up:** quit the app and copy the folder. Time Machine includes it on a Mac; on Windows it is in Local AppData, which is not synced to other machines.
 - **Delete it:** History → *Clear history*, delete individual suits or resume versions, or Settings → *Delete all my data*. Deletion removes database rows (SQLite `secure_delete` overwrites them) and the files themselves. Copies in backups are outside the app’s control, and copies Anthropic holds from earlier AI requests follow your Claude account’s retention settings (30 days with model training off, up to 5 years with it on — [privacy controls](https://claude.ai/settings/data-privacy-controls)).
 
 More in [docs/PRIVACY.md](docs/PRIVACY.md).
@@ -87,8 +103,8 @@ Most settings live in the app (Settings): gap limit, model, effort, template, pa
 | Variable | Default | Purpose |
 |---|---|---|
 | `PERFECT_SUIT_PORT` | `7848` | Local port |
-| `PERFECT_SUIT_DATA_DIR` | `~/Library/Application Support/Perfect Suit` | Data folder |
-| `PERFECT_SUIT_CLAUDE_PATH` | found on `PATH` / Homebrew / `~/.local/bin` | Absolute path to `claude` |
+| `PERFECT_SUIT_DATA_DIR` | your system’s app-data folder (see *Your data*) | Data folder |
+| `PERFECT_SUIT_CLAUDE_PATH` | found on `PATH`, then the usual install places (`~/.local/bin`, Homebrew, `/usr/bin`; on Windows `%USERPROFILE%\.local\bin\claude.exe`, WinGet, npm, Scoop) | Absolute path to `claude` (`claude.exe` on Windows) |
 | `PERFECT_SUIT_LOG_LEVEL` | `info` | `debug`, `warn`, `error`, `silent` |
 | `PERFECT_SUIT_NO_OPEN` | — | `1` to not open a browser on start |
 
@@ -96,12 +112,13 @@ Most settings live in the app (Settings): gap limit, model, effort, template, pa
 
 | Symptom | What to do |
 |---|---|
-| *“Claude Code was not found”* | Install Claude Code, run `claude` once, then Settings → *Check again*. If it lives somewhere unusual, set `PERFECT_SUIT_CLAUDE_PATH`. |
-| *“Claude Code is not signed in”* | In Terminal run `claude`, type `/login`, finish in the browser, then *Check again*. Perfect Suit never signs in for you or reads your credentials. |
+| *“Claude Code was not found”* | Install Claude Code, run `claude` once, then Settings → *Check again*. If it lives somewhere unusual, set `PERFECT_SUIT_CLAUDE_PATH`. On Windows, an npm install of Claude Code is followed through its `claude.cmd` wrapper; if that fails, use the native installer or point `PERFECT_SUIT_CLAUDE_PATH` at `claude.exe`. |
+| *“Claude Code is not signed in”* | In a terminal (Terminal on a Mac, PowerShell on Windows) run `claude`, type `/login`, finish in the browser, then *Check again*. Perfect Suit never signs in for you or reads your credentials. |
 | *“signed in with an account that is billed per token”* | Run `claude auth login` with your Pro/Max account, or deliberately allow per-token billing in Settings. Also check for an `ANTHROPIC_API_KEY` in your shell profile. |
 | *“usage limit has been reached”* | Wait for the reset shown on claude.ai (Settings → Usage). Nothing is lost; retry the step. |
-| *“Port 7848 is used by another program”* | `PERFECT_SUIT_PORT=7900 npm start`. |
-| The page says the local server isn’t answering | The Terminal window running `npm start` was closed or stopped; start it again. |
+| *“Port 7848 is used by another program”* | Start on another port: `PERFECT_SUIT_PORT=7900 npm start` (Mac, Linux) or `$env:PERFECT_SUIT_PORT=7900; npm start` (Windows PowerShell). |
+| The page says the local server isn’t answering | The window running Perfect Suit was closed or stopped; start it again with the launcher or `npm start`. |
+| *“The installed packages were set up on a different kind of computer”* | The folder was copied from another system. Use the launcher (it reinstalls), or delete `node_modules` and run `npm install`. |
 | A job link fails | Many sites block automated readers or require sign-in. Paste the description; the link is still kept with the application. |
 | *“We could not find selectable text in this PDF”* | The PDF is a scanned image. Upload the .docx, export a text PDF, or paste the text. |
 | An operation shows *interrupted* | The app stopped mid-way (e.g. Ctrl+C). Start the step again; nothing partial was saved as a suit. |
@@ -113,7 +130,7 @@ Diagnostics (Settings → *Diagnostics*) list recent AI calls with timings and e
 ```bash
 npm run dev          # API server (watch) + Vite dev server at http://127.0.0.1:5173
 npm run typecheck    # server and web
-npm test             # 145 automated tests (no AI usage; Claude is replaced by fixtures and a fake binary)
+npm test             # automated tests (no AI usage; Claude is replaced by fixtures and a fake binary)
 npm run test:live    # 3 real calls to your Claude Code (uses plan allowance)
 npm run poc          # minimal HTTP → Claude proof of concept on port 7849
 ```

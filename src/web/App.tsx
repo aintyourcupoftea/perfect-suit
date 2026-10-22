@@ -19,12 +19,13 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
       <div className="stack" style={{ maxWidth: 560 }}>
         <BrandMark className="brand-mark" />
         <h1>The local server isn’t answering.</h1>
-        <p className="lead">Perfect Suit’s interface is open, but the part that runs on your Mac has stopped.</p>
+        <p className="lead">Perfect Suit’s interface is open, but the part that runs on your computer has stopped.</p>
         <ol className="bullets muted">
           <li>
-            Open Terminal in the project folder and run <span className="code">npm start</span>.
+            Start it again: double-click <span className="code">Perfect Suit.command</span> (Mac), <span className="code">Perfect Suit.cmd</span> (Windows) or{' '}
+            <span className="code">Perfect Suit.sh</span> (Linux) in the project folder, or run <span className="code">npm start</span> there in a terminal.
           </li>
-          <li>Leave that Terminal window open while you use the app.</li>
+          <li>Leave the window it opens running while you use the app.</li>
           <li>If it says the port is in use, another copy is already running — just reload this page.</li>
         </ol>
         <div>

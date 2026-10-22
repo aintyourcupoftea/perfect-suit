@@ -55,7 +55,7 @@ export function toStoredError(err: unknown): StoredError {
   return {
     code: 'INTERNAL',
     message: 'Something went wrong on our side while doing that.',
-    action: 'Try again. If it keeps happening, restart Perfect Suit and check the terminal output.',
+    action: 'Try again. If it keeps happening, restart Perfect Suit and check the window it runs in.',
     retryable: true,
   };
 }

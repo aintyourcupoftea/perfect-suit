@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 const apiPort = Number(process.env.PERFECT_SUIT_PORT ?? 7848);
 
 export default defineConfig({
-  root: resolve(__dirname, 'src/web'),
+  root: resolve(import.meta.dirname, 'src/web'),
   plugins: [react()],
   build: {
-    outDir: resolve(__dirname, 'dist/web'),
+    outDir: resolve(import.meta.dirname, 'dist/web'),
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 900,
@@ -17,7 +17,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    fs: { allow: [resolve(__dirname)] },
+    fs: { allow: [resolve(import.meta.dirname)] },
     proxy: {
       '/api': { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true },
     },

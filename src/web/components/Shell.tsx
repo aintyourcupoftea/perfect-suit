@@ -58,7 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-foot">
           <AiStatusLine />
-          <span>Runs on this Mac. Your data stays local.</span>
+          <span>Runs on this computer. Your data stays local.</span>
         </div>
       </aside>
       <main className="main" id="main">

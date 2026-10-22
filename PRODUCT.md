@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-delegated: TypeScript end to end — a React + Vite interface served by a local Fastify server on 127.0.0.1, SQLite (`node:sqlite`) storage, and the user's own Claude Code CLI as the AI provider. Chosen for one language, no native builds on macOS, and a clean path to a hosted version later.
+delegated: TypeScript end to end — a React + Vite interface served by a local Fastify server on 127.0.0.1, SQLite (`node:sqlite`) storage, and the user's own Claude Code CLI as the AI provider. Chosen for one language, no native builds on any system, and a clean path to a hosted version later.
 
 ## Users
 

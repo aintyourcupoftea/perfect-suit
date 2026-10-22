@@ -17,14 +17,14 @@ export type AiErrorCode =
 const DEFAULTS: Record<AiErrorCode, { status: number; message: string; action: string | null; retryable: boolean }> = {
   AI_NOT_INSTALLED: {
     status: 503,
-    message: 'Claude Code was not found on this Mac.',
-    action: 'Install Claude Code (https://code.claude.com), sign in by running `claude` once in Terminal, then click "Check again" in Settings.',
+    message: 'Claude Code was not found on this computer.',
+    action: 'Install Claude Code (https://code.claude.com), sign in by running `claude` once in a terminal (Terminal on a Mac, PowerShell on Windows), then click "Check again" in Settings.',
     retryable: false,
   },
   AI_NOT_AUTHENTICATED: {
     status: 503,
     message: 'Claude Code is not signed in.',
-    action: 'Open Terminal, run `claude`, type /login and finish signing in with your Claude account. Then click "Check again".',
+    action: 'Open a terminal (Terminal on a Mac, PowerShell on Windows), run `claude`, type /login and finish signing in with your Claude account. Then click "Check again".',
     retryable: false,
   },
   AI_PAID_AUTH_BLOCKED: {
@@ -79,7 +79,7 @@ const DEFAULTS: Record<AiErrorCode, { status: number; message: string; action: s
   AI_FAILED: {
     status: 502,
     message: 'The request to Claude failed.',
-    action: 'Try again. If it keeps happening, run `claude` in Terminal to check that it works.',
+    action: 'Try again. If it keeps happening, run `claude` in a terminal to check that it works.',
     retryable: true,
   },
 };

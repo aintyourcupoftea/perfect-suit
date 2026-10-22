@@ -133,7 +133,8 @@ describe('ClaudeCliProvider (against a fake claude binary)', () => {
     const started = Date.now();
     await expectAiError(p.generate(request({ timeoutMs: 400 })), 'AI_TIMEOUT');
     expect(Date.now() - started).toBeLessThan(9000);
-    expect(records(fake).some((r) => r.signal === 'SIGINT')).toBe(true);
+    // Windows has no SIGINT for other processes: there every kill is immediate.
+    if (process.platform !== 'win32') expect(records(fake).some((r) => r.signal === 'SIGINT')).toBe(true);
   });
 
   it('cancels a running call when the operation is aborted', async () => {

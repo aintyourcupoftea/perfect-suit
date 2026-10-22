@@ -16,10 +16,15 @@ export interface AppConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'silent';
 }
 
-function defaultDataDir(): string {
-  const home = homedir();
-  if (platform() === 'darwin') return join(home, 'Library', 'Application Support', APP_NAME);
-  const xdg = process.env.XDG_DATA_HOME;
+/**
+ * Each system's own place for an app's private data: Application Support on
+ * a Mac, Local AppData on Windows (not Roaming, which can be copied to an
+ * employer's servers), and the XDG data folder elsewhere.
+ */
+export function defaultDataDir(os: NodeJS.Platform = platform(), env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  if (os === 'darwin') return join(home, 'Library', 'Application Support', APP_NAME);
+  if (os === 'win32') return join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), APP_NAME);
+  const xdg = env.XDG_DATA_HOME;
   return join(xdg && xdg.length > 0 ? xdg : join(home, '.local', 'share'), 'perfect-suit');
 }
 
@@ -47,7 +52,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     host,
     port: parsePort(env.PERFECT_SUIT_PORT),
-    dataDir: env.PERFECT_SUIT_DATA_DIR && env.PERFECT_SUIT_DATA_DIR.length > 0 ? env.PERFECT_SUIT_DATA_DIR : defaultDataDir(),
+    dataDir: env.PERFECT_SUIT_DATA_DIR && env.PERFECT_SUIT_DATA_DIR.length > 0 ? env.PERFECT_SUIT_DATA_DIR : defaultDataDir(platform(), env),
     claudePath: env.PERFECT_SUIT_CLAUDE_PATH && env.PERFECT_SUIT_CLAUDE_PATH.length > 0 ? env.PERFECT_SUIT_CLAUDE_PATH : null,
     webDistDir: null,
     logLevel: level ?? 'info',

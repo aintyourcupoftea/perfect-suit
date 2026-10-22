@@ -22,12 +22,30 @@ export function storedPath(dir: string, storedName: string): string {
   return join(dir, storedName);
 }
 
+/**
+ * On Windows a virus scanner often holds a just-written file for a moment, and
+ * renaming it then fails with EPERM, EACCES or EBUSY. Try again briefly.
+ */
+function renameWithRetry(from: string, to: string, platform: NodeJS.Platform = process.platform): void {
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (platform !== 'win32' || attempt >= 10 || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? '')) throw err;
+      Atomics.wait(pause, 0, 0, 25 * (attempt + 1));
+    }
+  }
+}
+
 /** Write atomically (temp file + rename) with owner-only permissions. */
 export function writeStoredFile(dir: string, storedName: string, data: Buffer | string): void {
   const target = storedPath(dir, storedName);
   const temp = `${target}.${process.pid}.partial`;
   writeFileSync(temp, data, { mode: 0o600 });
-  renameSync(temp, target);
+  renameWithRetry(temp, target);
 }
 
 export function readStoredFile(dir: string, storedName: string): Buffer {

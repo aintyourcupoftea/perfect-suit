@@ -56,13 +56,13 @@ claude --safe-mode --restricted --setting-sources "" --print
        --system-prompt <application-authored text>
 ```
 
-- **Spawned by absolute path**, never through a shell; arguments are a fixed template. User and web content travels **only on stdin** (not argv, not visible in `ps`).
+- **Spawned by absolute path**, never through a shell; arguments are a fixed template. User and web content travels **only on stdin** (not argv, not visible in `ps`). On Windows, npm installs Claude Code as a `claude.cmd` wrapper, which Node refuses to start without cmd.exe (CVE-2024-27980) and cmd.exe would mangle the system prompt; `locate.ts` reads the wrapper for its target and starts that directly (a native `claude.exe`, or the package’s `cli.js` on Node, as the wrapper would). The longest command line (largest schema + system prompt) is tested to stay well under Windows’ 32,767-character limit.
 - **Working directory**: an empty, app-owned sandbox folder.
-- **Environment allowlist**: `PATH` (binary dir + system dirs), `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, `CLAUDE_CONFIG_DIR` if set, plus `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `DISABLE_AUTOUPDATER=1`. Never `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, cloud-provider variables or the parent session’s variables.
+- **Environment allowlist**: `PATH` (binary dir + system dirs), `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, `CLAUDE_CONFIG_DIR` if set (on Windows instead: `SystemRoot`, `windir`, `ComSpec`, `PATHEXT`, `USERPROFILE` — where Claude Code keeps its sign-in — `HOMEDRIVE`/`HOMEPATH`, `USERNAME`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `ProgramFiles`, `TEMP`/`TMP`, processor info and `CLAUDE_CODE_GIT_BASH_PATH` if set), plus `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `DISABLE_AUTOUPDATER=1`. Never `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, cloud-provider variables or the parent session’s variables.
 - **Billing guard**: `claude auth status` is checked (cached 60 s). Any auth method other than a subscription (`api_key`, `api_key_helper`, `third_party`, non-first-party provider) makes the provider *not ready* unless the user enables per-token billing in Settings.
 - **Validation**: the CLI validates against the JSON Schema; the result is validated again with Zod. One retry with the validation errors appended; then a clear error.
 - **Errors** are classified from observed outputs: not installed, not signed in, paid auth blocked, usage limit (with reset text), rate limited, overloaded, model unavailable, input too large, timeout, cancelled, bad output.
-- **Lifecycle**: per-call timeout; cancellation and timeout send SIGINT, then SIGTERM, then SIGKILL; stdout capped at 8 MB; one Claude process at a time (semaphore); all children are stopped on shutdown, including on fatal errors.
+- **Lifecycle**: per-call timeout; cancellation and timeout send SIGINT, then SIGTERM, then SIGKILL (Windows has no signals: every kill there ends the process at once); stdout capped at 8 MB; one Claude process at a time (semaphore); all children are stopped on shutdown, including on fatal errors.
 - **Provider interface** (`AiProvider`): `status()`, `generate(request)`, `shutdown()`. Nothing else in the app knows about the CLI.
 
 ## 2. Modules

@@ -3,7 +3,7 @@ export function PrivacyNotice() {
   return (
     <div className="stack">
       <p className="lead" style={{ color: 'var(--ink)' }}>
-        Perfect Suit runs on your Mac, but the AI parts don’t. Here is exactly what happens.
+        Perfect Suit runs on your computer, but the AI parts don’t. Here is exactly what happens.
       </p>
       <dl className="kv" style={{ gridTemplateColumns: 'minmax(140px, max-content) 1fr', rowGap: 14, fontSize: 'var(--t-md)' }}>
         <dt>What is sent</dt>
@@ -13,7 +13,7 @@ export function PrivacyNotice() {
         </dd>
         <dt>Where it goes</dt>
         <dd>
-          To Anthropic’s Claude, through the Claude Code installed on this Mac and signed in with your own Claude account. Nothing goes anywhere else —
+          To Anthropic’s Claude, through the Claude Code installed on this computer and signed in with your own Claude account. Nothing goes anywhere else —
           no analytics, no tracking, no other services.
         </dd>
         <dt>How long it’s kept</dt>
@@ -31,9 +31,9 @@ export function PrivacyNotice() {
           be billed by Anthropic. Perfect Suit never switches to a paid API key on its own.
         </dd>
         <dt>Job links</dt>
-        <dd>When you paste a link, your Mac fetches the page directly from the employer’s or job board’s site.</dd>
+        <dd>When you paste a link, your computer fetches the page directly from the employer’s or job board’s site.</dd>
         <dt>Everything else</dt>
-        <dd>Profiles, analyses, documents and history are stored only on this Mac, and you can delete them at any time in Settings.</dd>
+        <dd>Profiles, analyses, documents and history are stored only on this computer, and you can delete them at any time in Settings.</dd>
       </dl>
     </div>
   );

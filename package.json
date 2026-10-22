@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:live": "PERFECT_SUIT_LIVE_TESTS=1 vitest run test/live",
+    "test:live": "node scripts/test-live.mjs",
     "poc": "node scripts/poc-http-claude.ts"
   },
   "dependencies": {

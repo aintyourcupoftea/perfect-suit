@@ -410,7 +410,7 @@ export function ApplicationPage() {
         </div>
       </section>
       <ConfirmDialog open={confirm === 'delete'} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}>
-        <p>The resume, cover letter, their files, and the job analysis behind them are permanently removed from this Mac.</p>
+        <p>The resume, cover letter, their files, and the job analysis behind them are permanently removed from this computer.</p>
         <p className="small">Copies Anthropic may hold from the AI requests follow your Claude account’s retention settings.</p>
       </ConfirmDialog>
       <ConfirmDialog

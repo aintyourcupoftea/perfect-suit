@@ -7,6 +7,10 @@ if ! command -v node >/dev/null 2>&1; then
   read -r "?Press Return to close."
   exit 1
 fi
+if [ -d node_modules ] && ! node scripts/install-check.mjs; then
+  echo "Reinstalling dependencies for this computer (about a minute)…"
+  rm -rf node_modules
+fi
 if [ ! -d node_modules ]; then
   echo "First run: installing dependencies (one time, about a minute)…"
   npm install --no-fund --no-audit || { read -r "?Install failed. Press Return to close."; exit 1; }

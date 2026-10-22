@@ -134,11 +134,11 @@ export function History() {
       )}
       <ConfirmDialog open={target !== null} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setTarget(null)} onConfirm={() => target && remove.mutate(target.id)}>
         <p>
-          “{target?.title}” — its documents, files and job analysis are permanently removed from this Mac.
+          “{target?.title}” — its documents, files and job analysis are permanently removed from this computer.
         </p>
       </ConfirmDialog>
       <ConfirmDialog open={clearing} title="Clear your whole history?" confirmLabel="Clear history" requireText="clear history" busy={clear.isPending} onClose={() => setClearing(false)} onConfirm={() => clear.mutate()}>
-        <p>All {list.length} suits, their PDF and Word files, and the job analyses behind them are permanently deleted from this Mac. Your profile is kept.</p>
+        <p>All {list.length} suits, their PDF and Word files, and the job analyses behind them are permanently deleted from this computer. Your profile is kept.</p>
         <p className="small">Copies Anthropic may hold from earlier AI requests follow your Claude account’s retention settings, and Time Machine backups keep their own copies.</p>
       </ConfirmDialog>
     </div>

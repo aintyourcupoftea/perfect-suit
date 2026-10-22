@@ -38,7 +38,7 @@ function Connection({ ai }: { ai: ProviderStatus }) {
     <>
       <dl className="kv">
         <dt>Provider</dt>
-        <dd>Claude Code on this Mac (your own installation and sign-in)</dd>
+        <dd>Claude Code on this computer (your own installation and sign-in)</dd>
         <dt>Installed</dt>
         <dd>{ai.installed ? `Yes — version ${ai.version}` : 'Not found'}</dd>
         <dt>Signed in</dt>
@@ -73,10 +73,10 @@ function Connection({ ai }: { ai: ProviderStatus }) {
         </summary>
         <ol className="bullets small muted" style={{ marginTop: 'var(--s-3)' }}>
           <li>
-            Not installed: install Claude Code from code.claude.com, then run <span className="code">claude</span> once in Terminal.
+            Not installed: install Claude Code from code.claude.com, then run <span className="code">claude</span> once in a terminal (Terminal on a Mac, PowerShell on Windows).
           </li>
           <li>
-            Not signed in: run <span className="code">claude</span> in Terminal, type <span className="code">/login</span> and finish in the browser. Perfect Suit never signs in for you.
+            Not signed in: run <span className="code">claude</span> in a terminal, type <span className="code">/login</span> and finish in the browser. Perfect Suit never signs in for you.
           </li>
           <li>Usage limit reached: limits reset every five hours and weekly; the reset time is shown on claude.ai under Settings → Usage.</li>
           <li>
@@ -333,7 +333,7 @@ export function Settings() {
       </Row>
 
       <ConfirmDialog open={deleting} title="Delete all your data?" confirmLabel="Delete everything" requireText="delete everything" busy={wipe.isPending} onClose={() => setDeleting(false)} onConfirm={() => wipe.mutate()}>
-        <p>Your resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from this Mac.</p>
+        <p>Your resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from this computer.</p>
         <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>
       </ConfirmDialog>
     </div>

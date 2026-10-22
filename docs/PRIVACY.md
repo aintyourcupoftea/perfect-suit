@@ -25,11 +25,11 @@ Requests made through Claude Code on Free, Pro and Max plans follow your Claude 
 - with “Help improve Claude” **off**: kept 30 days;
 - with it **on**: kept up to 5 years and may be used for model training.
 
-Change it at [claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-privacy-controls). Perfect Suit runs Claude Code with `--no-session-persistence`, so no transcripts of these requests are written under `~/.claude/projects` on your Mac.
+Change it at [claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-privacy-controls). Perfect Suit runs Claude Code with `--no-session-persistence`, so no transcripts of these requests are written under `~/.claude/projects` on your computer.
 
-## What is stored on your Mac
+## What is stored on your computer
 
-In `~/Library/Application Support/Perfect Suit/` (folder and files readable only by your user account):
+In your system’s private app-data folder: `~/Library/Application Support/Perfect Suit/` on a Mac, `%LOCALAPPDATA%\Perfect Suit\` on Windows, `~/.local/share/perfect-suit/` on Linux. On a Mac and Linux the folder and files are readable only by your user account (permissions 700/600). Windows has no such file modes; there the folder sits in your user profile, which Windows already limits to your account and administrators, and in *Local* AppData, which is not copied to other machines with a roaming profile.
 
 - your uploaded resume files and their extracted text;
 - profile versions and revisions, including your answers;
@@ -37,7 +37,7 @@ In `~/Library/Application Support/Perfect Suit/` (folder and files readable only
 - tailored documents (all revisions) and their PDF and Word files;
 - settings, and diagnostics that record only task names, timings and error codes.
 
-Server logs (in the Terminal window) contain request outcomes and error codes, never resume or job text, prompts or AI output.
+Server logs (in the window Perfect Suit runs in) contain request outcomes and error codes, never resume or job text, prompts or AI output.
 
 ## Deleting
 

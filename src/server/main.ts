@@ -29,13 +29,40 @@ if (await alreadyRunning()) {
 const ctx = createContext(config);
 const app = await buildApp(ctx, { extraOrigins: devOrigin ? [devOrigin] : [] });
 
+// Registered before the server listens, so stopping it at any moment (even mid-start) closes the database cleanly.
+let stopping = false;
+async function shutdown(signal: string): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  app.log.info({ signal }, 'shutting down');
+  const force = setTimeout(() => process.exit(1), 8000);
+  force.unref();
+  try {
+    await app.close();
+    await ctx.close(); // cancels operations and stops any Claude Code subprocess
+  } finally {
+    process.exit(0);
+  }
+}
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGHUP', () => void shutdown('SIGHUP')); // also sent on Windows when the console window is closed
+process.on('SIGBREAK', () => void shutdown('SIGBREAK')); // Ctrl+Break on Windows
+// A stray rejected promise is logged; a truly unexpected exception shuts down cleanly
+// (stopping any Claude Code subprocess) instead of leaving a half-working server.
+process.on('unhandledRejection', (err) => app.log.error({ err }, 'unhandled rejection'));
+process.on('uncaughtException', (err) => {
+  app.log.fatal({ err }, 'unexpected error — shutting down');
+  void shutdown('uncaughtException');
+});
+
 try {
   await app.listen({ host: config.host, port: config.port });
 } catch (err) {
   const code = (err as NodeJS.ErrnoException).code;
   console.error(
     code === 'EADDRINUSE'
-      ? `Port ${config.port} is used by another program. Start with PERFECT_SUIT_PORT=<other port> npm start.`
+      ? `Port ${config.port} is used by another program. Set the PERFECT_SUIT_PORT environment variable to another port (1024-65535) and start again.`
       : `Could not start the server: ${(err as Error).message}`,
   );
   await ctx.close();
@@ -53,28 +80,3 @@ app.log.info(
   },
   'Perfect Suit is ready',
 );
-
-let stopping = false;
-async function shutdown(signal: string): Promise<void> {
-  if (stopping) return;
-  stopping = true;
-  app.log.info({ signal }, 'shutting down');
-  const force = setTimeout(() => process.exit(1), 8000);
-  force.unref();
-  try {
-    await app.close();
-    await ctx.close(); // cancels operations and stops any Claude Code subprocess
-  } finally {
-    process.exit(0);
-  }
-}
-process.on('SIGINT', () => void shutdown('SIGINT'));
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGHUP', () => void shutdown('SIGHUP'));
-// A stray rejected promise is logged; a truly unexpected exception shuts down cleanly
-// (stopping any Claude Code subprocess) instead of leaving a half-working server.
-process.on('unhandledRejection', (err) => app.log.error({ err }, 'unhandled rejection'));
-process.on('uncaughtException', (err) => {
-  app.log.fatal({ err }, 'unexpected error — shutting down');
-  void shutdown('uncaughtException');
-});

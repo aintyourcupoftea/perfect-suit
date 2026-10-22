@@ -1,9 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { homedir, tmpdir, userInfo } from 'node:os';
-import { dirname } from 'node:path';
+import { dirname, win32 } from 'node:path';
 import type { z } from 'zod';
 import { AiError, classifyCliError } from './errors.ts';
 import { toCliJsonSchema } from './json-schema.ts';
+import { launchFor } from './locate.ts';
 import type { AiCallObserver, AiProvider, ProviderProblem, ProviderStatus, StructuredRequest, StructuredResponse } from './types.ts';
 import { displayPath } from '../config.ts';
 
@@ -25,6 +26,71 @@ export interface ClaudeCliOptions {
   observer?: AiCallObserver;
   /** Test hook: extra environment variables for the child process. */
   extraEnv?: Record<string, string>;
+}
+
+/** What Windows programs (and Claude Code's sign-in, under %USERPROFILE%\.claude) need to run; nothing else is passed. */
+const WINDOWS_PASSTHROUGH = [
+  'SystemRoot',
+  'windir',
+  'ComSpec',
+  'PATHEXT',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'USERNAME',
+  'USERDOMAIN',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'TEMP',
+  'TMP',
+  'NUMBER_OF_PROCESSORS',
+  'PROCESSOR_ARCHITECTURE',
+  'OS',
+  'HOME',
+  'CLAUDE_CODE_GIT_BASH_PATH',
+];
+
+/**
+ * The allowlisted environment for a Claude Code subprocess. Never the
+ * parent's ANTHROPIC_* or cloud-provider variables, so a stray key can't
+ * switch the person to per-token billing.
+ */
+export function claudeChildEnv(launch: { command: string; prefix: string[] }, platform: NodeJS.Platform = process.platform, parent: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const shared = {
+    LANG: 'en_US.UTF-8',
+    TERM: 'dumb',
+    NO_COLOR: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    DISABLE_AUTOUPDATER: '1',
+  };
+  const env: Record<string, string> = {};
+  if (platform === 'win32') {
+    // Windows treats variable names case-insensitively; look them up the same way.
+    const get = (name: string): string | undefined => Object.entries(parent).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+    for (const name of WINDOWS_PASSTHROUGH) {
+      const value = get(name);
+      if (value) env[name] = value;
+    }
+    const root = env.SystemRoot ?? 'C:\\Windows';
+    const system = win32.join(root, 'System32');
+    const dirs = [win32.dirname(launch.command), system, root, win32.join(system, 'Wbem'), win32.join(system, 'WindowsPowerShell', 'v1.0')];
+    Object.assign(env, { PATH: [...new Set(dirs)].join(';') }, shared);
+  } else {
+    Object.assign(env, {
+      PATH: [dirname(launch.command), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'),
+      HOME: parent.HOME ?? homedir(),
+      USER: parent.USER ?? userInfo().username,
+      LOGNAME: parent.LOGNAME ?? parent.USER ?? userInfo().username,
+      TMPDIR: parent.TMPDIR ?? tmpdir(),
+      ...shared,
+    });
+  }
+  // Respect a non-default Claude Code config location if the user has one.
+  if (parent.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = parent.CLAUDE_CONFIG_DIR;
+  return env;
 }
 
 class Semaphore {
@@ -96,35 +162,25 @@ export class ClaudeCliProvider implements AiProvider {
     this.semaphore = new Semaphore(Math.max(1, opts.maxConcurrent ?? 1));
   }
 
-  private childEnv(binary: string): Record<string, string> {
-    const env: Record<string, string> = {
-      PATH: [dirname(binary), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'),
-      HOME: process.env.HOME ?? homedir(),
-      USER: process.env.USER ?? userInfo().username,
-      LOGNAME: process.env.LOGNAME ?? process.env.USER ?? userInfo().username,
-      TMPDIR: process.env.TMPDIR ?? tmpdir(),
-      LANG: 'en_US.UTF-8',
-      TERM: 'dumb',
-      NO_COLOR: '1',
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      DISABLE_AUTOUPDATER: '1',
-    };
-    // Respect a non-default Claude Code config location if the user has one.
-    if (process.env.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
-    return { ...env, ...(this.opts.extraEnv ?? {}) };
-  }
-
   private run(binary: string, args: string[], input: string | null, timeoutMs: number, signal?: AbortSignal): Promise<ProcessResult> {
     return new Promise((resolve) => {
       const result: ProcessResult = { code: null, stdout: '', stderr: '', timedOut: false, aborted: false, spawnError: null };
+      const stdout: Buffer[] = [];
+      const stderr: Buffer[] = [];
       let stdoutBytes = 0;
       let stderrBytes = 0;
       let settled = false;
+      const launch = launchFor(binary);
+      if (!launch) {
+        result.spawnError = Object.assign(new Error('Unsupported Claude Code launcher'), { code: 'EUNSUPPORTED' });
+        resolve(result);
+        return;
+      }
       let child: ChildProcess;
       try {
-        child = spawn(binary, args, {
+        child = spawn(launch.command, [...launch.prefix, ...args], {
           cwd: this.opts.sandboxDir,
-          env: this.childEnv(binary),
+          env: { ...claudeChildEnv(launch), ...(this.opts.extraEnv ?? {}) },
           stdio: ['pipe', 'pipe', 'pipe'],
           shell: false,
           windowsHide: true,
@@ -138,7 +194,7 @@ export class ClaudeCliProvider implements AiProvider {
       const timers: NodeJS.Timeout[] = [];
       const escalate = (): void => {
         if (child.exitCode !== null || child.signalCode !== null) return;
-        child.kill('SIGINT'); // lets Claude Code end the turn cleanly
+        child.kill('SIGINT'); // lets Claude Code end the turn cleanly (on Windows every kill is immediate)
         timers.push(
           setTimeout(() => {
             if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
@@ -159,17 +215,18 @@ export class ClaudeCliProvider implements AiProvider {
       if (signal?.aborted) onAbort();
       signal?.addEventListener('abort', onAbort, { once: true });
 
+      // Decoded once at the end, so a character split across chunks ("ö") is never garbled.
       child.stdout?.on('data', (chunk: Buffer) => {
         stdoutBytes += chunk.length;
         if (stdoutBytes > MAX_STDOUT_BYTES) {
           escalate();
           return;
         }
-        result.stdout += chunk.toString('utf8');
+        stdout.push(chunk);
       });
       child.stderr?.on('data', (chunk: Buffer) => {
         stderrBytes += chunk.length;
-        if (stderrBytes <= MAX_STDERR_BYTES) result.stderr += chunk.toString('utf8');
+        if (stderrBytes <= MAX_STDERR_BYTES) stderr.push(chunk);
       });
       child.stdin?.on('error', () => {
         /* child exited before reading all input; reported via exit status */
@@ -181,6 +238,8 @@ export class ClaudeCliProvider implements AiProvider {
         for (const t of timers) clearTimeout(t);
         signal?.removeEventListener('abort', onAbort);
         this.active.delete(child);
+        result.stdout = Buffer.concat(stdout).toString('utf8');
+        result.stderr = Buffer.concat(stderr).toString('utf8');
         resolve(result);
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
@@ -221,6 +280,15 @@ export class ClaudeCliProvider implements AiProvider {
       return base;
     }
     const version = await this.run(binary, ['--version'], null, 15_000);
+    if (version.spawnError?.code === 'EUNSUPPORTED') {
+      base.problems.push({
+        code: 'AI_NOT_INSTALLED',
+        message: `Claude Code was found at ${displayPath(binary)}, but Perfect Suit can't start that kind of installation.`,
+        action: 'Install Claude Code with its native installer (code.claude.com), or set PERFECT_SUIT_CLAUDE_PATH to the full path of claude.exe. Then click "Check again".',
+      });
+      this.cached = { value: base, at: Date.now() };
+      return base;
+    }
     if (version.spawnError || version.code !== 0) {
       base.problems.push(problemFrom(new AiError('AI_NOT_INSTALLED', { message: 'Claude Code is installed but could not be started.' })));
       this.cached = { value: base, at: Date.now() };
@@ -240,7 +308,7 @@ export class ClaudeCliProvider implements AiProvider {
       base.problems.push({
         code: 'AI_STATUS_UNKNOWN',
         message: 'Could not read Claude Code sign-in status.',
-        action: 'Run `claude auth status` in Terminal to check it, then click "Check again".',
+        action: 'Run `claude auth status` in a terminal to check it, then click "Check again".',
       });
     } else {
       base.loggedIn = parsed.loggedIn === true;

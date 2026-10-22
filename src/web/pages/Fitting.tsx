@@ -744,7 +744,7 @@ export function FittingPage() {
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => remove.mutate()}
       >
-        <p>The job description and its analysis are deleted from this Mac. Tailored suits you already made stay in your history.</p>
+        <p>The job description and its analysis are deleted from this computer. Tailored suits you already made stay in your history.</p>
       </ConfirmDialog>
     </div>
   );

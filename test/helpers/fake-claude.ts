@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -76,8 +76,40 @@ if (scenario === 'hang' && args[0] !== '--version' && args[0] !== 'auth') {
 }
 `;
 
+/** The `.cmd` wrapper npm writes on Windows for a package's JavaScript entry (cmd-shim). */
+export function npmCmdShim(target: string): string {
+  return [
+    '@ECHO off',
+    'GOTO start',
+    ':find_dp0',
+    'SET dp0=%~dp0',
+    'EXIT /b',
+    ':start',
+    'SETLOCAL',
+    'CALL :find_dp0',
+    '',
+    'IF EXIST "%dp0%\\node.exe" (',
+    '  SET "_prog=%dp0%\\node.exe"',
+    ') ELSE (',
+    '  SET "_prog=node"',
+    '  SET PATHEXT=%PATHEXT:;.JS;=;%',
+    ')',
+    '',
+    `endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${target}" %*`,
+    '',
+  ].join('\r\n');
+}
+
 export function createFakeClaude(): { binary: string; dir: string; record: string } {
   const dir = mkdtempSync(join(tmpdir(), 'fake-claude-'));
+  if (process.platform === 'win32') {
+    // As npm installs Claude Code on Windows: a .cmd wrapper around a JavaScript entry, which the app follows without a shell.
+    mkdirSync(join(dir, 'node_modules', 'fake-claude'), { recursive: true });
+    writeFileSync(join(dir, 'node_modules', 'fake-claude', 'cli.js'), SCRIPT);
+    const binary = join(dir, 'claude.cmd');
+    writeFileSync(binary, npmCmdShim('node_modules\\fake-claude\\cli.js'));
+    return { binary, dir, record: join(dir, 'record.jsonl') };
+  }
   const binary = join(dir, 'claude');
   writeFileSync(binary, `#!${process.execPath}\n${SCRIPT}`);
   chmodSync(binary, 0o755);

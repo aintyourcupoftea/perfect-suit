@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { foreignPackages } from './install-check.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PERFECT_SUIT_PORT ?? 7848);
@@ -18,11 +19,19 @@ const url = `http://127.0.0.1:${port}`;
 
 const [major] = process.versions.node.split('.').map(Number);
 if (major < 24) {
-  console.error(`Perfect Suit needs Node.js 24 or newer (you have ${process.versions.node}). Install it from https://nodejs.org or with Homebrew: brew install node`);
+  console.error(`Perfect Suit needs Node.js 24 or newer (you have ${process.versions.node}). Install the LTS version from https://nodejs.org, then start Perfect Suit again.`);
   process.exit(1);
 }
 if (!existsSync(join(root, 'node_modules'))) {
   console.error('Dependencies are not installed yet. Run `npm install` once in this folder, then `npm start`.');
+  process.exit(1);
+}
+const foreign = foreignPackages(root);
+if (foreign.length) {
+  console.error(
+    `The installed packages were set up on a different kind of computer (${foreign.slice(0, 3).join(', ')}).\n` +
+      'Delete the node_modules folder and run `npm install` once here, then `npm start`. (The launcher for your system does this for you.)',
+  );
   process.exit(1);
 }
 
@@ -46,8 +55,15 @@ async function healthy() {
 
 function openBrowser() {
   if (process.env.PERFECT_SUIT_NO_OPEN === '1') return;
-  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
-  spawn(cmd, [url], { stdio: 'ignore', detached: true }).unref();
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer.exe' : 'xdg-open';
+  try {
+    // No browser opener (a server, a minimal Linux): the address printed above is enough.
+    spawn(cmd, [url], { stdio: 'ignore', detached: true, windowsHide: true })
+      .on('error', () => console.log(`  Open ${url} in your browser.`))
+      .unref();
+  } catch {
+    console.log(`  Open ${url} in your browser.`);
+  }
 }
 
 if (await healthy()) {
