@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { JobDetails, NormalizedRequirement } from '../../src/shared/job.ts';
 import type { ProfileFacts } from '../../src/shared/profile.ts';
 import type { TailoringOutput } from '../../src/shared/tailoring.ts';
-import { applyEdits, assembleDraft, listDraft } from '../../src/server/tailoring/assemble.ts';
-import { enforce, findProblems, missingKeywords, splitSentences, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft } from '../../src/server/tailoring/assemble.ts';
+import { enforce, findProblems, isAcronymOf, missingKeywords, splitSentences, titleCoreWords, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { editorNotes } from '../../src/server/tailoring/service.ts';
 import { RESUME_TEXT, JOB_TEXT } from '../fixtures/build.ts';
 import { aiFixture } from '../helpers/scripted-ai.ts';
 
@@ -156,5 +157,98 @@ describe('truthfulness checks', () => {
     const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
     enforce(draft, ctx);
     expect(draft.cover.paragraphs[0]).toBe('I am applying for the Senior Backend Engineer role at Northstar. For 9.5 years I have built Go services, including a B.E. style capstone.');
+  });
+});
+
+describe('shortlisting checks', () => {
+  const kinds = (draft: ReturnType<typeof assembleDraft>, c: CheckContext = ctx): string[] => findProblems(draft, c).map((p) => `${p.kind}@${p.location}`);
+
+  it('finds the posting title’s core words, leaving out codes, teams and seniority', () => {
+    expect(titleCoreWords('DevOps Intmd Analyst (C11) - CitiFTP')).toEqual(['devops', 'analyst']);
+    expect(titleCoreWords('Senior Backend Engineer, Shipment Platform')).toEqual(['backend', 'engineer']);
+    expect(titleCoreWords('Sr. Software Engineer II')).toEqual(['software', 'engineer']);
+    expect(titleCoreWords('Intermediate Software Engineer')).toEqual(['software', 'engineer']);
+  });
+
+  it('asks for the title in the top third and the letter’s opening, and for a closing call to action', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    expect(kinds(draft).filter((k) => k.startsWith('title_missing'))).toEqual([]);
+    draft.resume.header.headline = 'Platform Developer | Go, Kafka';
+    const summary = draft.resume.sections.find((s) => s.id === 'summary');
+    if (summary?.type !== 'paragraph') throw new Error('summary');
+    summary.text = 'Developer with nine years building distributed systems in Go.';
+    draft.cover.paragraphs[0] = 'Your shipment platform team needs someone who has run Kafka at scale.';
+    draft.cover.paragraphs[draft.cover.paragraphs.length - 1] = 'Thank you for reading.';
+    expect(kinds(draft)).toEqual(expect.arrayContaining(['title_missing@resume.summary', 'title_missing@cover.p1', `no_call_to_action@cover.p${draft.cover.paragraphs.length}`]));
+    draft.cover.paragraphs[draft.cover.paragraphs.length - 1] = 'Could we set up a conversation about your platform?';
+    expect(kinds(draft).filter((k) => k.startsWith('no_call_to_action'))).toEqual([]);
+  });
+
+  it('flags machine-sounding filler, overused verbs and repeated openers, but not words the posting itself uses', () => {
+    const out = output();
+    const e1 = out.resume.experience.find((e) => e.ref === 'E1')!;
+    e1.bullets[0]!.text = 'Leveraged Go to cut checkout latency by 38%';
+    e1.bullets[1]!.text = `Spearheaded ${e1.bullets[1]!.text.charAt(0).toLowerCase()}${e1.bullets[1]!.text.slice(1)}`;
+    e1.bullets[2]!.text = `Spearheaded ${e1.bullets[2]!.text.charAt(0).toLowerCase()}${e1.bullets[2]!.text.slice(1)}`;
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const found = kinds(draft);
+    expect(found).toContain('ai_tell@resume.exp.E1.b1');
+    expect(found).toContain('ai_tell@resume.exp.E1.b3');
+    expect(found).not.toContain('ai_tell@resume.exp.E1.b2');
+    expect(found).toContain('repeated_opener@resume.exp.E1.b3');
+    expect(kinds(draft, { ...ctx, jobText: `${JOB_TEXT}\nYou will leverage our platform.` })).not.toContain('ai_tell@resume.exp.E1.b1');
+  });
+
+  it('flags a letter that keeps starting sentences with “I”', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    draft.cover.paragraphs = ['I build backends. I ship Go. I run Kafka.', 'I like data. I own on-call. I write tests.', 'I would welcome a conversation about your platform.'];
+    expect(kinds(draft)).toContain('i_heavy@cover');
+  });
+
+  it('accepts a skill written with its acronym when either form is in the profile', () => {
+    expect(isAcronymOf('CI/CD', 'Continuous Integration/Continuous Delivery')).toBe(true);
+    expect(isAcronymOf('AWS', 'Amazon Web Services')).toBe(true);
+    expect(isAcronymOf('K8s', 'Kubernetes')).toBe(false);
+    const out = output();
+    out.resume.skillGroups[0]!.skills.push('Amazon Web Services (AWS)', 'Site Reliability Engineering (SRE)');
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    enforce(draft, ctx);
+    const items = draft.resume.sections.flatMap((s) => (s.type === 'groups' ? s.groups.flatMap((g) => g.items) : []));
+    expect(items).toContain('Amazon Web Services (AWS)');
+    // Neither form of SRE is in this profile, so it still goes.
+    expect(items).not.toContain('Site Reliability Engineering (SRE)');
+  });
+
+  it('finishes with no em dashes anywhere, the profile’s own titles included, and bullets ending alike', () => {
+    const withDash = structuredClone(facts);
+    withDash.experience[0]!.title = 'Senior Software Engineer — Platform';
+    const out = output();
+    out.resume.summary = `${out.resume.summary} Calm under pressure — and precise.`;
+    out.resume.experience[0]!.bullets[0]!.text = `${out.resume.experience[0]!.bullets[0]!.text.replace(/\.$/, '')}.`;
+    const draft = assembleDraft(out, withDash, job, JOB_TEXT, opts);
+    expect(kinds(draft, { ...ctx, facts: withDash })).toContain('em_dash@resume.summary');
+    const { emDashes } = finishDraft(draft);
+    expect(emDashes).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify([draft.resume, draft.cover])).not.toMatch(/\u2014/);
+    const exp = draft.resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('experience');
+    expect(exp.entries[0]!.heading).toBe('Senior Software Engineer, Platform');
+    const ends = new Set(exp.entries.flatMap((e) => e.bullets.map((b) => b.endsWith('.'))));
+    expect(ends.size).toBe(1);
+  });
+
+  it('puts keyword and title notes first and groups wording notes, so the cap never drops them', () => {
+    const out = output();
+    for (const e of out.resume.experience) for (const b of e.bullets) b.text = `${b.text.replace(/\.$/, '')} — seamlessly`;
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    draft.resume.header.headline = 'Platform Developer';
+    const summary = draft.resume.sections.find((s) => s.id === 'summary');
+    if (summary?.type !== 'paragraph') throw new Error('summary');
+    summary.text = 'Developer with nine years building distributed systems in Go.';
+    const notes = editorNotes(draft, ctx);
+    expect(notes[0]).toMatch(/^resume\.summary: The posting’s title/);
+    expect(notes.filter((n) => n.startsWith('Em dashes at'))).toHaveLength(1);
+    expect(notes.filter((n) => n.startsWith('Machine-sounding wording'))).toHaveLength(1);
+    expect(notes.length).toBeLessThanOrEqual(30);
   });
 });

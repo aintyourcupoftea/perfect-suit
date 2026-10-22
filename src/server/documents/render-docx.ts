@@ -254,7 +254,7 @@ export async function renderDocx(
   const document = new Document({
     creator: name,
     lastModifiedBy: name,
-    title: doc.kind === 'resume' ? `${name} — Resume` : `${name} — Cover Letter`,
+    title: doc.kind === 'resume' ? `${name} Resume` : `${name} Cover Letter`,
     description: '',
     styles: {
       default: {

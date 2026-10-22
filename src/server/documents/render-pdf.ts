@@ -820,7 +820,7 @@ export async function renderPdf(
 ): Promise<PdfResult> {
   const level = opts.level ?? chooseLayout(doc, spec, paper, { maxPages: opts.maxPages ?? null }).level;
   const name = displayName(doc.header.name);
-  const title = doc.kind === 'resume' ? `${name} — Resume` : `${name} — Cover Letter`;
+  const title = doc.kind === 'resume' ? `${name} Resume` : `${name} Cover Letter`;
   const c = setup(atDensity(spec, level), paper, { title, author: name });
   const pages = paginate(c, blocksFor(c, doc));
   const layout = summarize(c, pages, level);

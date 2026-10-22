@@ -16,7 +16,7 @@ import type { OperationRunner, OperationView } from '../services/operations.ts';
 import type { SettingsService } from '../services/settings.ts';
 import { toJson, type Database } from '../storage/db.ts';
 import { newStoredName, removeStoredFile, sha256, writeStoredFile } from '../storage/files.ts';
-import { applyEdits, assembleDraft, listDraft, type Draft } from './assemble.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft, type Draft } from './assemble.ts';
 import { enforce, findProblems, missingKeywords, unaddressedRequirements, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
 import { fitResume, pageBudget, type FitOutcome } from './fit.ts';
 import { AUDIT_SYSTEM, TAILOR_SYSTEM, auditPrompt, resumeBrief, tailorPrompt } from './prompts.ts';
@@ -61,12 +61,25 @@ export function evidencedRequirements(gap: GapResult): EvidencedRequirement[] {
     .map((r) => ({ id: r.requirementId, text: r.text, conceptKey: r.conceptKey, importance: r.importance, share: r.share, refs: r.evidenceRefs }));
 }
 
-/** What the automated checks found, phrased as notes for the editing pass. */
+/** Problems found in many places, sent to the editor as one note each (the note list is capped). */
+const GROUPED: Record<string, string> = {
+  em_dash: 'Em dashes at {locations}. Rewrite each sentence without one: a comma, a colon, parentheses or two sentences.',
+  ai_tell: 'Machine-sounding wording at {locations} ({details}). Replace it with plain, specific words; say what was done.',
+  repeated_opener: 'Bullets opening with the same verb at {locations}. Give each a different, precise verb.',
+};
+const STYLE = new Set(['weak_opener', 'first_person', 'duplicate', 'length', 'cliche', 'self_undermining', 'no_call_to_action', 'i_heavy', 'title_missing']);
+
+/** What the automated checks found, phrased as notes for the editing pass: the posting's keywords and title first. */
 export function editorNotes(draft: Draft, ctx: CheckContext): string[] {
   const notes: string[] = [];
-  const style = new Set(['weak_opener', 'first_person', 'duplicate', 'length', 'cliche', 'self_undermining']);
-  for (const p of findProblems(draft, ctx)) {
-    if (style.has(p.kind) && (p.location.startsWith('resume.') || /^cover\.p\d+$/.test(p.location))) notes.push(`${p.location}: ${p.message}`);
+  const problems = findProblems(draft, ctx);
+  const inDocument = (loc: string): boolean => loc.startsWith('resume.') || /^cover(\.p\d+)?$/.test(loc);
+  const grouped = new Map<string, Array<{ location: string; message: string }>>();
+  const style: string[] = [];
+  for (const p of problems) {
+    if (!inDocument(p.location)) continue;
+    if (GROUPED[p.kind]) grouped.set(p.kind, [...(grouped.get(p.kind) ?? []), p]);
+    else if (STYLE.has(p.kind)) (p.kind === 'title_missing' ? notes : style).push(`${p.location}: ${p.message}`);
   }
   const bulletsCiting = (ref: string): string[] =>
     Object.entries(draft.provenance)
@@ -78,7 +91,12 @@ export function editorNotes(draft: Draft, ctx: CheckContext): string[] {
       `Missing keyword: the posting asks for “${m.text}” (${m.importance}, ${m.share}% of the weight) and the profile supports it (${m.refs.join(', ') || 'your answers'}), but the resume never names it.${where.length ? ` Bullets citing that evidence: ${where.join(', ')}.` : ''}`,
     );
   }
-  return notes.slice(0, 25);
+  for (const [kind, list] of grouped) {
+    const locations = [...new Set(list.map((p) => p.location))].slice(0, 12).join(', ');
+    const details = [...new Set(list.map((p) => /“([^”]+)”/.exec(p.message)?.[1]).filter(Boolean))].slice(0, 8).join(', ');
+    notes.push(GROUPED[kind]!.replace('{locations}', locations).replace('{details}', details));
+  }
+  return [...notes, ...style].slice(0, 30);
 }
 
 export class TailoringService {
@@ -182,6 +200,7 @@ export class TailoringService {
 
       op.stage('finish');
       const enforced = enforce(draft, ctx);
+      const finished = finishDraft(draft);
       // Fit the page budget in every template, so switching template later never spills a page.
       const fit = fitResume(draft, {
         templates: TEMPLATE_IDS.map(getTemplate),
@@ -217,6 +236,7 @@ export class TailoringService {
         exports: { resume: resumeCheck, cover: coverCheck },
         fit,
         unaddressed: unaddressedRequirements(draft, ctx),
+        emDashes: finished.emDashes,
       });
       if (!report.passed) {
         throw new AppError('EXPORT_FAILED', 'The documents were generated but the exported files failed verification.', {
@@ -336,6 +356,7 @@ function buildReport(input: {
   exports: { resume: { ok: boolean; problems: string[]; pages: number }; cover: { ok: boolean; problems: string[]; pages: number } };
   fit: FitOutcome;
   unaddressed: EvidencedRequirement[];
+  emDashes: number;
 }): ValidationReport {
   const all = [...input.auditFixes, ...input.enforced];
   const has = (...kinds: string[]): FixRecord[] => all.filter((f) => kinds.includes(f.kind));
@@ -347,8 +368,10 @@ function buildReport(input: {
   const { fit } = input;
   const pageWord = (n: number): string => (n === 1 ? 'one page' : n === 2 ? 'two pages' : `${n} pages`);
   const overBudget = input.exports.resume.pages > fit.budget || input.exports.cover.pages > 1;
-  const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining');
+  const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining', 'no_call_to_action', 'i_heavy');
   const missing = left('missing_keyword');
+  const tells = left('ai_tell', 'repeated_opener');
+  const title = left('title_missing');
 
   const checks: ValidationCheck[] = [
     {
@@ -438,12 +461,36 @@ function buildReport(input: {
         : describe(has('weak_bullet'), 'Each bullet leads with what you did and what came of it; the letter argues for you.'),
     },
     {
-      id: 'keywords',
+      id: 'job_keywords',
       label: 'Job keywords you can claim are named',
       status: status(has('missing_keyword').length > 0, missing.length > 0),
       detail: missing.length
         ? `${missing.map((p) => p.message).join(' ')} Add ${missing.length > 1 ? 'them' : 'it'} with Edit if it describes your work.`
         : describe(has('missing_keyword'), 'Every requirement your profile supports is named in the posting’s own words.'),
+    },
+    {
+      id: 'title',
+      label: 'The posting’s job title is echoed',
+      status: status(false, title.length > 0),
+      detail: title.length
+        ? `${title.map((p) => p.message).join(' ')} Screeners search for the title first; add it with Edit where it truthfully describes you, without a seniority you haven’t held.`
+        : 'The headline or summary and the letter’s opening name the role in the posting’s own words.',
+    },
+    {
+      id: 'dashes',
+      label: 'No em dashes',
+      status: status(input.emDashes > 0),
+      detail: input.emDashes
+        ? `${input.emDashes} em dash${input.emDashes > 1 ? 'es were' : ' was'} replaced with commas, parentheses or a range dash. Neither document contains one now.`
+        : 'Neither document contains an em dash.',
+    },
+    {
+      id: 'human',
+      label: 'Reads as written by a person',
+      status: status(false, tells.length > 0),
+      detail: tells.length
+        ? `${[...new Set(tells.map((p) => p.message))].slice(0, 4).join(' ')} Consider plainer wording with Edit.`
+        : 'No stock phrases or machine-sounding filler, and bullets open with varied verbs.',
     },
     {
       id: 'length',

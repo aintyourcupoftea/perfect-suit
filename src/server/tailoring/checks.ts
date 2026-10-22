@@ -1,5 +1,6 @@
 import type { Importance, JobDetails, NormalizedRequirement } from '../../shared/job.ts';
 import type { Confirmation, ProfileFacts } from '../../shared/profile.ts';
+import { hasEmDash } from '../documents/dashes.ts';
 import { renderText } from '../documents/format.ts';
 import { citableTexts, definedRefs } from '../profile/verify.ts';
 import { mentions, normalizeConceptKey, termIndex } from '../text/concepts.ts';
@@ -44,7 +45,13 @@ export type ProblemKind =
   | 'first_person'
   | 'duplicate'
   | 'missing_keyword'
-  | 'self_undermining';
+  | 'self_undermining'
+  | 'em_dash'
+  | 'ai_tell'
+  | 'repeated_opener'
+  | 'title_missing'
+  | 'no_call_to_action'
+  | 'i_heavy';
 
 export interface Problem {
   location: string;
@@ -98,6 +105,49 @@ const STOPWORDS = new Set(
   'with that this from have were your their they them into over across more most also such than then using used team teams work worked working build built design designed services service systems system data team'.split(' '),
 );
 
+/**
+ * Words and turns of phrase that recruiters have learned to read as
+ * machine-written filler. Each says less than a plain, specific word would.
+ */
+const AI_FILLER = [
+  'delve', 'delved', 'delving', 'tapestry', 'testament to', 'realm', 'synergy', 'synergies', 'seamless', 'seamlessly', 'pivotal',
+  'transformative', 'ever-evolving', 'ever-changing', "in today's", 'in today’s', 'landscape', 'meticulous', 'meticulously', 'unwavering',
+  'adept at', 'honed', 'foster', 'fostered', 'fostering', 'elevate', 'elevated', 'elevating', 'showcase', 'showcased', 'showcasing',
+  'navigate the', 'navigating the', 'embark', 'invaluable', 'paramount', 'holistic', 'game-changer', 'game changer', 'unique blend',
+  'leverage', 'leveraged', 'leveraging', 'utilize', 'utilized', 'utilizing', 'utilise', 'utilised', 'drive innovation', 'driving innovation',
+  'operational excellence', 'not only', 'i am confident that', 'look no further', 'resonate', 'resonates', 'align perfectly', 'aligns perfectly',
+];
+/** Strong verbs that turn into a tell when they keep coming back. Flagged from the second use. */
+const OVERUSED = ['spearheaded', 'spearheading', 'orchestrated', 'streamlined', 'championed', 'robust', 'empowered', 'revolutionized', 'facilitated', 'optimized'];
+const LEVEL_WORDS = new Set('senior sr junior jr intermediate intmd mid level entry lead principal staff associate assoc head chief'.split(' '));
+const TITLE_ABBREVIATIONS: Record<string, string> = { mgr: 'manager', engr: 'engineer', eng: 'engineer', dev: 'developer', admin: 'administrator', mktg: 'marketing', exec: 'executive', dir: 'director', spec: 'specialist', coord: 'coordinator', rep: 'representative' };
+const CALL_TO_ACTION = /\b(?:discuss|conversation|talk|speak|interview|meet|meeting|call|chat|hear from you|walk you through|show you|share more)\b/i;
+
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wordRe = (w: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'iu');
+
+/**
+ * The words of a posting's job title that a resume can honestly echo:
+ * "DevOps Intmd Analyst (C11) - CitiFTP" → ["devops", "analyst"]. Team
+ * suffixes, codes and seniority are left out, because the person may not hold
+ * that level.
+ */
+export function titleCoreWords(title: string | null | undefined): string[] {
+  if (!title) return [];
+  const main = title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|·/]\s|,|:/)[0] ?? '';
+  return normalizeForMatch(main)
+    .split(' ')
+    .map((w) => TITLE_ABBREVIATIONS[w] ?? w)
+    .filter((w) => w.length > 1 && !LEVEL_WORDS.has(w) && !/^(?:[ivx]{1,4}|[lc]\d{1,2}|\d+|of|and|the|for|to|in|at|with|remote|hybrid)$/.test(w));
+}
+
+/** True when every core word of the title appears in the text (a plural counts). */
+export function namesTitle(text: string, core: string[]): boolean {
+  if (!core.length) return true;
+  const words = new Set(normalizeForMatch(text).split(' ').flatMap((w) => [w, w.replace(/s$/, '')]));
+  return core.every((w) => words.has(w) || words.has(w.replace(/s$/, '')));
+}
+
 /** Openers that describe duties instead of what was done. */
 const WEAK_OPENER = /^(?:responsible for|was responsible|worked on|working on|helped(?: to)?|assisted(?: with| in)?|involved in|participated in|tasked with|duties included|in charge of|handled|did|various)\b/i;
 const FIRST_PERSON = /\b(?:I|me|my|myself)\b/;
@@ -128,7 +178,24 @@ function wordsOnOneLine(item: string, lines: string[][]): boolean {
   return words.length > 0 && lines.some((line) => words.every((w) => line.includes(w)));
 }
 
+/** "CI/CD" for "Continuous Integration/Continuous Delivery", "AWS" for "Amazon Web Services". */
+export function isAcronymOf(acronym: string, full: string): boolean {
+  const letters = acronym.replace(/[^\p{L}]/gu, '').toUpperCase();
+  if (letters.length < 2 || letters.length > 8 || /\s/.test(acronym.trim())) return false;
+  const initials = full
+    .split(/[\s/&-]+/)
+    .filter((w) => w && !/^(?:of|and|the|for|to|in|on)$/i.test(w))
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+  return initials === letters;
+}
+
 function skillSupported(item: string, ctx: CheckContext, index: SourceIndex, lines: string[][]): boolean {
+  // "Site Reliability Engineering (SRE)" names one skill twice: either form being supported is enough.
+  const paired = /^(.+?)\s*\(([^()]+)\)$/.exec(item.trim());
+  if (paired && (isAcronymOf(paired[2]!, paired[1]!) || isAcronymOf(paired[1]!, paired[2]!))) {
+    return skillSupported(paired[1]!, ctx, index, lines) || skillSupported(paired[2]!, ctx, index, lines);
+  }
   const key = normalizeConceptKey(item);
   if (ctx.facts.skills.some((s) => s.conceptKey === key || normalizeConceptKey(s.name) === key)) return true;
   if (ctx.confirmations.some((c) => c.status !== 'denied' && (c.conceptKey === key || normalizeConceptKey(c.label) === key))) return true;
@@ -153,6 +220,12 @@ export function findProblems(draft: Draft, ctx: CheckContext): Problem[] {
   const letterNumbers = supportedNumbers(ctx, true);
   const index = new SourceIndex([ctx.sourceText, ...citableTexts(ctx.facts, ctx.confirmations).values()].join('\n'));
   const lines = sourceLines(ctx);
+  // The employer's own vocabulary is fair to echo, in any form ("leverage" in the posting allows "leveraged").
+  const inPosting = (w: string): boolean => {
+    const stem = /\s/.test(w) ? w : w.replace(/(?:ing|ed|d|s)$/, '');
+    return stem.length >= 4 ? new RegExp(`(?<![\\p{L}\\p{N}])${escape(stem)}`, 'iu').test(ctx.jobText) : wordRe(w).test(ctx.jobText);
+  };
+  const filler = AI_FILLER.filter((w) => !inPosting(w));
 
   for (const item of listDraft(draft)) {
     const isCover = item.location.startsWith('cover.');
@@ -186,6 +259,62 @@ export function findProblems(draft: Draft, ctx: CheckContext): Problem[] {
     if (!isCover && item.location !== 'resume.headline' && FIRST_PERSON.test(item.text)) {
       problems.push({ location: item.location, kind: 'first_person', severity: 'should_fix', message: 'Uses “I”/“my”; resumes read better without pronouns.' });
     }
+    if (hasEmDash(item.text)) problems.push({ location: item.location, kind: 'em_dash', severity: 'should_fix', message: 'Uses an em dash.' });
+    for (const w of filler) {
+      if (wordRe(w).test(item.text)) problems.push({ location: item.location, kind: 'ai_tell', severity: 'should_fix', message: `“${w}” reads as machine-written filler.` });
+    }
+  }
+
+  // Strong verbs become a tell when they repeat.
+  const writing = listDraft(draft).filter((i) => !i.location.startsWith('resume.skills') && i.location !== 'cover.salutation');
+  for (const w of OVERUSED.filter((v) => !inPosting(v))) {
+    const hits = writing.filter((i) => wordRe(w).test(i.text));
+    for (const hit of hits.slice(1)) problems.push({ location: hit.location, kind: 'ai_tell', severity: 'should_fix', message: `“${w}” is used ${hits.length} times.` });
+  }
+
+  // Bullets that all open the same way read as a template.
+  const openers = new Map<string, string[]>();
+  for (const i of writing.filter((x) => /^resume\.(exp|proj)\./.test(x.location))) {
+    const verb = normalizeForMatch(i.text.trim().split(/\s+/)[0] ?? '');
+    if (verb.length < 3) continue;
+    openers.set(verb, [...(openers.get(verb) ?? []), i.location]);
+  }
+  for (const [verb, locs] of openers) {
+    const role = (loc: string): string => loc.split('.').slice(0, 3).join('.');
+    locs.forEach((loc, n) => {
+      const sameRole = locs.slice(0, n).some((l) => role(l) === role(loc));
+      if (sameRole || n >= 2) problems.push({ location: loc, kind: 'repeated_opener', severity: 'should_fix', message: `Another bullet also opens with “${verb}”.` });
+    });
+  }
+
+  // The posting's own title is the term screeners search for first.
+  const core = titleCoreWords(ctx.job.title);
+  const top = [draft.resume.header.headline ?? '', listDraft(draft).find((i) => i.location === 'resume.summary')?.text ?? ''].join(' ');
+  if (core.length && !namesTitle(top, core)) {
+    problems.push({
+      location: 'resume.summary',
+      kind: 'title_missing',
+      severity: 'should_fix',
+      message: `The posting’s title is “${ctx.job.title}”, but the headline and summary never say “${core.join(' ')}”.`,
+    });
+  }
+  const opening = draft.cover.paragraphs[0] ?? '';
+  if (core.length && opening && !namesTitle(opening, core)) {
+    problems.push({ location: 'cover.p1', kind: 'title_missing', severity: 'should_fix', message: `The first paragraph never names the role (“${core.join(' ')}”).` });
+  }
+  const closing = draft.cover.paragraphs[draft.cover.paragraphs.length - 1] ?? '';
+  if (closing && !CALL_TO_ACTION.test(closing)) {
+    problems.push({
+      location: `cover.p${draft.cover.paragraphs.length}`,
+      kind: 'no_call_to_action',
+      severity: 'should_fix',
+      message: 'The last paragraph ends without asking for the conversation.',
+    });
+  }
+  const sentences = draft.cover.paragraphs.flatMap((p) => splitSentences(p).map((s) => s.trim()));
+  const iFirst = sentences.filter((s) => /^I(?:\s|’|')/.test(s)).length;
+  if (sentences.length >= 6 && iFirst / sentences.length > 0.5) {
+    problems.push({ location: 'cover', kind: 'i_heavy', severity: 'should_fix', message: `${iFirst} of ${sentences.length} sentences start with “I”; lead more of them with the employer’s needs or the result.` });
   }
 
   // The same achievement told twice wastes space a recruiter notices.

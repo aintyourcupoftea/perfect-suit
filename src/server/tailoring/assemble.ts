@@ -3,6 +3,7 @@ import type { CoverLetterDocument, DocEntry, DocSection, ResumeDocument } from '
 import type { JobDetails } from '../../shared/job.ts';
 import type { ProfileFacts } from '../../shared/profile.ts';
 import type { TailoringOutput } from '../../shared/tailoring.ts';
+import { countEmDashes, withoutEmDashes } from '../documents/dashes.ts';
 import { displayName } from '../documents/format.ts';
 import { SourceIndex } from '../text/match.ts';
 
@@ -168,7 +169,7 @@ export function assembleDraft(
       id: 'certifications',
       type: 'list',
       title: SECTION_TITLES.certifications,
-      items: certs.map((c) => `${c.name}${c.issuer && !c.name.toLowerCase().includes(c.issuer.toLowerCase()) ? ` — ${c.issuer}` : ''}${c.date ? ` (${c.date.text})` : ''}`),
+      items: certs.map((c) => `${c.name}${c.issuer && !c.name.toLowerCase().includes(c.issuer.toLowerCase()) ? `, ${c.issuer}` : ''}${c.date ? ` (${c.date.text})` : ''}`),
     };
   }
 
@@ -205,6 +206,29 @@ export function assembleDraft(
     signature: displayName(name),
   };
   return { resume, cover, provenance, meta, assemblyNotes: notes };
+}
+
+/**
+ * The last word on style, after every edit: no em dashes anywhere (the
+ * profile's own titles included), and every bullet ending the same way.
+ */
+export function finishDraft(d: Draft): { emDashes: number } {
+  const emDashes = countEmDashes(d.resume) + countEmDashes(d.cover);
+  d.resume = withoutEmDashes(d.resume);
+  d.cover = withoutEmDashes(d.cover);
+  const entries = d.resume.sections.flatMap((s) => (s.type === 'entries' && (s.id === 'experience' || s.id === 'projects') ? s.entries : []));
+  const bullets = entries.flatMap((e) => e.bullets);
+  const withStop = bullets.filter((b) => /\.$/.test(b.trim())).length;
+  const stop = withStop * 2 > bullets.length;
+  for (const e of entries) {
+    e.bullets = e.bullets.map((b) => {
+      const t = b.trim();
+      if (stop) return /[.!?]$/.test(t) ? t : `${t}.`;
+      // Keep a period that ends an abbreviation ("Inc.", "etc.").
+      return /\.$/.test(t) && !/(?:\b\p{L}|\betc|\binc|\bltd|\bco)\.$/iu.test(t) ? t.slice(0, -1) : t;
+    });
+  }
+  return { emDashes };
 }
 
 /* ------------------------------------------------------------------------- */

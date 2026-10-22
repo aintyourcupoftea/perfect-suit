@@ -33,7 +33,7 @@ function sectionText(s: DocSection): string[] {
   if (s.type === 'groups') out.push(...s.groups.filter((g) => g.items.length).map((g) => `${g.label}: ${g.items.join(', ')}`));
   if (s.type === 'entries') {
     for (const e of s.entries) {
-      out.push([e.heading, e.dates].filter(Boolean).join(' — '));
+      out.push([e.heading, e.dates].filter(Boolean).join(' | '));
       const sub = [e.subheading, e.location].filter(Boolean).join(', ');
       if (sub) out.push(sub);
       out.push(...e.bullets.map((b) => `• ${b}`));

@@ -10,6 +10,7 @@ import type { GapResult } from '../../shared/gap.ts';
 import type { JobDetails, NormalizedRequirement, Recommendation } from '../../shared/job.ts';
 import type { Confirmation, ProfileComputed, ProfileFacts } from '../../shared/profile.ts';
 import type { ValidationReport } from '../../shared/tailoring.ts';
+import { withoutEmDashes } from '../documents/dashes.ts';
 import { downloadName, renderText } from '../documents/format.ts';
 import { renderDocx } from '../documents/render-docx.ts';
 import { renderPdf } from '../documents/render-pdf.ts';
@@ -83,7 +84,8 @@ interface DocRow {
 }
 
 /** Files pressed by this layout engine (or later) are served as stored; older ones are re-pressed with the same content. */
-export const LAYOUT_VERSION = 2;
+/** Files from suits made before this version are rendered again on download (3: no em dashes). */
+export const LAYOUT_VERSION = 3;
 
 interface GenerationMeta {
   paper?: PaperSize;
@@ -178,6 +180,8 @@ export class ApplicationService {
         details: { issues: parsed.error.issues.slice(0, 6).map((i) => ({ path: i.path.join('.'), message: i.message })) },
       });
     }
+    // The person's own em dashes are replaced too: no document leaves Perfect Suit with one.
+    parsed.data = withoutEmDashes(parsed.data);
     const rows = this.docRows(id, kind);
     const latest = rows[rows.length - 1]!;
     if (JSON.stringify(fromJson(latest.content)) === JSON.stringify(parsed.data)) return this.toRevision(latest);
@@ -214,7 +218,8 @@ export class ApplicationService {
   ): Promise<{ data: Buffer; filename: string; mime: string }> {
     const app = this.row(id);
     const docRow = this.revisionRow(id, kind, revision);
-    const doc = fromJson<AnyDocument>(docRow.content);
+    // Suits saved before em dashes were removed are cleaned as they are rendered; the stored original is untouched.
+    const doc = withoutEmDashes(fromJson<AnyDocument>(docRow.content));
     const filename = downloadName(doc, app.company, format);
     const mime =
       format === 'pdf'
@@ -255,7 +260,7 @@ export class ApplicationService {
     const meta = fromJson<GenerationMeta>(app.generation_meta);
     const paper = (meta.paper ?? this.d.settings.get().paperSize) as PaperSize;
     const maxPages = kind === 'cover_letter' ? 1 : this.budgetOf(meta);
-    const pdf = await renderPdf(parsed.data, getTemplate(template ?? (app.template as TemplateId)), paper, { maxPages });
+    const pdf = await renderPdf(withoutEmDashes(parsed.data), getTemplate(template ?? (app.template as TemplateId)), paper, { maxPages });
     return { data: pdf.buffer, pages: pdf.pages };
   }
 

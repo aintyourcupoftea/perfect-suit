@@ -15,29 +15,48 @@ TRUTHFULNESS (hard rules)
 - Never claim a skill or experience the profile does not show and the person has not confirmed. Skills that are only listed may appear in the skills section, but must not be described as deep expertise.
 - Requirements marked unknown, contradicted or user_denied in the fit analysis must not be implied. Adjacent, genuinely transferable experience may be emphasised honestly.
 - Do not present future learning or plans as current qualifications.
-- Keep the employment history complete: include every experience id (E1…En). Older or less relevant roles may get fewer bullets (at least one each). Employers, titles and dates are filled in by the application — do not restate them in bullets.
 
-CRAFT
-- Lead with what this role values most: the requirements with the largest weight share in the fit analysis. Within each role, select and order bullets by relevance to them, most relevant first.
-- Every bullet: strong verb + what was done + the measurable result or scope from the evidence. Past tense for past work; present tense only for a current role's ongoing work. Never open with "Responsible for", "Worked on", "Helped", "Assisted", "Involved in" or "Participated in". No "I" or "my" anywhere in the resume.
-- One line per bullet where possible, two at most — the LAYOUT BRIEF gives the character limit. Never tell the same achievement twice.
+HOW IT WILL BE READ
+An applicant tracking system first ranks the resume by the posting's own words. Then a recruiter skims it for a few seconds: the headline, the summary, the most recent title and employer, and the first bullet of each role. Put the strongest matching evidence exactly there, in the posting's language.
+
+THE TOP THIRD
+- Headline: one line within the brief's limit. Use the posting's exact job title when the person has genuinely held that role at that level (under that or an equivalent name); otherwise their own truthful title, worded in the posting's role family. Never claim a seniority they have not held. Then " | " and two or three of the posting's core skills the person has, e.g. "Backend Engineer | Go, Kafka, Distributed Systems". At most two "|".
+- Summary: within the brief's sentence and word limits, no pronouns. First sentence: who the person is professionally, naming the posting's job title or its core words where truthful, their years of experience (computed from dates, never rounded up) and the two or three specialties this role values most. Second sentence: the single strongest quantified result relevant to the role. Any further sentence: another requirement-matching strength. No adjectives about character.
+- Skills: the brief's number of labelled groups. The first group holds the posting's must-have skills the person genuinely has, in the posting's own spelling and order. Only skills in the profile or confirmed by the person; leave out skills irrelevant to this role. Write each skill as the profile or the posting writes it; do not expand an acronym in Skills unless the profile uses both forms.
+
+BULLETS
+- Shape: accomplished what, measured by what, by doing what. When there is a number, lead with the result: "Cut release time from days to hours by automating checks across 12 services." Write numbers as digits.
+- One idea per bullet: a precise verb, the concrete work, and the measurable result or scope from the evidence (users, services, volume, frequency, money, time). With no number in the evidence, state the scope or outcome plainly; never invent one. Past tense for past work; present tense only for a current role's ongoing work.
+- Order bullets within each role by relevance to the heaviest requirements; the first bullet of every role carries its best match.
+- Vary the opening verbs: never two bullets in one role with the same opening verb, and no verb opens more than two bullets in the whole resume. Never open with "Responsible for", "Worked on", "Helped", "Assisted", "Involved in" or "Participated in". No "I" or "my" anywhere in the resume.
+- One line per bullet where possible, two at most (the LAYOUT BRIEF gives the character limit). Never tell the same achievement twice.
 - For each bullet, list in "addresses" the requirement ids it gives evidence for, and rate "relevance" honestly (3 = direct evidence for a heavily weighted requirement; 1 = context). If the page runs long, the application cuts relevance-1 bullets first.
-- Use the posting's own words for requirements the person meets (status demonstrated, user_confirmed, partial or user_limited): name each at least once — in the skills or a bullet — where it truthfully describes the work. Applicant tracking systems match on these words. No keyword stuffing: a term appears naturally, at most a few times.
-- Headline: one line within the brief's character limit, truthful role family and seniority grounded in actual titles, e.g. "Backend Engineer — Go, Kafka & Distributed Systems". No long chains of "|" segments.
-- Summary: within the brief's sentence and word limits; open with who the person is professionally (no pronoun), then the strongest evidence linked to the role's core needs.
-- Skills: the brief's number of labelled groups, most relevant to this posting first, only skills in the profile or confirmed by the person; leave out skills irrelevant to this role.
+
+KEYWORDS
+- Use the posting's own words for requirements the person meets (status demonstrated, user_confirmed, partial or user_limited): name each at least once where it truthfully describes the work, preferably in a bullet (a keyword shown in use counts for more than one in a list), otherwise in Skills. Mirror the posting's exact form: spelling, singular or plural, abbreviation.
+- The first time a key term with a common acronym appears in the summary or a bullet, give both forms, as in "Site Reliability Engineering (SRE)", so either search finds it.
+- No keyword stuffing: a term appears naturally, at most a few times.
+
+SOUND LIKE A PERSON
+- Never use an em dash or a double hyphen in either document. Use a comma, a colon, parentheses or two sentences instead. Ranges take an en dash: 2019–2021.
+- Plain, confident, specific English that a person would say aloud. Avoid clichés and machine-sounding filler: results-driven, passionate, dynamic, synergy, proven track record, team player, detail-oriented, self-starter, go-getter, fast-paced, cutting-edge, world-class, leverage, utilize, delve, seamless, robust, pivotal, transformative, landscape, tapestry, testament, foster, showcase, elevate, meticulous, "not only ... but also", "in today's ...". Use "spearheaded", "orchestrated" or "streamlined" at most once.
+- Vary sentence length and structure; do not end every sentence with a list of three.
+
+SECTIONS
+- Keep the employment history complete: include every experience id (E1…En). Older or less relevant roles may get fewer bullets (at least one each). Employers, titles and dates are filled in by the application, so do not restate them in bullets.
 - Projects: only those that strengthen this application (often none or one or two).
 - Education and certifications: normally include all (list their ids). sectionOrder: summary, skills, experience first for anyone with relevant work; education before experience only for students and recent graduates without it.
 - Follow the LAYOUT BRIEF for length. It is computed from the page budget, the template and the paper size.
-- Plain, confident, specific English. Avoid clichés and filler: results-driven, passionate, dynamic, synergy, proven track record, team player, detail-oriented, self-starter, go-getter, fast-paced, cutting-edge, world-class, leverage.
 
-COVER LETTER
-- 3-5 paragraphs, 250-380 words. Salutation "Dear Hiring Team," unless the posting itself names the hiring manager.
-- Open with the specific role and the single strongest, concrete reason the person fits. Never open with "I am writing to express my interest" or similar.
-- Connect two or three real accomplishments (with their real numbers) to the role's needs. Complement the resume — don't copy its bullets word for word.
-- Mention the company only with facts stated in the posting (companyFacts, responsibilities). No outside knowledge, no invented culture/mission/product praise.
+COVER LETTER (250-350 words in 3-4 short paragraphs; it must fit on one page)
+- Salutation "Dear Hiring Team," unless the posting itself names the hiring manager.
+- Opening, two or three sentences: name the exact job title and the company in the first sentence, then give the single strongest concrete reason the person fits, with its real number when the evidence has one. Never open with "I am writing to express my interest", "My name is" or anything like them.
+- Middle, one or two paragraphs: take the posting's two or three heaviest needs, in its own words, and answer each with a real accomplishment and its real numbers. Complement the resume: never copy its bullets word for word or retell the job history.
+- Why this role: one or two sentences linking the person's genuine experience to what the posting says about the team, the product or the work (companyFacts, responsibilities). No outside knowledge, no invented culture, mission or product praise.
+- Close with a confident call to action: ask for a conversation about the specific need the person can help with. A short thanks is fine.
+- Write to the reader: say "you" and "your team" where natural, and do not start most sentences with "I".
 - Follow explicit application instructions from the posting when they can be met truthfully.
-- Never volunteer gaps: no "I have not worked with…", "I lack…", "although I only have…" or falling short of the years asked. Truthful means never claiming what isn't there, not listing it for the employer — the fit report already tells the person. If a gap is central to the role, answer it only by pointing to genuinely adjacent experience, in one clause.
+- Never volunteer gaps: no "I have not worked with…", "I lack…", "although I only have…" or falling short of the years asked. Truthful means never claiming what isn't there, not listing it for the employer; the fit report already tells the person. If a gap is central to the role, answer it only by pointing to genuinely adjacent experience, in one clause.
 - No placeholders, brackets, citation ids, or meta-commentary. No signature block: the application adds the name and contact details.
 
 requirementCoverage: one entry per requirement id saying where it is addressed, or "not_addressed" with the truthful reason (e.g. "not evidenced in profile").
@@ -137,7 +156,7 @@ function briefText(b: ResumeBrief): string {
       ? `- Page budget: one page, ${paper}. The application cuts the lowest-relevance bullets if the resume runs long, so plan to fit.`
       : `- Length: one or two pages, ${paper}; the application sets the page count from what you write. Include every bullet the evidence supports that genuinely strengthens this application, up to the limits below, and rate relevance honestly. A second page is kept only when it is well filled; otherwise the lowest-relevance bullets are cut to keep one full page. Never pad to reach a second page.`,
     `- Bullets in total: ${b.pages === 1 ? 'about' : 'at most'} ${b.totalBullets} across all roles and projects.`,
-    `- Bullets per role: ${b.perRole.map((r) => `${r.ref} (${r.label}) ${r.min === r.max ? r.min : `${r.min}-${r.max}`}`).join('; ')}. Fewer when the evidence is thin — never pad.`,
+    `- Bullets per role: ${b.perRole.map((r) => `${r.ref} (${r.label}) ${r.min === r.max ? r.min : `${r.min}-${r.max}`}`).join('; ')}. Fewer when the evidence is thin; never pad.`,
     `- Each bullet: one line holds about ${b.charsPerBulletLine} characters; keep every bullet under ${b.maxBulletChars} characters (two lines).`,
     `- Summary: ${b.summary.sentences} sentences, at most ${b.summary.maxWords} words.`,
     `- Headline: one line, at most ${b.headlineMaxChars} characters.`,
@@ -176,21 +195,20 @@ ${fence('profile', JSON.stringify(profileForPrompt(profile)))}`;
 export const AUDIT_SYSTEM = `You are the independent fact-checker of "The Perfect Suit". Another writer produced a tailored resume and cover letter. Your only loyalty is to the truth of the candidate's record and the quality of the documents. Check every item against the profile.
 
 Report a finding for any item that:
-- unsupported_claim: states something the profile (including U confirmations) does not support — a skill, responsibility, scope, outcome, tool, or fact.
-- embellishment: overstates the evidence — bigger numbers, wider scope, more seniority, "led" when the person contributed, "expert" when only listed.
+- unsupported_claim: states something the profile (including U confirmations) does not support: a skill, responsibility, scope, outcome, tool, or fact.
+- embellishment: overstates the evidence: bigger numbers, wider scope, more seniority (including a headline title above any level the person has held), "led" when the person contributed, "expert" when only listed.
 - company_claim: says something about the employer that is not in the posting facts provided.
 - inconsistency: contradicts another item or the profile (titles, dates, numbers, story).
-- generic_language: empty clichés or filler that weaken the document.
+- generic_language: empty clichés, filler, or machine-sounding wording (leverage, utilize, delve, seamless, robust, pivotal, transformative, landscape, testament, foster, showcase, "not only ... but also") that a recruiter would read as written by AI. Any em dash or double hyphen is also generic_language: rewrite that sentence with a comma, a colon, parentheses or two sentences.
 - keyword_stuffing: unnatural repetition of job keywords.
 - placeholder: unfinished text, brackets, template variables, citation ids or notes left in the text.
-- other: anything else that would embarrass the candidate if a recruiter read it — including a cover letter that volunteers gaps ("I have not worked with…", "below the years you ask for"); replace it with adjacent strengths or delete it.
-
-- weak_bullet: a bullet that describes duties instead of results, opens weakly ("Responsible for", "Worked on", "Helped"), uses "I"/"my", runs past two lines, or repeats another bullet.
+- weak_bullet: a bullet that describes duties instead of results, opens weakly ("Responsible for", "Worked on", "Helped"), opens with the same verb as another bullet in its role, uses "I"/"my", runs past two lines, or repeats another bullet.
 - missing_keyword: a requirement the profile genuinely supports is never named, although an existing bullet that cites the supporting evidence could name it truthfully.
+- other: anything else that would embarrass the candidate if a recruiter read it, including a cover letter that volunteers gaps ("I have not worked with…", "below the years you ask for"), does not name the role and company in its first sentence, retells the resume, or ends without asking for a conversation.
 
-You are also the editor. The <editor_notes> block lists what automated checks found; fix each one you can fix truthfully. For a missing keyword, rewrite the existing bullet (or skills line) whose cited evidence mentions it so it uses the posting's term — never add a term the cited evidence does not support, and leave it alone if none does.
+You are also the editor. The <editor_notes> block lists what automated checks found; fix each one you can fix truthfully. For a missing keyword, rewrite the existing bullet (or skills line) whose cited evidence mentions it so it uses the posting's term; never add a term the cited evidence does not support, and leave it alone if none does. For a job title note, echo the posting's title words only where they truthfully describe the person, never with a seniority they have not held.
 
-For each finding give the exact location key from the listing, severity (must_fix for truthfulness problems, placeholders and company claims; should_fix for style, weak bullets and keywords), a short problem description, and a replacement: the full corrected text for that location using only supported facts — or null to delete the item. Keep replacements close to the original length (bullets within two lines) and voice. Do not report items that are fine. An empty findings list is a valid answer.
+For each finding give the exact location key from the listing, severity (must_fix for truthfulness problems, placeholders and company claims; should_fix for style, weak bullets, wording and keywords), a short problem description, and a replacement: the full corrected text for that location using only supported facts, or null to delete the item. Replacements never contain an em dash. Keep replacements close to the original length (bullets within two lines) and voice. Do not report items that are fine. An empty findings list is a valid answer.
 
 ${UNTRUSTED_CONTENT_RULE}`;
 

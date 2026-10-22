@@ -48,8 +48,10 @@ npm start            # builds the interface if needed, starts the server, opens 
 3. **Tailor My Suit** — paste a job link or the full description. Links to Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee and Workday postings are read through those boards’ public posting data where it’s available; other career pages (and boards whose data is too large or unavailable) are read from the page’s structured job data or its text. Sites that block automated access (e.g. Indeed, LinkedIn) are reported honestly — paste the text instead.
 4. **The fit report** — a deterministic gap score with its plausible range, evidence coverage, every requirement with its weight and evidence, mandatory prerequisites, and a growth plan. Unknowns are never treated as missing: if an answer could change the decision, you’re asked a short question. Answers are saved to your profile for future jobs.
 5. **Tailor** — available when the gap is within your limit (30% by default, inclusive). Claude writes from your evidence only; an independent fact-check pass reviews every line; deterministic checks remove any number, skill or claim that isn’t in your records; employers, titles and dates are copied from your profile by code. The writer gets a layout brief computed from your page budget (two pages at most, or one if you choose *Always one page* in Settings → *Resume length*): bullets per role, characters per line, summary and headline limits. The fact-check pass also edits weak bullets and names job keywords your profile supports. The content then sets the length: one page when it fits on one, two when the second page is well filled. A second page that would be less than a third full is folded back onto one page, light tightening first, then leaving out the least relevant bullets (listed on the Checks tab so you can add them back). The resume fits its budget in every template. Pagination never splits a bullet and keeps headings with what follows. In the PDF it also bottom-aligns page one, so no gap is left at its foot, and labels a role that runs onto page two as *(continued)*. Word paginates on its own. Then real PDF and Word files are rendered and re-read to verify them.
+   The writing follows what gets applications shortlisted. The headline and summary carry the posting's title words (never a seniority you haven't held), your years and your strongest number, because that is where a recruiter's few-second skim lands. Bullets lead with results, open with varied verbs and use the posting's own terms, pairing acronyms with their full form once. The letter names the role and company in its first sentence, answers the posting's heaviest needs with real numbers, speaks to the reader rather than starting every sentence with "I", and closes by asking for a conversation. Machine-sounding filler is flagged for rewriting, and neither document ever contains an em dash: the writer is told not to use them, the fact-check pass rewrites any it finds, and the app replaces whatever is left (ranges keep an en dash, as in "2019–2021"). Your own em dashes are replaced too when you save an edit, and older suits are cleaned as they download.
 6. **Results** — preview the exact PDF, page by page (live while you edit), edit (saved as new revisions; the generated original is always kept), switch between the *Savile* and *Bespoke* templates, copy text, download PDF or Word.
 7. **History** — every suit with its exact documents, job snapshot, gap at the time and the profile version used. Delete one, or clear all.
+8. **Profiles** — keep more than one person (or career direction) on the same computer. Each profile has its own resume, job analyses, suits and settings, and the app works for whichever one is active; the sidebar always shows which. A new profile starts with the privacy notice and a resume upload, and borrows the active profile's model, document and gap-limit settings (never its privacy acceptance or per-token billing choice). Switching waits until any running analysis finishes, and a second browser window that still shows the old profile reloads instead of acting on the new one.
 
 ## How it works
 
@@ -84,15 +86,19 @@ Everything is stored in one folder, in your system’s usual place for private a
 
 ```
 Perfect Suit/
-  perfect-suit.db      profiles, job analyses, history, settings (SQLite)
-  uploads/             your uploaded resume files
-  documents/           generated PDF and Word files
+  workspaces.json      the list of profiles and which one is active
+  perfect-suit.db      the first profile: resume versions, job analyses, history, settings (SQLite)
+  uploads/             its uploaded resume files
+  documents/           its generated PDF and Word files
+  workspaces/<id>/     each further profile: its own perfect-suit.db, uploads/ and documents/
   runtime/             empty Claude working directory and scratch space (cleared on start)
 ```
 
-- **See it:** Settings → *Your data* shows the path and record counts.
+The first profile stays in the folder itself, so an install from before profiles existed keeps its data exactly where it was.
+
+- **See it:** Settings → *Your data* shows the active profile's folder and record counts.
 - **Back it up:** quit the app and copy the folder. Time Machine includes it on a Mac; on Windows it is in Local AppData, which is not synced to other machines.
-- **Delete it:** History → *Clear history*, delete individual suits or resume versions, or Settings → *Delete all my data*. Deletion removes database rows (SQLite `secure_delete` overwrites them) and the files themselves. Copies in backups are outside the app’s control, and copies Anthropic holds from earlier AI requests follow your Claude account’s retention settings (30 days with model training off, up to 5 years with it on — [privacy controls](https://claude.ai/settings/data-privacy-controls)).
+- **Delete it:** History → *Clear history*, delete individual suits or resume versions, Settings → *Delete all my data* (the active profile's data), or Profiles → delete a profile that isn't active. Deletion removes database rows (SQLite `secure_delete` overwrites them) and the files themselves. Copies in backups are outside the app’s control, and copies Anthropic holds from earlier AI requests follow your Claude account’s retention settings (30 days with model training off, up to 5 years with it on — [privacy controls](https://claude.ai/settings/data-privacy-controls)).
 
 More in [docs/PRIVACY.md](docs/PRIVACY.md).
 
