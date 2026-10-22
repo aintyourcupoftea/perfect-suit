@@ -1,4 +1,4 @@
-import { Archive, LayoutGrid, Menu, Scissors, Settings2, UserRound, X } from 'lucide-react';
+import { Archive, ChevronsUpDown, LayoutGrid, Menu, Scissors, Settings2, UserRound, UsersRound, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useStatus } from '../lib/hooks.ts';
@@ -9,8 +9,28 @@ const NAV = [
   { to: '/profile', label: 'My Profile', icon: UserRound },
   { to: '/tailor', label: 'Tailor a Suit', icon: Scissors },
   { to: '/suits', label: 'History', icon: Archive },
+  { to: '/profiles', label: 'Profiles', icon: UsersRound },
   { to: '/settings', label: 'Settings', icon: Settings2 },
 ];
+
+/** Whose data is on screen, always in view; it opens the Profiles page to switch. */
+function ProfileLine() {
+  const { data } = useStatus();
+  const w = data?.workspace;
+  if (!w) return null;
+  return (
+    <NavLink to="/profiles" className="profile-line" title="Switch or add profiles">
+      <span className="profile-mono" aria-hidden="true">
+        {w.name.charAt(0).toUpperCase()}
+      </span>
+      <span className="profile-who">
+        <span>Profile</span>
+        <strong>{w.name}</strong>
+      </span>
+      {w.count > 1 && <ChevronsUpDown className="icon-sm" aria-hidden="true" />}
+    </NavLink>
+  );
+}
 
 function AiStatusLine() {
   const { data } = useStatus();
@@ -48,6 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span>Tailored, truthfully.</span>
           </span>
         </NavLink>
+        <ProfileLine />
         <nav className="nav">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>

@@ -117,13 +117,18 @@ export function Settings() {
   });
   if (!s || !status.data) return <div className="page"><LoadingBlock lines={6} /></div>;
   const lim = limit ?? s.gapThreshold;
+  const profile = status.data.workspace;
+  const several = profile.count > 1;
   const scored = (fittings.data ?? []).filter((f) => f.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0));
   const within = scored.filter((f) => (f.score ?? 0) <= lim);
   const outside = scored.filter((f) => (f.score ?? 0) > lim);
 
   return (
     <div className="page">
-      <PageHead title="Settings" lead="How Perfect Suit measures, writes, and where it keeps your data." />
+      <PageHead
+        title="Settings"
+        lead={several ? `How Perfect Suit measures and writes for ${profile.name}’s profile, and where it keeps the data. Each profile has its own settings.` : 'How Perfect Suit measures, writes, and where it keeps your data.'}
+      />
       {patch.error && <ErrorNotice error={patch.error} />}
 
       <Row label="Claude connection">
@@ -268,8 +273,8 @@ export function Settings() {
       <Row label="Your data">
         <dl className="kv">
           <dt>Stored at</dt>
-          <dd className="code" style={{ background: 'none', padding: 0 }}>
-            {status.data.storage.dataDir}
+          <dd className="code" style={{ background: 'none', padding: 0, overflowWrap: 'anywhere' }}>
+            {status.data.storage.profileDir}
           </dd>
           <dt>Records</dt>
           <dd>
@@ -277,13 +282,21 @@ export function Settings() {
           </dd>
         </dl>
         <p className="small muted">
-          Everything lives in that folder: a SQLite database plus your uploaded resumes and generated files. Back it up by copying the folder while the app is
-          stopped. Time Machine includes it automatically.
+          {several ? `Everything for ${profile.name} lives in that folder` : 'Everything lives in that folder'}: a SQLite database plus uploaded resumes and generated
+          files.{' '}
+          {several ? (
+            <>
+              All profiles are kept inside <span className="code">{status.data.storage.dataDir}</span>; back that folder up by copying it while the app is stopped.
+            </>
+          ) : (
+            'Back it up by copying the folder while the app is stopped.'
+          )}{' '}
+          Time Machine includes it automatically.
         </p>
         {wipe.error && <ErrorNotice error={wipe.error} />}
         <div>
           <button className="btn btn-danger btn-sm" onClick={() => setDeleting(true)}>
-            <Trash2 className="icon-sm" /> Delete all my data
+            <Trash2 className="icon-sm" /> {several ? `Delete all of ${profile.name}’s data` : 'Delete all my data'}
           </button>
         </div>
       </Row>
@@ -332,8 +345,19 @@ export function Settings() {
         )}
       </Row>
 
-      <ConfirmDialog open={deleting} title="Delete all your data?" confirmLabel="Delete everything" requireText="delete everything" busy={wipe.isPending} onClose={() => setDeleting(false)} onConfirm={() => wipe.mutate()}>
-        <p>Your resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from this computer.</p>
+      <ConfirmDialog
+        open={deleting}
+        title={several ? `Delete all of ${profile.name}’s data?` : 'Delete all your data?'}
+        confirmLabel="Delete everything"
+        requireText="delete everything"
+        busy={wipe.isPending}
+        onClose={() => setDeleting(false)}
+        onConfirm={() => wipe.mutate()}
+      >
+        <p>
+          {several ? 'This profile’s' : 'Your'} resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from
+          this computer.{several && ' The profile itself stays, empty, and other profiles are not touched.'}
+        </p>
         <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>
       </ConfirmDialog>
     </div>

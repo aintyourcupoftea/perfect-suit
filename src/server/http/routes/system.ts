@@ -4,11 +4,12 @@ import { APP_VERSION, displayPath } from '../../config.ts';
 import type { AppContext } from '../../context.ts';
 import { AppError } from '../../errors.ts';
 import { SettingsPatchSchema, PRIVACY_NOTICE_VERSION } from '../../services/settings.ts';
+import type { Workspaces } from '../../workspaces.ts';
 import { parseInput } from '../validate.ts';
 
 const SelfTestSchema = z.object({ status: z.literal('ready'), note: z.string().max(200) });
 
-export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): void {
+export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, workspaces: Workspaces): void {
   // Liveness only: no versions of dependencies, paths or account details.
   app.get('/api/health', async () => ({ ok: true, app: 'perfect-suit', version: APP_VERSION }));
 
@@ -23,7 +24,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         acknowledgedAt: settings.privacyAcknowledgedAt,
         noticeVersion: PRIVACY_NOTICE_VERSION,
       },
-      storage: { dataDir: displayPath(ctx.paths.root) },
+      storage: { dataDir: displayPath(workspaces.dataDir), profileDir: displayPath(ctx.paths.root) },
+      workspace: { ...workspaces.active(), count: workspaces.list().length },
       profile: ctx.profiles.summary(),
       activeOperations: ctx.operations.listActive(),
     };
@@ -67,6 +69,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     }
     void body;
     ctx.deleteAllData();
+    workspaces.forgetName();
     return { ok: true };
   });
 }

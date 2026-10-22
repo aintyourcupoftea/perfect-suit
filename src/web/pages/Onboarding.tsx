@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Loader2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { BrandMark } from '../components/marks.tsx';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ErrorNotice, Notice, OperationProgress } from '../components/ui.tsx';
@@ -99,6 +99,17 @@ export function Onboarding({ status }: { status: SystemStatus }) {
         <div className="row" style={{ marginBottom: 'var(--s-7)' }}>
           <BrandMark />
           <strong style={{ fontSize: 17, letterSpacing: '-0.02em' }}>The Perfect Suit</strong>
+          {status.workspace.count > 1 && (
+            <>
+              <span className="spacer" />
+              <span className="small muted">
+                Setting up <strong style={{ color: 'var(--ink)' }}>{status.workspace.name}</strong>
+              </span>
+              <Link to="/profiles" className="btn btn-quiet btn-sm">
+                Switch profile
+              </Link>
+            </>
+          )}
         </div>
         {step === 1 && (
           <div className="stack-lg reveal">

@@ -10,6 +10,7 @@ import { FittingPage } from './pages/Fitting.tsx';
 import { History } from './pages/History.tsx';
 import { Onboarding } from './pages/Onboarding.tsx';
 import { Profile } from './pages/Profile.tsx';
+import { Profiles } from './pages/Profiles.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { Tailor } from './pages/Tailor.tsx';
 
@@ -52,7 +53,8 @@ export function App() {
     );
   }
   const needsOnboarding = !status.data.privacy.acknowledged || !status.data.profile.hasProfile;
-  if (needsOnboarding && location.pathname !== '/welcome' && location.pathname !== '/settings') return <Navigate to="/welcome" replace />;
+  // A new profile starts at onboarding; Profiles stays reachable so you can always switch back.
+  if (needsOnboarding && !['/welcome', '/settings', '/profiles'].includes(location.pathname)) return <Navigate to="/welcome" replace />;
   if (location.pathname === '/welcome') return <Onboarding status={status.data} />;
   return (
     <Shell>
@@ -63,6 +65,7 @@ export function App() {
         <Route path="/tailor/:id" element={<FittingPage />} />
         <Route path="/suits" element={<History />} />
         <Route path="/suits/:id" element={<ApplicationPage />} />
+        <Route path="/profiles" element={<Profiles />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

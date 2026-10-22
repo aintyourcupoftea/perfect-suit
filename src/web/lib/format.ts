@@ -64,16 +64,11 @@ export function greeting(now = new Date()): string {
   const h = now.getHours();
   if (h < 5) return 'Working late';
   if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
+  if (h < 17) return 'Good afternoon';
   return 'Good evening';
 }
 
-export function firstName(full: string | null | undefined): string | null {
-  if (!full) return null;
-  const first = full.trim().split(/\s+/)[0] ?? '';
-  if (!first) return null;
-  return first === first.toUpperCase() ? first.charAt(0) + first.slice(1).toLowerCase() : first;
-}
+export { firstName } from '../../shared/names.ts';
 
 export function pluralize(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;

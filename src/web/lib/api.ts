@@ -5,14 +5,18 @@ export type { ProfileView, ProfileVersionView } from '../../server/profile/servi
 export type { FittingView, FittingSummary, StoredMatch } from '../../server/jobs/fittings.ts';
 export type { RetrievalResult } from '../../server/jobs/retrieval/service.ts';
 export type { ApplicationView, ApplicationSummary, DocumentRevision } from '../../server/applications/service.ts';
+export type { WorkspaceView } from '../../server/workspaces.ts';
 import type { ProviderStatus } from '../../server/ai/types.ts';
 import type { OperationView } from '../../server/services/operations.ts';
+import type { WorkspaceView } from '../../server/workspaces.ts';
 
 export interface SystemStatus {
   version: string;
   ai: ProviderStatus;
   privacy: { acknowledged: boolean; acknowledgedAt: string | null; noticeVersion: number };
-  storage: { dataDir: string };
+  storage: { dataDir: string; profileDir: string };
+  /** The active profile (a "workspace" on the server) and how many there are. */
+  workspace: WorkspaceView & { count: number };
   profile: {
     hasProfile: boolean;
     ready: boolean;
@@ -40,9 +44,51 @@ export class ApiError extends Error {
   }
 }
 
-const CLIENT_HEADER = { 'X-Perfect-Suit': '1' };
+/** The profile this window is showing. The server refuses requests made for a profile that is no longer active. */
+let seenProfile: string | null = null;
 
-async function parse<T>(res: Response): Promise<T> {
+export const currentProfile = (): string | null => seenProfile;
+
+/** Start again from the dashboard: a full reload drops everything cached for the old profile. */
+function restart(): void {
+  // Typed loosely because this file is also type-checked with the server, which has no DOM.
+  (globalThis as unknown as { location: { assign(url: string): void } }).location.assign('/');
+}
+
+/**
+ * Record the active profile reported by a request sent while this window
+ * showed `askedAs`. If another window switched profiles, start again with the
+ * new one; an answer that left before this window switched is ignored.
+ */
+export function rememberProfile(id: string, askedAs: string | null): void {
+  if (askedAs !== seenProfile) return;
+  if (seenProfile !== null && seenProfile !== id) restart();
+  seenProfile = id;
+}
+
+/** Called by this window when it switches profiles itself. */
+export function switchedProfile(id: string): void {
+  seenProfile = id;
+}
+
+const OFFLINE = (): ApiError => new ApiError(0, 'OFFLINE', 'Perfect Suit’s local server is not responding.', 'Make sure it is running (npm start), then try again.');
+
+/** Every request carries the app's own header and the profile this window is showing. */
+async function send(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | FormData }): Promise<{ res: Response; asked: string | null }> {
+  const asked = seenProfile;
+  try {
+    const res = await fetch(path, {
+      ...init,
+      headers: { 'X-Perfect-Suit': '1', ...(asked ? { 'X-Perfect-Suit-Profile': asked } : {}), ...init.headers },
+      credentials: 'same-origin',
+    });
+    return { res, asked };
+  } catch {
+    throw OFFLINE();
+  }
+}
+
+async function parse<T>(res: Response, asked: string | null): Promise<T> {
   const text = await res.text();
   let body: unknown = null;
   try {
@@ -52,59 +98,40 @@ async function parse<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const err = (body as { error?: { code?: string; message?: string; action?: string | null; details?: unknown } } | null)?.error;
+    // Another window switched profiles; requests this window sent before its own switch just fail quietly.
+    if (err?.code === 'PROFILE_CHANGED' && asked === seenProfile) restart();
     throw new ApiError(res.status, err?.code ?? 'HTTP_ERROR', err?.message ?? `Request failed (${res.status}).`, err?.action ?? null, err?.details);
   }
   return body as T;
 }
 
 export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
-      method,
-      headers: { ...CLIENT_HEADER, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      credentials: 'same-origin',
-    });
-  } catch {
-    throw new ApiError(0, 'OFFLINE', 'Perfect Suit’s local server is not responding.', 'Make sure it is running (npm start), then try again.');
-  }
-  return parse<T>(res);
+  const { res, asked } = await send(path, {
+    method,
+    headers: body !== undefined ? { 'content-type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return parse<T>(res, asked);
 }
 
 export async function upload<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
   form.append('file', file, file.name);
-  let res: Response;
-  try {
-    res = await fetch(path, { method: 'POST', headers: CLIENT_HEADER, body: form, credentials: 'same-origin' });
-  } catch {
-    throw new ApiError(0, 'OFFLINE', 'Perfect Suit’s local server is not responding.', 'Make sure it is running (npm start), then try again.');
-  }
-  return parse<T>(res);
+  const { res, asked } = await send(path, { method: 'POST', body: form });
+  return parse<T>(res, asked);
 }
 
 /** Fetch a file as a Blob (for in-app PDF viewing and copy). */
 export async function fetchBlob(path: string): Promise<Blob> {
-  const res = await fetch(path, { headers: CLIENT_HEADER, credentials: 'same-origin' });
-  if (!res.ok) await parse(res);
+  const { res, asked } = await send(path, {});
+  if (!res.ok) await parse(res, asked);
   return res.blob();
 }
 
 /** POST JSON and receive a file (rendered previews). */
 export async function postForBlob(path: string, body: unknown): Promise<Blob> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
-      method: 'POST',
-      headers: { ...CLIENT_HEADER, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'same-origin',
-    });
-  } catch {
-    throw new ApiError(0, 'OFFLINE', 'Perfect Suit’s local server is not responding.', 'Make sure it is running (npm start), then try again.');
-  }
-  if (!res.ok) await parse(res);
+  const { res, asked } = await send(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) await parse(res, asked);
   return res.blob();
 }
 

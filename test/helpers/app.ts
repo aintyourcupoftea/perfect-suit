@@ -3,8 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppConfig } from '../../src/server/config.ts';
-import { createContext, type AppContext } from '../../src/server/context.ts';
+import type { AppContext } from '../../src/server/context.ts';
 import { buildApp } from '../../src/server/http/app.ts';
+import { Workspaces } from '../../src/server/workspaces.ts';
 import { ScriptedAi } from './scripted-ai.ts';
 
 export const PORT = 7848;
@@ -13,7 +14,9 @@ export const BROWSER = { host: `127.0.0.1:${PORT}`, origin: ORIGIN, 'x-perfect-s
 
 export interface TestApp {
   app: FastifyInstance;
+  /** The active profile's context. */
   ctx: AppContext;
+  workspaces: Workspaces;
   ai: ScriptedAi;
   dataDir: string;
   get(url: string): Promise<LightMyRequestResponse>;
@@ -28,11 +31,13 @@ export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string } = 
   const ai = opts.ai ?? new ScriptedAi();
   const config: AppConfig = { host: '127.0.0.1', port: PORT, dataDir, claudePath: null, webDistDir: null, logLevel: 'silent' };
   const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {} } as Console;
-  const ctx = createContext(config, { ai: () => ai, log: quiet });
-  const app = await buildApp(ctx, { logger: false });
+  const workspaces = new Workspaces(config, { ai: () => ai, log: quiet });
+  const ctx = workspaces.ctx;
+  const app = await buildApp(workspaces, { logger: false });
   return {
     app,
     ctx,
+    workspaces,
     ai,
     dataDir,
     get: (url) => app.inject({ method: 'GET', url, headers: BROWSER }),
@@ -50,7 +55,7 @@ export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string } = 
     idle: () => ctx.operations.idle(),
     async close() {
       await app.close();
-      await ctx.close();
+      await workspaces.close();
       if (!opts.dataDir) rmSync(dataDir, { recursive: true, force: true });
     },
   };

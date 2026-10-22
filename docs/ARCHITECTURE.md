@@ -79,6 +79,7 @@ claude --safe-mode --restricted --setting-sources "" --print
 | `applications/` | History: immutable originals, edit revisions, downloads in any template, deletion including files. |
 | `services/` | Background operations (persistent, named stages, cancellable, interrupted-on-restart) and settings. |
 | `storage/` | SQLite with migrations, WAL and `secure_delete`; app-named files (UUIDs) written atomically with owner-only permissions. |
+| `workspaces.ts` | Profiles in the UI (a *workspace* in code, since "profile" is the resume profile): one folder, database and file set each, listed in `workspaces.json`. The first lives in the data folder itself, so pre-profile installs need no migration; others in `workspaces/<uuid>/`. Routes read a forwarding object that always resolves to the active workspace’s context. All workspaces share one Claude Code provider and fetcher. Switching is refused while operations run. |
 | `http/` | Fastify app, request guards, routes, validation. |
 
 ## 3. Data model (SQLite)
@@ -96,7 +97,8 @@ All JSON; validated with Zod; errors are `{ error: { code, message, action } }` 
 | `GET /api/health` | Liveness (no versions or paths) |
 | `GET /api/system/status` · `POST /api/system/ai/check` · `POST /api/system/ai/self-test` | AI readiness, privacy state, storage location |
 | `GET /api/settings` · `PATCH /api/settings` · `POST /api/privacy/acknowledge` | Settings |
-| `GET /api/system/diagnostics` · `DELETE /api/data` | Diagnostics; delete everything (confirmation phrase) |
+| `GET /api/system/diagnostics` · `DELETE /api/data` | Diagnostics; delete everything in the active profile (confirmation phrase) |
+| `GET/POST /api/workspaces` · `PATCH/DELETE /api/workspaces/:id` · `POST …/:id/activate` | Profiles: list, add (optionally switching), rename, delete an inactive one, switch |
 | `GET /api/profile` · `PATCH /api/profile` | Active profile; edits/answers as new revisions |
 | `POST /api/profile/resume` (multipart) · `POST /api/profile/resume-text` | New version (reused if unchanged) + analysis operation |
 | `GET /api/profile/versions[/:id]` · `POST …/:id/analyze` · `POST …/:id/activate` · `DELETE …/:id` · `GET …/:id/file` | Version management |
@@ -107,6 +109,8 @@ All JSON; validated with Zod; errors are `{ error: { code, message, action } }` 
 | `GET /api/operations[/:id]` · `POST /api/operations/:id/cancel` | Background work |
 
 Long work (resume analysis, job analysis, tailoring) returns an operation id; the UI polls `GET /api/operations/:id` and shows the named stages.
+
+The UI sends `X-Perfect-Suit-Profile` with the profile it is showing. A request for a profile that is no longer active (switched in another window) gets `409 PROFILE_CHANGED`, and that window reloads.
 
 ## 5. Security model (local, single user)
 

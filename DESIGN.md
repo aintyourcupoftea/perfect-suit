@@ -243,7 +243,7 @@ Square-cut throughout: a 2px radius on buttons, inputs, tags, notices, dialogs a
 - **Error:** red border; message in a notice, naming the problem and the recovery.
 
 ### Navigation
-- Sidebar on Panel Graphite with the brand lockup (limit-bar mark and wordmark), five items with 1.6-stroke Lucide icons, Pencil Grey at rest, Chalk White on Field Graphite when active, marked by a 1px chalk tick at the left edge. The footer shows a live Claude status dot. Below 900px it becomes a top bar and sheet.
+- Sidebar on Panel Graphite with the brand lockup (limit-bar mark and wordmark), then the profile line (a square monogram on Muted Graphite, a "Profile" label and the active name, hairline-bordered; it opens Profiles), then six items with 1.6-stroke Lucide icons, Pencil Grey at rest, Chalk White on Field Graphite when active, marked by a 1px chalk tick at the left edge. The footer shows a live Claude status dot. Below 900px it becomes a top bar and sheet.
 
 ### Measure Strip (signature)
 A 0–100 scale with ticks every 10, a faint fit zone from 0 to the limit, a 4px chalk limit bar labelled “Your limit N%”, a bracket for the plausible range, and a 6px score marker (Chalk White, or Signal Red when outside the limit) that draws in once along the scale. Labels are HTML so they never distort. Below it, the composition bar splits the gap into requirement segments linked to ledger rows on hover and focus.

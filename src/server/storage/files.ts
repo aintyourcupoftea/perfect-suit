@@ -41,11 +41,14 @@ function renameWithRetry(from: string, to: string, platform: NodeJS.Platform = p
 }
 
 /** Write atomically (temp file + rename) with owner-only permissions. */
-export function writeStoredFile(dir: string, storedName: string, data: Buffer | string): void {
-  const target = storedPath(dir, storedName);
+export function writeFileAtomic(target: string, data: Buffer | string): void {
   const temp = `${target}.${process.pid}.partial`;
   writeFileSync(temp, data, { mode: 0o600 });
   renameWithRetry(temp, target);
+}
+
+export function writeStoredFile(dir: string, storedName: string, data: Buffer | string): void {
+  writeFileAtomic(storedPath(dir, storedName), data);
 }
 
 export function readStoredFile(dir: string, storedName: string): Buffer {

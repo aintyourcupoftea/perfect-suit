@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 export interface DataPaths {
   root: string;
@@ -12,20 +12,21 @@ export interface DataPaths {
   tmp: string;
 }
 
-export function resolveDataPaths(root: string): DataPaths {
+/** `runtimeRoot` holds the scratch folders; every profile shares the data folder's own. */
+export function resolveDataPaths(root: string, runtimeRoot: string = root): DataPaths {
   return {
     root,
     database: join(root, 'perfect-suit.db'),
     uploads: join(root, 'uploads'),
     documents: join(root, 'documents'),
-    claudeSandbox: join(root, 'runtime', 'claude-sandbox'),
-    tmp: join(root, 'runtime', 'tmp'),
+    claudeSandbox: join(runtimeRoot, 'runtime', 'claude-sandbox'),
+    tmp: join(runtimeRoot, 'runtime', 'tmp'),
   };
 }
 
 /** Create the data directory tree with owner-only permissions. */
 export function ensureDataDirs(paths: DataPaths): void {
-  for (const dir of [paths.root, paths.uploads, paths.documents, join(paths.root, 'runtime'), paths.claudeSandbox, paths.tmp]) {
+  for (const dir of [paths.root, paths.uploads, paths.documents, dirname(paths.tmp), paths.claudeSandbox, paths.tmp]) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
   }

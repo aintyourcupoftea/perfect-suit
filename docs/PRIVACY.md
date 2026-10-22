@@ -37,6 +37,8 @@ In your system’s private app-data folder: `~/Library/Application Support/Perfe
 - tailored documents (all revisions) and their PDF and Word files;
 - settings, and diagnostics that record only task names, timings and error codes.
 
+Each profile (Profiles in the sidebar) keeps all of the above separately: the first in the folder itself, any others in their own `workspaces/<id>/` folder inside it, listed in `workspaces.json`. A profile never reads another’s data, and a new one starts with nothing but a few copied preferences (model, documents, gap limit).
+
 Server logs (in the window Perfect Suit runs in) contain request outcomes and error codes, never resume or job text, prompts or AI output.
 
 ## Deleting
@@ -47,9 +49,10 @@ Server logs (in the window Perfect Suit runs in) contain request outcomes and er
 | Clear history | Every suit, file and associated job analysis; your profile stays |
 | Discard a job (fit report) | That job description and analysis |
 | Delete a resume version (My Profile) | The uploaded file and the profile built from it (suits keep their own snapshot) |
-| Settings → Delete all my data | Everything above plus settings and diagnostics, then compacts the database |
+| Settings → Delete all my data | Everything above for the active profile, plus its settings and diagnostics, then compacts the database; other profiles are untouched |
+| Profiles → delete a profile (not the active one) | That profile’s whole database and files, and its entry in the profile list |
 
-Deleted rows are overwritten in the database (SQLite `secure_delete`) and the write-ahead log is checkpointed. Limits: copies in backups (Time Machine, cloud sync of your Library folder) are outside the app, and Anthropic’s copies of earlier requests follow your account’s retention settings above. To remove everything by hand, quit the app and delete the folder.
+Deleted rows are overwritten in the database (SQLite `secure_delete`) and the write-ahead log is checkpointed. Limits: copies in backups (Time Machine, cloud sync of your Library folder) are outside the app, and Anthropic’s copies of earlier requests follow your account’s retention settings above. To remove everything for every profile by hand, quit the app and delete the folder.
 
 ## Security summary
 

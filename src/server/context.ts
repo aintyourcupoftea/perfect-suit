@@ -34,58 +34,68 @@ export interface AppContext {
 
 export interface ContextOverrides {
   /** Provide a different AI provider (tests use a scripted one). */
-  ai?: (deps: { settings: SettingsService; observer: AiCallObserver; sandboxDir: string }) => AiProvider;
+  ai?: (deps: { observer: AiCallObserver; sandboxDir: string }) => AiProvider;
   fetcher?: SafeFetcher;
   log?: Console;
+  /**
+   * Services owned by the caller and shared by every profile: one Claude Code
+   * connection and one fetcher. The context uses them but leaves them running
+   * when it closes, and leaves the shared scratch folders to their owner.
+   */
+  shared?: { ai: AiProvider; fetcher: SafeFetcher; runtimeRoot: string };
+}
+
+/** Diagnostics record metadata only — never prompts, resumes or outputs. */
+export function recordAiCall(db: Database, r: Parameters<AiCallObserver>[0]): void {
+  db.run(
+    `INSERT INTO ai_calls (id, operation_id, task, provider, model, status, error_code, duration_ms, input_chars, output_tokens, cost_estimate_usd, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    randomUUID(),
+    r.operationId,
+    r.task,
+    r.provider,
+    r.model,
+    r.ok ? 'ok' : 'error',
+    r.errorCode,
+    r.durationMs,
+    r.inputChars,
+    r.outputTokens,
+    r.costEstimateUsd,
+    new Date().toISOString(),
+  );
+  db.run('DELETE FROM ai_calls WHERE id NOT IN (SELECT id FROM ai_calls ORDER BY created_at DESC LIMIT 500)');
 }
 
 export function createContext(config: AppConfig, overrides: ContextOverrides = {}): AppContext {
-  const paths = resolveDataPaths(config.dataDir);
+  const shared = overrides.shared;
+  const paths = resolveDataPaths(config.dataDir, shared?.runtimeRoot ?? config.dataDir);
   ensureDataDirs(paths);
-  cleanTmp(paths);
+  if (!shared) cleanTmp(paths);
   const db = new Database(paths.database);
   const settings = new SettingsService(db);
   const operations = new OperationRunner(db, overrides.log ?? console);
   operations.recoverInterrupted();
   operations.prune(14 * 24 * 3600_000);
 
-  // Diagnostics record metadata only — never prompts, resumes or outputs.
-  const observer: AiCallObserver = (r) => {
-    db.run(
-      `INSERT INTO ai_calls (id, operation_id, task, provider, model, status, error_code, duration_ms, input_chars, output_tokens, cost_estimate_usd, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      randomUUID(),
-      r.operationId,
-      r.task,
-      r.provider,
-      r.model,
-      r.ok ? 'ok' : 'error',
-      r.errorCode,
-      r.durationMs,
-      r.inputChars,
-      r.outputTokens,
-      r.costEstimateUsd,
-      new Date().toISOString(),
-    );
-    db.run('DELETE FROM ai_calls WHERE id NOT IN (SELECT id FROM ai_calls ORDER BY created_at DESC LIMIT 500)');
-  };
-
-  const ai: AiProvider = overrides.ai
-    ? overrides.ai({ settings, observer, sandboxDir: paths.claudeSandbox })
-    : new ClaudeCliProvider({
-        binaryPath: locateClaude(config.claudePath),
-        sandboxDir: paths.claudeSandbox,
-        maxConcurrent: 1,
-        allowPaidUsage: () => settings.get().allowPaidUsage,
-        observer,
-      });
+  const observer: AiCallObserver = (r) => recordAiCall(db, r);
+  const ai: AiProvider =
+    shared?.ai ??
+    (overrides.ai
+      ? overrides.ai({ observer, sandboxDir: paths.claudeSandbox })
+      : new ClaudeCliProvider({
+          binaryPath: locateClaude(config.claudePath),
+          sandboxDir: paths.claudeSandbox,
+          maxConcurrent: 1,
+          allowPaidUsage: () => settings.get().allowPaidUsage,
+          observer,
+        }));
 
   const profiles = new ProfileService({ db, ai, settings, operations, uploadsDir: paths.uploads });
   const fittings = new FittingService({ db, ai, settings, operations, profiles });
   fittings.refreshOutdatedScores();
   const tailoring = new TailoringService({ db, ai, settings, operations, profiles, fittings, documentsDir: paths.documents });
   const applications = new ApplicationService({ db, settings, documentsDir: paths.documents });
-  const fetcher = overrides.fetcher ?? createSafeFetcher();
+  const fetcher = shared?.fetcher ?? overrides.fetcher ?? createSafeFetcher();
 
   return {
     config,
@@ -125,8 +135,10 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
     },
     async close() {
       operations.shutdown();
-      await ai.shutdown();
-      await fetcher.close();
+      if (!shared) {
+        await ai.shutdown();
+        await fetcher.close();
+      }
       db.close();
     },
   };

@@ -4,13 +4,14 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppError } from '../errors.ts';
-import type { AppContext } from '../context.ts';
+import type { Workspaces } from '../workspaces.ts';
 import { registerSecurity } from './security.ts';
 import { registerSystemRoutes } from './routes/system.ts';
 import { registerProfileRoutes } from './routes/profile.ts';
 import { registerFittingRoutes } from './routes/fittings.ts';
 import { registerApplicationRoutes } from './routes/applications.ts';
 import { registerOperationRoutes } from './routes/operations.ts';
+import { registerWorkspaceRoutes } from './routes/workspaces.ts';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -19,7 +20,9 @@ export interface BuildOptions {
   logger?: boolean;
 }
 
-export async function buildApp(ctx: AppContext, opts: BuildOptions = {}): Promise<FastifyInstance> {
+export async function buildApp(workspaces: Workspaces, opts: BuildOptions = {}): Promise<FastifyInstance> {
+  // Always the active profile: routes read through it on every request.
+  const ctx = workspaces.ctx;
   const app = Fastify({
     logger:
       opts.logger === false
@@ -63,7 +66,8 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}): Promis
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4, parts: 6, fieldSize: 1024 },
   });
 
-  registerSystemRoutes(app, ctx);
+  registerWorkspaceRoutes(app, workspaces);
+  registerSystemRoutes(app, ctx, workspaces);
   registerProfileRoutes(app, ctx);
   registerFittingRoutes(app, ctx);
   registerApplicationRoutes(app, ctx);

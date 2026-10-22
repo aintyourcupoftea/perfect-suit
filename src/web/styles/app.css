@@ -72,6 +72,19 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .brand-mark { width: 26px; height: 26px; flex: none; }
 .brand-name { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; line-height: 1; }
 .brand-name span { display: block; font-weight: 500; font-size: 12px; letter-spacing: 0; color: var(--ink-3); margin-top: 4px; }
+.profile-line {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 var(--s-3) var(--s-5); padding: 8px 12px;
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  color: var(--ink); text-decoration: none;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.profile-line:hover, .profile-line[aria-current='page'] { color: var(--ink); background: var(--ground-2); border-color: var(--rule-strong); }
+.profile-line .icon-sm { color: var(--ink-3); }
+.profile-mono { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: var(--radius); background: var(--ground-3); font-weight: 800; font-size: 14px; }
+.profile-who { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.profile-who span { font-size: var(--t-xs); color: var(--ink-3); }
+.profile-who strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--s-3); }
 .nav a {
   display: flex; align-items: center; gap: 12px;

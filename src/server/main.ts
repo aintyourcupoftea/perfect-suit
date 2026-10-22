@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION, displayPath, loadConfig } from './config.ts';
-import { createContext } from './context.ts';
 import { buildApp } from './http/app.ts';
+import { Workspaces } from './workspaces.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const config = loadConfig();
@@ -26,8 +26,8 @@ if (await alreadyRunning()) {
   process.exit(0);
 }
 
-const ctx = createContext(config);
-const app = await buildApp(ctx, { extraOrigins: devOrigin ? [devOrigin] : [] });
+const workspaces = new Workspaces(config);
+const app = await buildApp(workspaces, { extraOrigins: devOrigin ? [devOrigin] : [] });
 
 // Registered before the server listens, so stopping it at any moment (even mid-start) closes the database cleanly.
 let stopping = false;
@@ -39,7 +39,7 @@ async function shutdown(signal: string): Promise<void> {
   force.unref();
   try {
     await app.close();
-    await ctx.close(); // cancels operations and stops any Claude Code subprocess
+    await workspaces.close(); // cancels operations and stops any Claude Code subprocess
   } finally {
     process.exit(0);
   }
@@ -65,11 +65,11 @@ try {
       ? `Port ${config.port} is used by another program. Set the PERFECT_SUIT_PORT environment variable to another port (1024-65535) and start again.`
       : `Could not start the server: ${(err as Error).message}`,
   );
-  await ctx.close();
+  await workspaces.close();
   process.exit(1);
 }
 
-const status = await ctx.ai.status({ refresh: true });
+const status = await workspaces.ctx.ai.status({ refresh: true });
 app.log.info(
   {
     version: APP_VERSION,

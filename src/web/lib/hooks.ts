@@ -1,7 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   api,
+  currentProfile,
+  rememberProfile,
+  switchedProfile,
   type AppSettings,
   type ApplicationSummary,
   type ApplicationView,
@@ -11,6 +15,7 @@ import {
   type ProfileVersionView,
   type ProfileView,
   type SystemStatus,
+  type WorkspaceView,
 } from './api.ts';
 
 export const qk = {
@@ -23,10 +28,43 @@ export const qk = {
   application: (id: string) => ['application', id] as const,
   operation: (id: string) => ['operation', id] as const,
   diagnostics: ['diagnostics'] as const,
+  workspaces: ['workspaces'] as const,
 };
 
 export function useStatus() {
-  return useQuery({ queryKey: qk.status, queryFn: () => api<SystemStatus>('GET', '/api/system/status'), refetchInterval: 30_000 });
+  return useQuery({
+    queryKey: qk.status,
+    queryFn: async () => {
+      const askedAs = currentProfile();
+      const status = await api<SystemStatus>('GET', '/api/system/status');
+      rememberProfile(status.workspace.id, askedAs);
+      return status;
+    },
+    refetchInterval: 30_000,
+  });
+}
+
+export function useWorkspaces() {
+  return useQuery({ queryKey: qk.workspaces, queryFn: () => api<{ activeId: string; workspaces: WorkspaceView[] }>('GET', '/api/workspaces') });
+}
+
+/**
+ * Switch to another profile (or create one and switch to it). Everything
+ * cached belongs to the old profile, so the cache is reset and the app starts
+ * again from the dashboard, or from onboarding for a new profile.
+ */
+export function useSwitchProfile() {
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  return useMutation({
+    mutationFn: (to: { id: string } | { name: string }) =>
+      'id' in to ? api<WorkspaceView>('POST', `/api/workspaces/${to.id}/activate`) : api<WorkspaceView>('POST', '/api/workspaces', { name: to.name, activate: true }),
+    onSuccess: (active) => {
+      switchedProfile(active.id);
+      nav('/');
+      void qc.resetQueries();
+    },
+  });
 }
 
 export function useSettings() {
