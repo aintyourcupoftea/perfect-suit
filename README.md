@@ -1,0 +1,153 @@
+# The Perfect Suit
+
+**Find the right opportunity. Understand what it demands. Craft the perfect suit. Open the door.**
+
+Perfect Suit is a local, single-user app that turns your master resume into a precise professional profile, measures it against a specific job, and — only when the gap is within your limit — tailors a truthful resume and cover letter for that job. When a role is out of reach it says so plainly (*“This suit is currently out of stock.”*) and gives you a growth plan instead.
+
+It runs entirely on your Mac. The only thing that leaves the machine is the text it sends to Claude, through **your own Claude Code installation and Claude subscription**.
+
+---
+
+## Requirements
+
+| | |
+|---|---|
+| macOS | Built and tested on macOS 27 (Apple silicon). Linux works for development. |
+| Node.js | **24 or newer** (`node --version`). Install from nodejs.org or `brew install node`. |
+| Claude Code | Installed and signed in with a Claude **Pro or Max** account. Check with `claude auth status`. |
+
+No API key, database server, Docker or browser extension is needed.
+
+## Install and start
+
+```bash
+npm install          # once
+npm start            # builds the interface if needed, starts the server, opens your browser
+```
+
+Or double-click **`Perfect Suit.command`** in Finder (it installs dependencies on first run).
+
+- The app opens at **http://127.0.0.1:7848** and only listens on your Mac’s loopback address.
+- Keep the Terminal window open while you use it. **Ctrl+C** (or closing the window) stops everything, including any Claude request in progress.
+- Starting it twice is safe: the second launch just opens the running app.
+
+## Using it
+
+1. **Privacy notice** — read what is sent to Claude, where, and for how long. Nothing AI-related runs until you accept.
+2. **Upload your master resume** (PDF or .docx, or paste the text). It is analysed **once** — about 1–2 minutes — into a profile with every role, bullet, project and skill, each skill classed as *shown in your work*, *listed only*, or *implied*. Every detail is checked against your file. Review and correct it in **My Profile**; corrections become new profile revisions.
+3. **Tailor My Suit** — paste a job link or the full description. Links to Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee and Workday postings are read through those boards’ public posting data where it’s available; other career pages (and boards whose data is too large or unavailable) are read from the page’s structured job data or its text. Sites that block automated access (e.g. Indeed, LinkedIn) are reported honestly — paste the text instead.
+4. **The fit report** — a deterministic gap score with its plausible range, evidence coverage, every requirement with its weight and evidence, mandatory prerequisites, and a growth plan. Unknowns are never treated as missing: if an answer could change the decision, you’re asked a short question. Answers are saved to your profile for future jobs.
+5. **Tailor** — available when the gap is within your limit (30% by default, inclusive). Claude writes from your evidence only; an independent fact-check pass reviews every line; deterministic checks remove any number, skill or claim that isn’t in your records; employers, titles and dates are copied from your profile by code. The writer gets a layout brief computed from your page budget (one page under 8 years of experience, two at most after — Settings → *Resume length*): bullets per role, characters per line, summary and headline limits. The fact-check pass also edits weak bullets and names job keywords your profile supports. The resume is then fitted to its budget in every template — light tightening first, then leaving out the least relevant bullets (listed on the Checks tab so you can add them back) — and paginated so no bullet, heading or entry is ever split across a page. Then real PDF and Word files are rendered and re-read to verify them.
+6. **Results** — preview the exact PDF, page by page (live while you edit), edit (saved as new revisions; the generated original is always kept), switch between the *Savile* and *Bespoke* templates, copy text, download PDF or Word.
+7. **History** — every suit with its exact documents, job snapshot, gap at the time and the profile version used. Delete one, or clear all.
+
+## How it works
+
+```
+Browser (React UI)  ──HTTP──▶  Local server (Fastify, 127.0.0.1:7848)
+                                 ├─ resume parsing (pdf.js / mammoth, in a worker thread)
+                                 ├─ profiles, job analyses, history (SQLite in your data folder)
+                                 ├─ SSRF-safe job retrieval (public ATS APIs, JSON-LD, page text)
+                                 ├─ deterministic gap engine (scoring is code, not the model)
+                                 ├─ tailoring + validation (assembly, fact-check, enforcement)
+                                 ├─ PDF (pdfkit) and Word (docx) renderers from shared templates
+                                 └─ AI provider adapter ──spawn──▶ `claude -p` (your Claude Code)
+```
+
+The browser never talks to Claude and never runs commands. The server calls your installed `claude` binary in **print mode** with a fixed, locked-down argument set: no tools, no MCP servers, no slash commands, no CLAUDE.md/hooks/settings (`--safe-mode --restricted --setting-sources ""`), no saved transcripts (`--no-session-persistence`), structured output validated against a JSON Schema, user content passed only on stdin, an empty sandbox working directory, and an allowlisted environment (a stray `ANTHROPIC_API_KEY` can’t silently switch you to per-token billing). Details and the reasoning are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the scoring method is in [docs/SCORING.md](docs/SCORING.md).
+
+### Usage and terms
+
+- Requests count toward your Claude plan’s **5-hour and weekly limits**, shared with claude.ai. Rough budget: 2 requests to analyse a resume, 2 per job measured, 2 per suit tailored. Pro works well with **Sonnet** (the default); **Opus** is available on Pro but uses more allowance; models that need paid usage credits (e.g. Fable) are not offered.
+- If you have enabled *usage credits* on your Claude account, use beyond your limits may be billed by Anthropic. Perfect Suit never switches to an API key on its own and refuses to run when Claude Code is signed in with a per-token account unless you explicitly allow it in Settings.
+- This design fits Anthropic’s documented allowance for a person using **their own, unmodified Claude Code with their own subscription** ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). It is **not** a basis for a hosted product: offering this to other people requires API-key authentication (or Anthropic’s approval) and a new security model — see “Hosted version” below.
+
+## Your data
+
+Everything is stored in one folder:
+
+```
+~/Library/Application Support/Perfect Suit/
+  perfect-suit.db      profiles, job analyses, history, settings (SQLite)
+  uploads/             your uploaded resume files
+  documents/           generated PDF and Word files
+  runtime/             empty Claude working directory and scratch space (cleared on start)
+```
+
+- **See it:** Settings → *Your data* shows the path and record counts.
+- **Back it up:** quit the app and copy the folder. Time Machine includes it.
+- **Delete it:** History → *Clear history*, delete individual suits or resume versions, or Settings → *Delete all my data*. Deletion removes database rows (SQLite `secure_delete` overwrites them) and the files themselves. Copies in backups are outside the app’s control, and copies Anthropic holds from earlier AI requests follow your Claude account’s retention settings (30 days with model training off, up to 5 years with it on — [privacy controls](https://claude.ai/settings/data-privacy-controls)).
+
+More in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Configuration
+
+Most settings live in the app (Settings): gap limit, model, effort, template, paper size, per-token billing. Environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PERFECT_SUIT_PORT` | `7848` | Local port |
+| `PERFECT_SUIT_DATA_DIR` | `~/Library/Application Support/Perfect Suit` | Data folder |
+| `PERFECT_SUIT_CLAUDE_PATH` | found on `PATH` / Homebrew / `~/.local/bin` | Absolute path to `claude` |
+| `PERFECT_SUIT_LOG_LEVEL` | `info` | `debug`, `warn`, `error`, `silent` |
+| `PERFECT_SUIT_NO_OPEN` | — | `1` to not open a browser on start |
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| *“Claude Code was not found”* | Install Claude Code, run `claude` once, then Settings → *Check again*. If it lives somewhere unusual, set `PERFECT_SUIT_CLAUDE_PATH`. |
+| *“Claude Code is not signed in”* | In Terminal run `claude`, type `/login`, finish in the browser, then *Check again*. Perfect Suit never signs in for you or reads your credentials. |
+| *“signed in with an account that is billed per token”* | Run `claude auth login` with your Pro/Max account, or deliberately allow per-token billing in Settings. Also check for an `ANTHROPIC_API_KEY` in your shell profile. |
+| *“usage limit has been reached”* | Wait for the reset shown on claude.ai (Settings → Usage). Nothing is lost; retry the step. |
+| *“Port 7848 is used by another program”* | `PERFECT_SUIT_PORT=7900 npm start`. |
+| The page says the local server isn’t answering | The Terminal window running `npm start` was closed or stopped; start it again. |
+| A job link fails | Many sites block automated readers or require sign-in. Paste the description; the link is still kept with the application. |
+| *“We could not find selectable text in this PDF”* | The PDF is a scanned image. Upload the .docx, export a text PDF, or paste the text. |
+| An operation shows *interrupted* | The app stopped mid-way (e.g. Ctrl+C). Start the step again; nothing partial was saved as a suit. |
+
+Diagnostics (Settings → *Diagnostics*) list recent AI calls with timings and error codes only — never content.
+
+## Development
+
+```bash
+npm run dev          # API server (watch) + Vite dev server at http://127.0.0.1:5173
+npm run typecheck    # server and web
+npm test             # 145 automated tests (no AI usage; Claude is replaced by fixtures and a fake binary)
+npm run test:live    # 3 real calls to your Claude Code (uses plan allowance)
+npm run poc          # minimal HTTP → Claude proof of concept on port 7849
+```
+
+`scripts/dev/capture.mjs` captures full-page screenshots at real viewports and `scripts/dev/ui-e2e.mjs` drives the whole UI end to end through Chrome with real Claude (see the comments at the top of each).
+
+```
+src/shared/     schemas and types shared by server and UI (Zod), templates, scoring types
+src/server/     ai/ (provider adapter), resume/, profile/, jobs/ (+retrieval/), gap/, tailoring/,
+                documents/, applications/, services/ (operations, settings), storage/, http/
+src/web/        React UI (pages/, components/, lib/, styles/)
+test/           unit/, integration/, live/, fixtures/ (incl. real Claude outputs), helpers/
+assets/fonts/   Source Serif 4 and Source Sans 3 (SIL OFL) embedded in PDFs
+```
+
+## What has been verified
+
+- Real HTTP → local server → authenticated `claude -p` call on Claude Code 2.1.306 with a Pro subscription.
+- Full flows with real Claude: API-level (upload → analysis → pasted job → clarification → tailoring → export → history) and UI-level in headless Chrome (privacy → DOCX upload → analysis → **live project44 Greenhouse URL** → fit report → answers → tailoring → PDF/Word download → history).
+- Exported PDFs and Word files inspected visually (and rendered through LibreOffice) and re-read programmatically; text extracts cleanly in pdf.js, Apple PDFKit and stricter extractors.
+- Retrieval against live Greenhouse, Lever and Ashby postings; Indeed correctly reported as blocked; SSRF defences tested against loopback, private ranges, metadata endpoints, encoded IPs, IPv6-mapped addresses, redirects, DNS rebinding, oversized and decompression-bomb responses.
+- 145 automated tests (gap engine edge cases and `gap-v2` safeguards, pagination and page fitting, parsing, persistence/versioning, history, deletion, export, SSRF, AI failures/timeouts/cancellation, server security, end-to-end workflow) plus 3 opt-in live tests.
+
+## Known limitations
+
+- **Job pages:** sites that require sign-in, show CAPTCHAs or block bots can’t be read (by design). Pages that build their content entirely in JavaScript and have no public posting data need the paste fallback. There is no headless-browser rendering.
+- **Scanned resumes:** no OCR; paste the text instead.
+- **Two-column PDFs** are read column by column; check the extracted profile.
+- **Plan limits:** heavy use in one sitting can hit the 5-hour limit; operations fail cleanly and can be retried after the reset.
+- **Word files reflow:** the PDF's page breaks are exact; Word lays out its own pages with Georgia/Calibri (slightly narrower than the PDF faces), with the same keep-together rules.
+- **Fitting cuts only at generation:** a resume you edit is never trimmed; re-rendering may tighten spacing and type slightly to keep its page budget, and the editor warns if your edits run longer.
+- **Edits are yours:** manual edits to generated documents aren’t re-fact-checked.
+- **Gap score** is an explainable estimate of evidenced requirement coverage, not a probability of getting an interview.
+
+## Hosted version (future)
+
+The business logic is independent of the runtime (provider adapter, storage, retrieval, rendering, operations), but going multi-user is a redesign, not a deploy: subscription credentials must not be used on behalf of other people, so the AI adapter would move to the Claude API with API-key billing; authentication, per-user authorization and tenant isolation, a job queue, object storage, and a review of every “local single user” assumption (loopback binding, Host/Origin checks, shared data folder) would all be required.

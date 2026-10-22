@@ -1,0 +1,171 @@
+{
+  "company": "Northstar Logistics",
+  "title": "Senior Backend Engineer, Shipment Platform",
+  "location": "Remote (US)",
+  "workArrangement": "remote",
+  "employmentType": "Full-time",
+  "seniority": "senior",
+  "summary": "Northstar Logistics seeks a Senior Backend Engineer for its shipment platform team, which owns the event pipeline tracking every pallet from pickup to delivery. The role involves building and operating Go services, evolving a Kafka-based event architecture, owning production services, designing external APIs and mentoring engineers. US work authorization is required and visa sponsorship is not offered.",
+  "responsibilities": [
+    "Design, build and operate high-throughput Go services that ingest and process shipment events.",
+    "Evolve Kafka-based event architecture, including schema evolution and exactly-once processing.",
+    "Own services in production: on-call rotation, observability, incident reviews.",
+    "Partner with product and carrier operations to design external APIs.",
+    "Mentor engineers and raise the bar through design and code reviews."
+  ],
+  "applicationInstructions": [
+    "Include a short note about the most complex distributed system you have built."
+  ],
+  "compensation": "$175,000 – $205,000 base, plus equity.",
+  "companyFacts": [
+    "Builds the routing and visibility platform used by 2,000+ regional carriers to move freight across North America.",
+    "The shipment platform team owns the event pipeline that tracks every pallet from pickup to delivery."
+  ],
+  "extractionWarnings": [],
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "6+ years of professional backend software engineering experience",
+      "sourceQuote": "6+ years of professional backend software engineering experience.",
+      "category": "experience",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "backend-engineering",
+      "group": null,
+      "yearsRequired": 6,
+      "emphasis": 3
+    },
+    {
+      "id": "R2",
+      "text": "Strong proficiency in Go (or deep experience in another backend language and willingness to work primarily in Go)",
+      "sourceQuote": "Strong proficiency in Go (or deep experience in another backend language and willingness to work primarily in Go).",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "go",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 3
+    },
+    {
+      "id": "R3",
+      "text": "Production experience with Kafka or a comparable event-streaming platform",
+      "sourceQuote": "Production experience with Kafka or a comparable event-streaming platform.",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "kafka",
+      "group": "event-streaming",
+      "yearsRequired": null,
+      "emphasis": 3
+    },
+    {
+      "id": "R4",
+      "text": "Solid relational database skills, ideally PostgreSQL",
+      "sourceQuote": "Solid relational database skills, ideally PostgreSQL.",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "relational-databases",
+      "group": "databases",
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R5",
+      "text": "Experience running services on Kubernetes in production",
+      "sourceQuote": "Experience running services on Kubernetes in production.",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "kubernetes",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R6",
+      "text": "Infrastructure as code with Terraform",
+      "sourceQuote": "Infrastructure as code with Terraform.",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "terraform",
+      "group": "infrastructure-as-code",
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R7",
+      "text": "Experience with observability tooling (tracing, metrics, SLOs)",
+      "sourceQuote": "Experience with observability tooling (tracing, metrics, SLOs).",
+      "category": "technical_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "observability",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 2
+    },
+    {
+      "id": "R8",
+      "text": "Authorized to work in the United States; no visa sponsorship available",
+      "sourceQuote": "You must be authorized to work in the United States; we are unable to sponsor visas for this role.",
+      "category": "mandatory_qualification",
+      "importance": "required",
+      "hardPrerequisite": true,
+      "conceptKey": "us-work-authorization",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 2
+    },
+    {
+      "id": "R9",
+      "text": "gRPC and Protocol Buffers",
+      "sourceQuote": "gRPC and Protocol Buffers.",
+      "category": "technical_skill",
+      "importance": "preferred",
+      "hardPrerequisite": false,
+      "conceptKey": "grpc-protobuf",
+      "group": "apis",
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R10",
+      "text": "Experience in logistics, freight or supply-chain software",
+      "sourceQuote": "Experience in logistics, freight or supply-chain software.",
+      "category": "domain_knowledge",
+      "importance": "preferred",
+      "hardPrerequisite": false,
+      "conceptKey": "logistics-software",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R11",
+      "text": "Familiarity with Rust",
+      "sourceQuote": "Familiarity with Rust.",
+      "category": "technical_skill",
+      "importance": "preferred",
+      "hardPrerequisite": false,
+      "conceptKey": "rust",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 1
+    },
+    {
+      "id": "R12",
+      "text": "Ability to mentor engineers and conduct design and code reviews",
+      "sourceQuote": "Mentor engineers and raise the bar through design and code reviews.",
+      "category": "soft_skill",
+      "importance": "required",
+      "hardPrerequisite": false,
+      "conceptKey": "mentoring",
+      "group": null,
+      "yearsRequired": null,
+      "emphasis": 1
+    }
+  ]
+}

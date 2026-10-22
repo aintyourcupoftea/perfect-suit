@@ -1,0 +1,25 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
+
+const apiPort = Number(process.env.PERFECT_SUIT_PORT ?? 7848);
+
+export default defineConfig({
+  root: resolve(__dirname, 'src/web'),
+  plugins: [react()],
+  build: {
+    outDir: resolve(__dirname, 'dist/web'),
+    emptyOutDir: true,
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+  },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    fs: { allow: [resolve(__dirname)] },
+    proxy: {
+      '/api': { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true },
+    },
+  },
+});

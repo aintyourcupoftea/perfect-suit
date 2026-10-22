@@ -1,0 +1,642 @@
+{
+  "contact": {
+    "fullName": "JORDAN A. REYES",
+    "headline": "Senior Software Engineer \u2014 Backend & Platform",
+    "email": "jordan.reyes@example.com",
+    "phone": "(503) 555-0142",
+    "location": "Portland, OR",
+    "links": [
+      {
+        "label": "LinkedIn",
+        "url": "linkedin.com/in/jordanreyes-example"
+      },
+      {
+        "label": "GitHub",
+        "url": "github.com/jreyes-example"
+      }
+    ]
+  },
+  "summary": "Backend engineer with 7+ years building payment and logistics systems in Python and Go. Led the migration of a monolithic order service to event-driven microservices at Cascade Freight, cutting p95 latency by 38%. Comfortable owning services end to end, from design reviews to on-call.",
+  "experience": [
+    {
+      "id": "E1",
+      "employer": "Cascade Freight Technologies",
+      "title": "Senior Software Engineer",
+      "location": "Portland, OR",
+      "employmentType": null,
+      "start": {
+        "text": "Mar 2021",
+        "year": 2021,
+        "month": 3
+      },
+      "end": null,
+      "isCurrent": true,
+      "description": null,
+      "highlights": [
+        {
+          "id": "E1.1",
+          "text": "Led a team of 4 engineers migrating the order-management monolith (Django) to 9 Go microservices communicating over Kafka; reduced p95 API latency from 820ms to 510ms (38%).",
+          "skills": [
+            "Go",
+            "Django",
+            "Kafka",
+            "Microservices",
+            "Team leadership"
+          ],
+          "metrics": [
+            "4 engineers",
+            "9 Go microservices",
+            "820ms",
+            "510ms",
+            "38%"
+          ]
+        },
+        {
+          "id": "E1.2",
+          "text": "Designed an idempotent shipment-event ingestion pipeline processing ~2.3M events/day with exactly-once semantics using Kafka transactions and a PostgreSQL outbox pattern.",
+          "skills": [
+            "Kafka",
+            "PostgreSQL",
+            "Event-driven architecture"
+          ],
+          "metrics": [
+            "~2.3M events/day"
+          ]
+        },
+        {
+          "id": "E1.3",
+          "text": "Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, reducing mean time to resolution for P1 incidents from 3.1 hours to 1.4 hours.",
+          "skills": [
+            "OpenTelemetry",
+            "Observability",
+            "SLO-based alerting"
+          ],
+          "metrics": [
+            "14 services",
+            "3.1 hours",
+            "1.4 hours"
+          ]
+        },
+        {
+          "id": "E1.4",
+          "text": "Mentored 3 junior engineers; two were promoted within 18 months.",
+          "skills": [
+            "Mentoring"
+          ],
+          "metrics": [
+            "3 junior engineers",
+            "two",
+            "18 months"
+          ]
+        },
+        {
+          "id": "E1.5",
+          "text": "Partnered with product and operations stakeholders to define the carrier-integration API used by 40+ trucking partners.",
+          "skills": [
+            "Stakeholder management",
+            "API design"
+          ],
+          "metrics": [
+            "40+ trucking partners"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "employer": "Brightline Payments",
+      "title": "Software Engineer",
+      "location": "Seattle, WA",
+      "employmentType": null,
+      "start": {
+        "text": "Jun 2018",
+        "year": 2018,
+        "month": 6
+      },
+      "end": {
+        "text": "Feb 2021",
+        "year": 2021,
+        "month": 2
+      },
+      "isCurrent": false,
+      "description": null,
+      "highlights": [
+        {
+          "id": "E2.1",
+          "text": "Built and maintained Python (Flask) services for card-payment authorization handling $120M in monthly volume.",
+          "skills": [
+            "Python",
+            "Flask"
+          ],
+          "metrics": [
+            "$120M"
+          ]
+        },
+        {
+          "id": "E2.2",
+          "text": "Implemented a fraud-rule evaluation engine that cut chargebacks by 22% in its first two quarters.",
+          "skills": [
+            "Fraud detection"
+          ],
+          "metrics": [
+            "22%",
+            "two quarters"
+          ]
+        },
+        {
+          "id": "E2.3",
+          "text": "Automated deployment of services to AWS ECS using CloudFormation and GitHub Actions, reducing release time from 2 days to 3 hours.",
+          "skills": [
+            "AWS",
+            "ECS",
+            "CloudFormation",
+            "GitHub Actions"
+          ],
+          "metrics": [
+            "2 days",
+            "3 hours"
+          ]
+        },
+        {
+          "id": "E2.4",
+          "text": "Participated in PCI-DSS audit preparation, documenting data flows and access controls.",
+          "skills": [
+            "PCI-DSS",
+            "Documentation"
+          ],
+          "metrics": []
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "employer": "Northwind Health Collective",
+      "title": "Software Developer (Contract)",
+      "location": "Remote",
+      "employmentType": "Contract",
+      "start": {
+        "text": "Jan 2017",
+        "year": 2017,
+        "month": 1
+      },
+      "end": {
+        "text": "May 2018",
+        "year": 2018,
+        "month": 5
+      },
+      "isCurrent": false,
+      "description": null,
+      "highlights": [
+        {
+          "id": "E3.1",
+          "text": "Developed REST APIs in Python for a patient-scheduling application used by 6 clinics.",
+          "skills": [
+            "Python",
+            "REST APIs"
+          ],
+          "metrics": [
+            "6 clinics"
+          ]
+        },
+        {
+          "id": "E3.2",
+          "text": "Wrote data migration scripts moving 1.1M appointment records from MySQL to PostgreSQL with zero downtime.",
+          "skills": [
+            "MySQL",
+            "PostgreSQL",
+            "Data migration"
+          ],
+          "metrics": [
+            "1.1M",
+            "zero downtime"
+          ]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "P1",
+      "name": "OpenRoute Optimizer",
+      "role": "Maintainer",
+      "context": "Open source",
+      "description": null,
+      "contributions": [
+        {
+          "id": "P1.1",
+          "text": "Go library for vehicle route optimization with 1,200+ GitHub stars; implemented a constraint solver for delivery time windows."
+        }
+      ],
+      "technologies": [
+        "Go"
+      ],
+      "url": null
+    },
+    {
+      "id": "P2",
+      "name": "Kitchen Inventory Tracker",
+      "role": null,
+      "context": "Personal",
+      "description": null,
+      "contributions": [
+        {
+          "id": "P2.1",
+          "text": "React + FastAPI app for tracking pantry inventory; deployed on Fly.io."
+        }
+      ],
+      "technologies": [
+        "React",
+        "FastAPI",
+        "Fly.io"
+      ],
+      "url": null
+    }
+  ],
+  "education": [
+    {
+      "id": "D1",
+      "institution": "Oregon State University",
+      "qualification": "B.S.",
+      "field": "Computer Science",
+      "start": {
+        "text": "2012",
+        "year": 2012,
+        "month": null
+      },
+      "end": {
+        "text": "2016",
+        "year": 2016,
+        "month": null
+      },
+      "grade": null,
+      "details": [],
+      "location": "Corvallis, OR"
+    }
+  ],
+  "certifications": [
+    {
+      "id": "C1",
+      "name": "AWS Certified Solutions Architect \u2013 Associate",
+      "issuer": null,
+      "date": {
+        "text": "2020",
+        "year": 2020,
+        "month": null
+      },
+      "expires": null
+    }
+  ],
+  "skills": [
+    {
+      "name": "Python",
+      "conceptKey": "python",
+      "category": "language",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.1",
+        "E3.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "Go",
+      "conceptKey": "go",
+      "category": "language",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "P1.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "SQL",
+      "conceptKey": "sql",
+      "category": "language",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "TypeScript",
+      "conceptKey": "typescript",
+      "category": "language",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Django",
+      "conceptKey": "django",
+      "category": "framework",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "Flask",
+      "conceptKey": "flask",
+      "category": "framework",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "FastAPI",
+      "conceptKey": "fastapi",
+      "category": "framework",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "P2.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "React",
+      "conceptKey": "react",
+      "category": "framework",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "P2.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "AWS",
+      "conceptKey": "aws",
+      "category": "cloud",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.3",
+        "C1"
+      ],
+      "note": null
+    },
+    {
+      "name": "ECS",
+      "conceptKey": "aws-ecs",
+      "category": "cloud",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.3"
+      ],
+      "note": null
+    },
+    {
+      "name": "Lambda",
+      "conceptKey": "aws-lambda",
+      "category": "cloud",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "RDS",
+      "conceptKey": "aws-rds",
+      "category": "cloud",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "S3",
+      "conceptKey": "aws-s3",
+      "category": "cloud",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Kafka",
+      "conceptKey": "kafka",
+      "category": "tool",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2"
+      ],
+      "note": null
+    },
+    {
+      "name": "Docker",
+      "conceptKey": "docker",
+      "category": "tool",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Kubernetes",
+      "conceptKey": "kubernetes",
+      "category": "tool",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "CloudFormation",
+      "conceptKey": "cloudformation",
+      "category": "tool",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.3"
+      ],
+      "note": null
+    },
+    {
+      "name": "GitHub Actions",
+      "conceptKey": "github-actions",
+      "category": "tool",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.3"
+      ],
+      "note": null
+    },
+    {
+      "name": "PostgreSQL",
+      "conceptKey": "postgresql",
+      "category": "database",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.2",
+        "E3.2"
+      ],
+      "note": null
+    },
+    {
+      "name": "MySQL",
+      "conceptKey": "mysql",
+      "category": "database",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E3.2"
+      ],
+      "note": null
+    },
+    {
+      "name": "Redis",
+      "conceptKey": "redis",
+      "category": "database",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Event-driven architecture",
+      "conceptKey": "event-driven-architecture",
+      "category": "methodology",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2"
+      ],
+      "note": null
+    },
+    {
+      "name": "Observability",
+      "conceptKey": "observability",
+      "category": "methodology",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.3"
+      ],
+      "note": null
+    },
+    {
+      "name": "OpenTelemetry",
+      "conceptKey": "opentelemetry",
+      "category": "tool",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.3"
+      ],
+      "note": null
+    },
+    {
+      "name": "TDD",
+      "conceptKey": "tdd",
+      "category": "methodology",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Code review",
+      "conceptKey": "code-review",
+      "category": "methodology",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "On-call",
+      "conceptKey": "on-call",
+      "category": "methodology",
+      "evidenceLevel": "mentioned",
+      "evidenceRefs": [],
+      "note": null
+    },
+    {
+      "name": "Microservices",
+      "conceptKey": "microservices",
+      "category": "methodology",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "REST APIs",
+      "conceptKey": "rest-apis",
+      "category": "other",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E3.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "API design",
+      "conceptKey": "api-design",
+      "category": "other",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.5"
+      ],
+      "note": null
+    },
+    {
+      "name": "PCI-DSS",
+      "conceptKey": "pci-dss",
+      "category": "domain",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E2.4"
+      ],
+      "note": null
+    },
+    {
+      "name": "Team leadership",
+      "conceptKey": "team-leadership",
+      "category": "soft",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "Mentoring",
+      "conceptKey": "mentoring",
+      "category": "soft",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.4"
+      ],
+      "note": null
+    },
+    {
+      "name": "Stakeholder management",
+      "conceptKey": "stakeholder-management",
+      "category": "soft",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E1.5"
+      ],
+      "note": null
+    },
+    {
+      "name": "Fly.io",
+      "conceptKey": "fly-io",
+      "category": "platform",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "P2.1"
+      ],
+      "note": null
+    },
+    {
+      "name": "Data migration",
+      "conceptKey": "data-migration",
+      "category": "other",
+      "evidenceLevel": "demonstrated",
+      "evidenceRefs": [
+        "E3.2"
+      ],
+      "note": null
+    }
+  ],
+  "languages": [],
+  "awards": [],
+  "otherSections": [],
+  "extractionNotes": [
+    "GitHub link was split across lines in the source (github.com/ jreyes-example); rejoined as github.com/jreyes-example.",
+    "Certification issuer not stated; left null."
+  ]
+}

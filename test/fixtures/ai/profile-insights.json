@@ -1,0 +1,406 @@
+{
+  "overview": "Jordan Reyes is a backend and platform engineer with roughly nine years of professional experience (contract work from Jan 2017, full-time since Jun 2018) across healthcare scheduling, payments and logistics. The strongest evidence is at Cascade Freight, where Jordan led a 4-engineer monolith-to-microservices migration, designed a high-volume exactly-once event pipeline and introduced observability across 14 services. Earlier work at Brightline Payments shows payments, fraud and AWS deployment automation experience. Leadership is shown through team-lead and mentoring evidence, though no formal people-management role is stated.",
+  "seniority": "senior",
+  "primaryRoles": [
+    "Senior backend engineer",
+    "Platform engineer",
+    "Payments/fintech backend engineer",
+    "Event-driven systems engineer",
+    "Tech lead (backend)"
+  ],
+  "industries": [
+    {
+      "name": "Logistics and freight technology",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2",
+        "E1.5",
+        "P1.1"
+      ]
+    },
+    {
+      "name": "Payments and fintech",
+      "evidenceRefs": [
+        "E2.1",
+        "E2.2",
+        "E2.4"
+      ]
+    },
+    {
+      "name": "Healthcare software",
+      "evidenceRefs": [
+        "E3.1",
+        "E3.2"
+      ]
+    }
+  ],
+  "domainKnowledge": [
+    {
+      "name": "Event-driven architecture and Kafka",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2"
+      ]
+    },
+    {
+      "name": "Microservices migration",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E1.1"
+      ]
+    },
+    {
+      "name": "Observability and SLO alerting",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E1.3"
+      ]
+    },
+    {
+      "name": "Card-payment authorization",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E2.1"
+      ]
+    },
+    {
+      "name": "Fraud detection rules",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E2.2"
+      ]
+    },
+    {
+      "name": "PCI-DSS compliance",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E2.4"
+      ]
+    },
+    {
+      "name": "AWS ECS and infrastructure as code",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E2.3",
+        "C1"
+      ]
+    },
+    {
+      "name": "Database migration (MySQL to PostgreSQL)",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E3.2"
+      ]
+    },
+    {
+      "name": "Route optimization / constraint solving",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "P1.1"
+      ]
+    },
+    {
+      "name": "Carrier integration API design",
+      "level": "demonstrated",
+      "evidenceRefs": [
+        "E1.5"
+      ]
+    },
+    {
+      "name": "Kubernetes",
+      "level": "mentioned",
+      "evidenceRefs": []
+    },
+    {
+      "name": "Docker",
+      "level": "mentioned",
+      "evidenceRefs": []
+    }
+  ],
+  "softSkillEvidence": [
+    {
+      "kind": "leadership",
+      "summary": "Led a team of 4 engineers through a 9-service migration.",
+      "evidenceRefs": [
+        "E1.1"
+      ]
+    },
+    {
+      "kind": "mentoring",
+      "summary": "Mentored 3 junior engineers, two of whom were promoted within 18 months.",
+      "evidenceRefs": [
+        "E1.4"
+      ]
+    },
+    {
+      "kind": "stakeholder-management",
+      "summary": "Worked with product and operations to define an API used by 40+ trucking partners.",
+      "evidenceRefs": [
+        "E1.5"
+      ]
+    },
+    {
+      "kind": "ownership",
+      "summary": "Introduced the observability rollout across 14 services; the summary also claims end-to-end ownership including on-call.",
+      "evidenceRefs": [
+        "E1.3"
+      ]
+    },
+    {
+      "kind": "problem-solving",
+      "summary": "Solved exactly-once processing at about 2.3M events/day using Kafka transactions and an outbox pattern.",
+      "evidenceRefs": [
+        "E1.2"
+      ]
+    }
+  ],
+  "achievements": [
+    {
+      "text": "Led 4 engineers in migrating a Django order-management monolith to 9 Go microservices on Kafka, cutting p95 API latency from 820ms to 510ms (38%).",
+      "evidenceRef": "E1.1",
+      "quantified": true
+    },
+    {
+      "text": "Designed an idempotent shipment-event ingestion pipeline handling about 2.3M events/day with exactly-once semantics, using Kafka transactions and a PostgreSQL outbox.",
+      "evidenceRef": "E1.2",
+      "quantified": true
+    },
+    {
+      "text": "Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, reducing P1 mean time to resolution from 3.1 to 1.4 hours.",
+      "evidenceRef": "E1.3",
+      "quantified": true
+    },
+    {
+      "text": "Implemented a fraud-rule evaluation engine that reduced chargebacks by 22% in its first two quarters.",
+      "evidenceRef": "E2.2",
+      "quantified": true
+    },
+    {
+      "text": "Automated ECS deployments with CloudFormation and GitHub Actions, cutting release time from 2 days to 3 hours.",
+      "evidenceRef": "E2.3",
+      "quantified": true
+    },
+    {
+      "text": "Maintains an open-source Go route-optimization library with 1,200+ GitHub stars, including a delivery time-window constraint solver.",
+      "evidenceRef": "P1.1",
+      "quantified": true
+    },
+    {
+      "text": "Migrated 1.1M appointment records from MySQL to PostgreSQL with zero downtime.",
+      "evidenceRef": "E3.2",
+      "quantified": true
+    },
+    {
+      "text": "Mentored 3 junior engineers; two were promoted within 18 months.",
+      "evidenceRef": "E1.4",
+      "quantified": true
+    }
+  ],
+  "transferableSkills": [
+    {
+      "name": "Distributed systems design",
+      "rationale": "Exactly-once processing, the outbox pattern and service decomposition apply to any high-throughput backend domain.",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2"
+      ]
+    },
+    {
+      "name": "Reliability engineering",
+      "rationale": "SLO alerting and tracing with a measured MTTR improvement carry into SRE or platform roles.",
+      "evidenceRefs": [
+        "E1.3"
+      ]
+    },
+    {
+      "name": "CI/CD and infrastructure as code",
+      "rationale": "Release automation on AWS applies to any cloud platform team.",
+      "evidenceRefs": [
+        "E2.3"
+      ]
+    },
+    {
+      "name": "Regulated-environment engineering",
+      "rationale": "PCI-DSS audit work and payment handling transfer to fintech, healthcare and other compliance-heavy fields.",
+      "evidenceRefs": [
+        "E2.4",
+        "E2.1"
+      ]
+    },
+    {
+      "name": "Technical leadership and mentoring",
+      "rationale": "Team lead and mentorship outcomes support a move to tech lead or staff track.",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.4"
+      ]
+    },
+    {
+      "name": "Cross-functional API design",
+      "rationale": "Defining an external partner API with product and operations applies to platform and integration roles.",
+      "evidenceRefs": [
+        "E1.5"
+      ]
+    }
+  ],
+  "strengths": [
+    {
+      "title": "Deep, measured event-driven architecture work",
+      "detail": "The migration to 9 Go services on Kafka and the 2.3M events/day exactly-once pipeline show hands-on depth and measured outcomes (E1.1, E1.2)."
+    },
+    {
+      "title": "Outcome-oriented bullets with numbers",
+      "detail": "Nearly every bullet states a before/after or scale figure, such as latency 820ms to 510ms, MTTR 3.1h to 1.4h and release time 2 days to 3 hours (E1.1, E1.3, E2.3)."
+    },
+    {
+      "title": "Payments and compliance background",
+      "detail": "$120M in monthly authorization volume, a fraud engine that cut chargebacks 22%, and PCI-DSS audit exposure give credibility for fintech roles (E2.1, E2.2, E2.4)."
+    },
+    {
+      "title": "Leadership with evidence",
+      "detail": "The resume shows a team lead role, mentee promotions and partner-facing API work, which together support a tech-lead trajectory (E1.1, E1.4, E1.5)."
+    },
+    {
+      "title": "Credible open-source signal",
+      "detail": "A maintained Go library with 1,200+ stars supports the Go claims beyond employment (P1.1)."
+    }
+  ],
+  "improvementAreas": [
+    {
+      "title": "Kubernetes and Docker not evidenced",
+      "detail": "Both are listed, but no bullet shows them. Platform roles usually expect container orchestration experience, particularly since the Go services run in production. Add a bullet on how the 9 services were deployed and operated."
+    },
+    {
+      "title": "Cloud evidence is older",
+      "detail": "The AWS evidence (ECS, CloudFormation) comes from Brightline and the 2020 certification. Current infrastructure at Cascade Freight is not described, so recent cloud depth is not evidenced."
+    },
+    {
+      "title": "Scope of technical leadership beyond one team",
+      "detail": "For staff or lead roles, evidence of cross-team influence, architecture decisions or roadmap ownership would help. Current evidence is a 4-person team."
+    },
+    {
+      "title": "Data stores and testing practices unsupported",
+      "detail": "Redis, SQL, TDD and code review are listed without supporting bullets. Add concrete examples, such as caching design or test strategy for the migration."
+    },
+    {
+      "title": "Frontend and TypeScript use is thin",
+      "detail": "TypeScript is listed with no evidence, and React appears only in a personal project. This matters only if targeting full-stack roles."
+    },
+    {
+      "title": "Production reliability outcomes",
+      "detail": "On-call is claimed in the summary, but no bullet quantifies availability, incident volume or capacity. Adding one would support the platform positioning."
+    }
+  ],
+  "keywords": [
+    "Go",
+    "Python",
+    "Kafka",
+    "Event-driven architecture",
+    "Microservices",
+    "PostgreSQL",
+    "Outbox pattern",
+    "Exactly-once semantics",
+    "OpenTelemetry",
+    "SLO alerting",
+    "Observability",
+    "AWS",
+    "ECS",
+    "CloudFormation",
+    "GitHub Actions",
+    "Django",
+    "Flask",
+    "FastAPI",
+    "REST APIs",
+    "API design",
+    "PCI-DSS",
+    "Fraud detection",
+    "Payments",
+    "Logistics",
+    "Data migration",
+    "Mentoring",
+    "Team leadership",
+    "Open source",
+    "Route optimization",
+    "Idempotency"
+  ],
+  "resumeQuality": {
+    "summary": "Well-structured, concise resume with strong quantified outcomes in most bullets. Weaknesses are a few unsupported skills, a broken GitHub link, thin description of the current role's infrastructure, and some unclear claims.",
+    "issues": [
+      {
+        "severity": "medium",
+        "area": "formatting",
+        "issue": "The GitHub URL breaks across two lines in the header, which can break parsing and clicking.",
+        "suggestion": "Shorten the header or move links to their own line so each URL stays intact."
+      },
+      {
+        "severity": "medium",
+        "area": "content",
+        "issue": "Skills such as Kubernetes, Docker, Redis, TypeScript, Lambda, RDS, S3, TDD and code review are listed with no supporting bullets.",
+        "suggestion": "Add evidence in experience bullets or remove skills you cannot discuss in depth."
+      },
+      {
+        "severity": "medium",
+        "area": "content",
+        "issue": "The mentoring bullet does not say what the mentoring involved, and the promotion outcome could read as sole credit.",
+        "suggestion": "Add what you did, such as design review coaching or onboarding, and phrase the promotions as a result you contributed to."
+      },
+      {
+        "severity": "low",
+        "area": "consistency",
+        "issue": "The summary says '7+ years', but the career spans about 9 years from Jan 2017 including contract work.",
+        "suggestion": "State the figure consistently, or clarify that it counts full-time roles only."
+      },
+      {
+        "severity": "low",
+        "area": "completeness",
+        "issue": "The certification lacks an issuer (although clearly AWS) and has no expiry or renewal status. AWS Associate certifications are valid for 3 years, so a 2020 date would have lapsed unless renewed.",
+        "suggestion": "State the issuer and whether the certification was renewed."
+      },
+      {
+        "severity": "low",
+        "area": "content",
+        "issue": "The PCI-DSS bullet describes a duty with no outcome, and the fraud engine bullet gives no technologies.",
+        "suggestion": "Add the technologies used and the result, such as the audit outcome."
+      },
+      {
+        "severity": "low",
+        "area": "content",
+        "issue": "The personal Kitchen Inventory Tracker project adds little next to the other evidence.",
+        "suggestion": "Replace it with a project that supports backend or platform depth, or cut it."
+      }
+    ]
+  },
+  "ambiguities": [
+    {
+      "topic": "Years of experience",
+      "detail": "The summary says 7+ years, but dates run from Jan 2017 (about 9.8 years to today), including a contract role.",
+      "question": "Should total experience be stated as about 9 years, or is the 7+ figure limited to full-time roles?"
+    },
+    {
+      "topic": "Team leadership status",
+      "detail": "E1.1 says Jordan led a team of 4 engineers, but it is unclear whether this was formal management or technical leadership.",
+      "question": "Did you have direct reports, or did you act as tech lead on the migration?"
+    },
+    {
+      "topic": "AWS certification status",
+      "detail": "The AWS Associate certification is dated 2020 with no issuer or expiry. Such certifications typically last 3 years.",
+      "question": "Is the certification current or renewed, and what is the expiry date?"
+    },
+    {
+      "topic": "Current role infrastructure",
+      "detail": "The Cascade Freight bullets do not say where the Go services run (cloud, orchestration).",
+      "question": "What platform do the 9 Go services run on, and did you work with Kubernetes or Docker there?"
+    },
+    {
+      "topic": "Latency improvement attribution",
+      "detail": "A 38% p95 improvement is attributed to the migration, but the measurement period and any other contributing changes are unclear.",
+      "question": "How was the latency measured and over what period, and were other changes involved?"
+    },
+    {
+      "topic": "Employment type",
+      "detail": "Employment type is not stated for Cascade Freight or Brightline Payments, while only Northwind is marked as contract.",
+      "question": "Were Cascade Freight and Brightline full-time employee roles?"
+    }
+  ]
+}

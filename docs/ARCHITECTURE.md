@@ -1,0 +1,132 @@
+# Architecture
+
+Perfect Suit is a single-user local web application:
+
+```
+React UI ──HTTP (loopback)──▶ Fastify server ──▶ application services ──▶ AI provider adapter ──spawn──▶ claude -p
+                                   │                     │
+                                   │                     ├─ SQLite (node:sqlite) + files in the data folder
+                                   │                     └─ SSRF-safe HTTP client for job pages
+                                   └─ static UI (dist/web)
+```
+
+One language (TypeScript) end to end, run directly by Node 26 (native type stripping, no build step for the server). The UI is React + Vite. No native modules, no external services, no Docker.
+
+## 1. Claude integration — investigation and decision
+
+### What was checked on this machine
+
+| Question | Evidence |
+|---|---|
+| Installed version | `claude --version` → 2.1.306 (Homebrew cask, native arm64 binary) |
+| Auth state (no secrets printed) | `claude auth status --json` → `loggedIn: true`, `authMethod: "claude.ai"`, `subscriptionType: "pro"` |
+| Does `-p` work with subscription auth from a sanitized child environment? | Yes. `env -i PATH=… HOME=… claude -p --output-format json --json-schema … --tools ""` returned a validated `structured_output` in ~4 s. |
+| `--bare` | Refuses OAuth/keychain (“Anthropic auth is strictly ANTHROPIC_API_KEY or apiKeyHelper”), so it can’t use the subscription. Not used. |
+| Does project memory leak into calls? | **Yes, by default**: a `CLAUDE.md` in a parent directory told the model to answer “BANANA” and it did, even with `--system-prompt`. `--safe-mode`, `--restricted` and `--setting-sources ""` each prevent it; all three are used. |
+| Structured output | `--json-schema` + `--output-format json` puts the validated object in top-level `structured_output`; a profile-sized schema (11 kB) worked first time in ~22 s on Sonnet. |
+| Failure shapes | “Not logged in” → exit 1 with `is_error: true` but `subtype: "success"` (so the adapter keys on `is_error`); unknown model → `api_error_status: 404`; Fable on Pro → “requires usage credits”. |
+| Cancellation | SIGINT ends the turn cleanly (exit 0, `is_error: true`); SIGTERM exits 143; no orphaned processes. |
+| Session files | `--no-session-persistence` leaves nothing under `~/.claude/projects`. |
+
+### Agent SDK vs `claude -p`
+
+The Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) runs a bundled Claude Code binary as a subprocess and documents API-key authentication; its docs state that third-party developers may not offer claude.ai login or rate limits in their products. The SDK docs also name `claude -p --output-format json` as the supported way to drive the same loop from elsewhere.
+
+**Decision:** invoke the user’s own installed, unmodified `claude` binary in print mode. Reasons:
+
+1. It is exactly the case Anthropic’s [legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance) carves out: *“Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription.”* Perfect Suit never reads, stores or relays credentials; sign-in happens only through Anthropic’s own flow.
+2. A documented, stable programmatic interface with first-class structured output.
+3. Fine-grained lockdown flags (below) and no second copy of Claude Code.
+4. Simple, observable process lifecycle: one process per request, killable.
+
+The same page says *“Advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK”* and that developers building products for others *“should use API key authentication.”* Hence: personal local use only; a hosted version must change providers (see §8).
+
+### Impeccable’s local-service pattern
+
+The installed Impeccable skill’s “live” mode (verified from its shipped reference files) runs a localhost helper on port 8400; an injected `live.js` posts browser events to it; the **interactive Claude Code session long-polls** the helper (`impeccable live-poll`) and replies, with a session journal for recovery. The helper never invokes Claude — the agent pulls work. That suits an attended design session but not an always-on app, which must call Claude on demand; it confirmed the choice of a server that spawns `claude -p` per operation. Two ideas were adopted: a loopback-only helper and a persistent journal of operations for restart recovery.
+
+### The adapter (`src/server/ai/claude-cli.ts`)
+
+```
+claude --safe-mode --restricted --setting-sources "" --print
+       --output-format json --json-schema <generated from Zod, draft-07>
+       --tools "" --strict-mcp-config --disable-slash-commands
+       --no-session-persistence --permission-mode dontAsk --max-turns 8
+       --model <sonnet|opus|haiku> --effort <low|medium|high>
+       --system-prompt <application-authored text>
+```
+
+- **Spawned by absolute path**, never through a shell; arguments are a fixed template. User and web content travels **only on stdin** (not argv, not visible in `ps`).
+- **Working directory**: an empty, app-owned sandbox folder.
+- **Environment allowlist**: `PATH` (binary dir + system dirs), `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, `CLAUDE_CONFIG_DIR` if set, plus `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and `DISABLE_AUTOUPDATER=1`. Never `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, cloud-provider variables or the parent session’s variables.
+- **Billing guard**: `claude auth status` is checked (cached 60 s). Any auth method other than a subscription (`api_key`, `api_key_helper`, `third_party`, non-first-party provider) makes the provider *not ready* unless the user enables per-token billing in Settings.
+- **Validation**: the CLI validates against the JSON Schema; the result is validated again with Zod. One retry with the validation errors appended; then a clear error.
+- **Errors** are classified from observed outputs: not installed, not signed in, paid auth blocked, usage limit (with reset text), rate limited, overloaded, model unavailable, input too large, timeout, cancelled, bad output.
+- **Lifecycle**: per-call timeout; cancellation and timeout send SIGINT, then SIGTERM, then SIGKILL; stdout capped at 8 MB; one Claude process at a time (semaphore); all children are stopped on shutdown, including on fatal errors.
+- **Provider interface** (`AiProvider`): `status()`, `generate(request)`, `shutdown()`. Nothing else in the app knows about the CLI.
+
+## 2. Modules
+
+| Module | Responsibility |
+|---|---|
+| `resume/` | File-type detection by content; PDF text with line and column reconstruction (pdf.js, `isEval`-free v6); DOCX via mammoth plus raw WordprocessingML for text boxes and headers; ZIP-bomb limits; parsing in a worker thread with memory and time limits. |
+| `profile/` | Versions (one per distinct resume text, by SHA-256) and immutable revisions (analysis, edits, clarification answers). Two AI passes (facts, insights). Deterministic verification of every extracted item against the source text, date sanity, career length from dates, citation-id repair. |
+| `jobs/retrieval/` | URL policy, address policy, SSRF-safe fetcher, ATS adapters, HTML/JSON-LD extraction, block/expiry/login-wall detection. |
+| `jobs/fittings.ts` | Job analyses: extraction (AI) → quote verification → requirement normalisation → evidence matching (AI) → scoring. Clarification answers, edits, re-measure, staleness. |
+| `gap/` | The deterministic engine (see [SCORING.md](SCORING.md)). |
+| `tailoring/` | Generation (AI) → assembly (identity facts from the profile) → independent audit (AI) → deterministic enforcement → rendering → export verification → persistence. |
+| `documents/` | Renderer-neutral document model; PDF (pdfkit, embedded TTF, ligatures disabled for ATS extraction, keep-with-next, auto-fit) and DOCX (docx, real heading styles, native bullet numbering, right tab stops); shared template tokens. |
+| `applications/` | History: immutable originals, edit revisions, downloads in any template, deletion including files. |
+| `services/` | Background operations (persistent, named stages, cancellable, interrupted-on-restart) and settings. |
+| `storage/` | SQLite with migrations, WAL and `secure_delete`; app-named files (UUIDs) written atomically with owner-only permissions. |
+| `http/` | Fastify app, request guards, routes, validation. |
+
+## 3. Data model (SQLite)
+
+`resume_files` · `profile_versions` (text hash, parse report, status) · `profile_revisions` (facts, insights, confirmations, verification, computed — immutable) · `fittings` (job text snapshot, job details, normalised requirements, AI match, answers, last gap) · `applications` (job snapshot, profile snapshot and version/revision ids, gap at the time, plan, validation report, generation metadata) · `documents` (revisioned content + provenance) · `document_files` (rendered originals) · `operations` · `ai_calls` (metadata only) · `settings`.
+
+An application never depends on the live profile or fitting: it carries its own snapshots, so later edits or deletions can’t change history.
+
+## 4. HTTP API
+
+All JSON; validated with Zod; errors are `{ error: { code, message, action } }` with no stack traces or paths.
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/health` | Liveness (no versions or paths) |
+| `GET /api/system/status` · `POST /api/system/ai/check` · `POST /api/system/ai/self-test` | AI readiness, privacy state, storage location |
+| `GET /api/settings` · `PATCH /api/settings` · `POST /api/privacy/acknowledge` | Settings |
+| `GET /api/system/diagnostics` · `DELETE /api/data` | Diagnostics; delete everything (confirmation phrase) |
+| `GET /api/profile` · `PATCH /api/profile` | Active profile; edits/answers as new revisions |
+| `POST /api/profile/resume` (multipart) · `POST /api/profile/resume-text` | New version (reused if unchanged) + analysis operation |
+| `GET /api/profile/versions[/:id]` · `POST …/:id/analyze` · `POST …/:id/activate` · `DELETE …/:id` · `GET …/:id/file` | Version management |
+| `POST /api/jobs/retrieve` | Fetch and extract a posting for review (bounded, synchronous) |
+| `GET/POST /api/fittings` · `GET/PATCH/DELETE /api/fittings/:id` | Job analyses |
+| `POST /api/fittings/:id/answers` · `…/rematch` · `…/retry` · `…/generate` | Clarify, re-measure, tailor |
+| `GET /api/applications[/:id]` · `DELETE /api/applications[/:id]` · `PUT …/documents/:kind` · `GET …/documents/:kind/file` | History, edits, downloads |
+| `GET /api/operations[/:id]` · `POST /api/operations/:id/cancel` | Background work |
+
+Long work (resume analysis, job analysis, tailoring) returns an operation id; the UI polls `GET /api/operations/:id` and shows the named stages.
+
+## 5. Security model (local, single user)
+
+- Binds to `127.0.0.1` only; any other host requires an explicit override variable.
+- **Host allowlist** (defeats DNS rebinding). **State-changing requests** must come from the app’s own Origin, must not be cross-site (`Sec-Fetch-Site`), and must carry `X-Perfect-Suit: 1`, which forces a CORS preflight that is never granted. Cross-site GETs to the API are refused. No CORS headers.
+- Strict CSP (`script-src 'self'`, `frame-ancestors 'none'`, …), `nosniff`, `no-referrer`, COOP/CORP, `no-store` on API responses.
+- Uploads: 10 MB cap, type by content, worker-thread parsing with limits, ZIP entry/size limits.
+- Files are named by the app (UUID + extension, regex-checked); user file names never touch disk paths.
+- Logs never include request bodies, resume or job text, prompts or outputs.
+- **SSRF**: http/https only; ports 80/443; no credentials in URLs; internal host names refused; every resolved address must be public unicast (loopback, private, link-local incl. 169.254.169.254, CGNAT, multicast, reserved, IPv4-mapped/NAT64/6to4 forms refused) and *any* private answer fails the lookup; the address validated is the address connected to; redirects followed manually and re-validated; 20 s total, 4 MB decompressed cap; no cookies or proxies.
+- **Prompt injection**: untrusted text is fenced in named blocks whose closing tags are defused; system prompts state that block content is data; Claude has no tools; outputs are schema-validated; generated claims are checked against the profile in code.
+
+## 6. Documents and templates
+
+Templates are data (`src/shared/templates.ts`): sizes, colours, spacing, section style, margins, bullet geometry and font family. The PDF renderer, the DOCX renderer and the in-app preview all read the same tokens (the preview even uses the PDF fonts’ measured line metrics), so a layout change is one edit. Exports are re-opened after rendering and their text compared to the document model before a suit is saved.
+
+## 7. Startup and lifecycle
+
+`npm start` checks Node, rebuilds the UI when sources changed, reuses a running instance, starts the server in-process and opens the browser. Shutdown (Ctrl+C, closing the window, SIGTERM, or a fatal error) cancels operations, stops Claude subprocesses, checkpoints SQLite and exits. Operations that were running when the process died are marked *interrupted* on the next start.
+
+## 8. Path to a hosted product
+
+Keep: the domain services, schemas, gap engine, renderers, retrieval, operation model. Replace or add: an API-key `AiProvider` (Claude API with structured outputs) — subscription credentials can’t be used on behalf of other users; accounts, authentication and per-user authorization; tenant-scoped storage (Postgres + object storage); a real job queue and worker pool; per-tenant rate limits and quotas; secrets management; and a fresh threat model — the loopback, Host and Origin assumptions above don’t carry over.

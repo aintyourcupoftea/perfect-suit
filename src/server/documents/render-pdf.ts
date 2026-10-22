@@ -1,0 +1,742 @@
+import { readFileSync } from 'node:fs';
+import PDFDocument from 'pdfkit';
+import type { AnyDocument, CoverLetterDocument, DocEntry, DocSection, ResumeDocument } from '../../shared/documents.ts';
+import { contactLink, displayContact, displayName } from './format.ts';
+import { atDensity, fontPath, MAX_DENSITY_LEVEL, PAPER, type PaperSize, type TemplateSpec } from './templates.ts';
+
+type Pdf = PDFKit.PDFDocument;
+type TextOpts = PDFKit.Mixins.TextOptions;
+
+/**
+ * Ligature glyphs (fi, ft, ff…) look identical but some PDF text extractors —
+ * including ones used by applicant tracking systems — drop characters from
+ * them ("Sofware Engineer"). Every string is therefore set without ligatures.
+ */
+const NO_LIGATURES = { features: { liga: false, clig: false, dlig: false } } as unknown as TextOpts;
+
+const F = { R: 'body-regular', I: 'body-italic', S: 'body-semibold', B: 'body-bold' } as const;
+type FontKey = (typeof F)[keyof typeof F];
+
+/** A last page this empty is pulled back onto the previous one when tightening can do it. */
+export const SHORT_LAST_PAGE = 0.35;
+const EPS = 0.01;
+
+/* ------------------------------------------------------------------------- */
+/* Measuring and line breaking                                                */
+/* ------------------------------------------------------------------------- */
+
+const fontFiles = new Map<string, Buffer>();
+function fontData(path: string): Buffer {
+  let data = fontFiles.get(path);
+  if (!data) {
+    data = readFileSync(path);
+    fontFiles.set(path, data);
+  }
+  return data;
+}
+
+interface Ctx {
+  pdf: Pdf;
+  spec: TemplateSpec;
+  x: number;
+  width: number;
+  top: number;
+  bottom: number;
+  widths: Map<string, number>;
+}
+
+function setup(spec: TemplateSpec, paper: PaperSize, info?: { title: string; author: string }): Ctx {
+  const size = PAPER[paper];
+  const pdf = new PDFDocument({
+    size: [size.width, size.height],
+    margins: spec.margin,
+    // Only what a recruiter would expect to see; no tool or pipeline metadata.
+    info: info ? { Title: info.title, Author: info.author, Subject: info.title, Creator: info.author, Producer: info.author } : {},
+    lang: 'en-US',
+    displayTitle: true,
+    pdfVersion: '1.7',
+  });
+  pdf.registerFont(F.R, fontData(fontPath(spec, 'regular')));
+  pdf.registerFont(F.I, fontData(fontPath(spec, 'italic')));
+  pdf.registerFont(F.S, fontData(fontPath(spec, 'semibold')));
+  pdf.registerFont(F.B, fontData(fontPath(spec, 'bold')));
+  return {
+    pdf,
+    spec,
+    x: spec.margin.left,
+    width: size.width - spec.margin.left - spec.margin.right,
+    top: spec.margin.top,
+    bottom: size.height - spec.margin.bottom,
+    widths: new Map(),
+  };
+}
+
+function widthOf(c: Ctx, font: FontKey, size: number, text: string, tracking = 0): number {
+  const key = `${font}|${size}|${tracking}|${text}`;
+  let w = c.widths.get(key);
+  if (w === undefined) {
+    w = c.pdf.font(font).fontSize(size).widthOfString(text, { ...NO_LIGATURES, characterSpacing: tracking });
+    c.widths.set(key, w);
+  }
+  return w;
+}
+
+const measurers = new Map<string, Ctx>();
+/** Width of one line of text set in a template's face, in points. */
+export function textWidth(spec: TemplateSpec, size: number, text: string, face: 'regular' | 'italic' | 'semibold' = 'regular'): number {
+  let c = measurers.get(spec.id);
+  if (!c) {
+    c = setup(spec, 'letter');
+    measurers.set(spec.id, c);
+  }
+  return widthOf(c, face === 'regular' ? F.R : face === 'italic' ? F.I : F.S, size, text);
+}
+
+function lineHeight(c: Ctx, font: FontKey, size: number): number {
+  return c.pdf.font(font).fontSize(size).currentLineHeight(true);
+}
+
+interface Seg {
+  text: string;
+  font: FontKey;
+  color: string;
+  link?: string | null;
+}
+
+interface Piece extends Seg {
+  width: number;
+}
+
+interface Line {
+  pieces: Piece[];
+  width: number;
+}
+
+/**
+ * Greedy line breaking at spaces, the way a typesetter would: words are never
+ * split unless a single word is wider than the line (long URLs). Returns lines
+ * of same-style pieces so each line is painted as real text with real spaces.
+ */
+function wrap(c: Ctx, segs: Seg[], size: number, width: number, tracking: number): Line[] {
+  const words: Array<{ text: string; seg: Seg; space: boolean }> = [];
+  let pendingSpace = false;
+  for (const seg of segs) {
+    for (const part of seg.text.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        pendingSpace = true;
+        continue;
+      }
+      words.push({ text: part, seg, space: pendingSpace && words.length > 0 });
+      pendingSpace = false;
+    }
+  }
+  const limit = width - 0.5;
+  type Word = (typeof words)[number];
+  const rows: Word[][] = [[]];
+  let rowW = 0;
+  for (const word of words) {
+    const w = widthOf(c, word.seg.font, size, word.text, tracking);
+    const space = word.space ? widthOf(c, word.seg.font, size, ' ', tracking) + tracking : 0;
+    let row = rows[rows.length - 1]!;
+    if (row.length > 0 && rowW + space + w > limit) {
+      row = [];
+      rows.push(row);
+    }
+    if (row.length > 0) {
+      row.push(word);
+      rowW += space + w;
+      continue;
+    }
+    if (w <= limit) {
+      row.push({ ...word, space: false });
+      rowW = w;
+      continue;
+    }
+    // A single word wider than the line: break it by characters.
+    let chunk = '';
+    for (const ch of word.text) {
+      if (chunk && widthOf(c, word.seg.font, size, chunk + ch, tracking) > limit) {
+        rows[rows.length - 1]!.push({ text: chunk, seg: word.seg, space: false });
+        rows.push([]);
+        chunk = '';
+      }
+      chunk += ch;
+    }
+    rows[rows.length - 1]!.push({ text: chunk, seg: word.seg, space: false });
+    rowW = widthOf(c, word.seg.font, size, chunk, tracking);
+  }
+  if (rows.length === 1 && rows[0]!.length === 0) return [{ pieces: [], width: 0 }];
+  return rows
+    .filter((r) => r.length > 0)
+    .map((row) => {
+      const pieces: Piece[] = [];
+      for (const word of row) {
+        const prev = pieces[pieces.length - 1];
+        if (prev && prev.font === word.seg.font && prev.color === word.seg.color && prev.link === (word.seg.link ?? null)) {
+          prev.text += (word.space ? ' ' : '') + word.text;
+        } else {
+          if (prev && word.space) prev.text += ' ';
+          pieces.push({ text: word.text, font: word.seg.font, color: word.seg.color, link: word.seg.link ?? null, width: 0 });
+        }
+      }
+      for (const p of pieces) p.width = widthOf(c, p.font, size, p.text, tracking);
+      return { pieces, width: pieces.reduce((s, p) => s + p.width, 0) };
+    });
+}
+
+/**
+ * Break a text into lines, avoiding a runt (one short word alone on the last
+ * line) by tightening letter spacing very slightly when that saves the line.
+ */
+function breakLines(c: Ctx, segs: Seg[], size: number, width: number, tighten: boolean): { lines: Line[]; tracking: number } {
+  const lines = wrap(c, segs, size, width, 0);
+  if (!tighten || lines.length < 2 || lines[lines.length - 1]!.width > width * 0.3) return { lines, tracking: 0 };
+  for (const t of [-0.01 * size, -0.02 * size]) {
+    const tighter = wrap(c, segs, size, width, t);
+    if (tighter.length < lines.length) return { lines: tighter, tracking: t };
+  }
+  return { lines, tracking: 0 };
+}
+
+function paintLine(c: Ctx, line: Line, x: number, y: number, size: number, tracking: number): void {
+  let at = x;
+  for (const p of line.pieces) {
+    c.pdf.font(p.font).fontSize(size).fillColor(p.color);
+    c.pdf.text(p.text, at, y, { ...NO_LIGATURES, lineBreak: false, characterSpacing: tracking, ...(p.link ? { link: p.link } : {}) });
+    at += p.width;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Blocks: the units pagination works with                                    */
+/* ------------------------------------------------------------------------- */
+
+interface Row {
+  h: number;
+  paint(y: number): void;
+}
+
+/**
+ * A run of rows that belongs together. Blocks are never split across pages
+ * unless `splittable` (long letter paragraphs), and then only with at least
+ * two lines on each side. `keepWithNext` chains a block to the one after it,
+ * so a heading never ends a page and an entry starts with its first bullets.
+ */
+interface Block {
+  id: string;
+  before: number;
+  rows: Row[];
+  after: number;
+  keepWithNext: boolean;
+  splittable: boolean;
+}
+
+function textRows(
+  c: Ctx,
+  segs: Seg[],
+  size: number,
+  x: number,
+  width: number,
+  opts: { lineGap: number; align?: 'left' | 'center'; tighten?: boolean },
+): Row[] {
+  const { lines, tracking } = breakLines(c, segs, size, width, opts.tighten ?? false);
+  const h = Math.max(...segs.map((s) => lineHeight(c, s.font, size))) + opts.lineGap;
+  return lines.map((line) => ({
+    h,
+    paint: (y: number) => paintLine(c, line, opts.align === 'center' ? x + (width - line.width) / 2 : x, y, size, tracking),
+  }));
+}
+
+/** Split contact items over the fewest lines, as evenly as possible, so no item sits alone. */
+function balanceContact(widths: number[], sep: number, max: number): number[][] {
+  const n = widths.length;
+  const span = (a: number, b: number): number => widths.slice(a, b).reduce((s, w) => s + w, 0) + sep * (b - a - 1);
+  let best: { cuts: number[]; worst: number } | null = null;
+  const search = (start: number, linesLeft: number, cuts: number[], worst: number): void => {
+    if (linesLeft === 1) {
+      const w = span(start, n);
+      if (w <= max && (!best || Math.max(worst, w) < best.worst)) best = { cuts: [...cuts, n], worst: Math.max(worst, w) };
+      return;
+    }
+    for (let end = start + 1; end <= n - (linesLeft - 1); end++) {
+      const w = span(start, end);
+      if (w > max) break;
+      search(end, linesLeft - 1, [...cuts, end], Math.max(worst, w));
+    }
+  };
+  for (let k = 1; k <= n && !best; k++) search(0, k, [], 0);
+  const cuts = (best as { cuts: number[] } | null)?.cuts ?? widths.map((_, i) => i + 1);
+  const out: number[][] = [];
+  let start = 0;
+  for (const end of cuts) {
+    out.push(Array.from({ length: end - start }, (_, i) => start + i));
+    start = end;
+  }
+  return out;
+}
+
+function headerBlock(c: Ctx, name: string, headline: string | null, contact: string[]): Block {
+  const { spec } = c;
+  const align = spec.headerAlign;
+  const rows: Row[] = [];
+  const nameFont = spec.nameStyle.weight === 'bold' ? F.B : F.S;
+  const nameText = spec.nameStyle.uppercase ? name.toUpperCase() : name;
+  const nameW = widthOf(c, nameFont, spec.size.name, nameText, spec.nameStyle.tracking);
+  rows.push({
+    h: lineHeight(c, nameFont, spec.size.name) + spec.space.afterName,
+    paint: (y) => {
+      c.pdf.font(nameFont).fontSize(spec.size.name).fillColor(spec.color.accent);
+      const x = align === 'center' ? c.x + (c.width - nameW) / 2 : c.x;
+      c.pdf.text(nameText, x, y, { ...NO_LIGATURES, lineBreak: false, characterSpacing: spec.nameStyle.tracking });
+    },
+  });
+  if (headline) {
+    // One line: ease the size down a little before letting it wrap.
+    let size = spec.size.headline;
+    for (const s of [1, 0.96, 0.92, 0.88]) {
+      size = Math.round(spec.size.headline * s * 100) / 100;
+      if (widthOf(c, F.R, size, headline) <= c.width - 0.5) break;
+    }
+    if (widthOf(c, F.R, size, headline) > c.width - 0.5) size = spec.size.headline;
+    const lines = textRows(c, [{ text: headline, font: F.R, color: spec.color.text }], size, c.x, c.width, { lineGap: 0, align });
+    lines[lines.length - 1]!.h += 2;
+    rows.push(...lines);
+  }
+  if (contact.length) {
+    const items = contact.map((item) => ({ text: displayContact(item), link: contactLink(item) }));
+    const sep = '   ·   ';
+    const sepW = widthOf(c, F.R, spec.size.contact, sep);
+    const widths = items.map((i) => widthOf(c, F.R, spec.size.contact, i.text));
+    for (const group of balanceContact(widths, sepW, c.width - 0.5)) {
+      const total = group.reduce((s, i) => s + widths[i]!, 0) + sepW * (group.length - 1);
+      rows.push({
+        h: lineHeight(c, F.R, spec.size.contact) + 1.5,
+        paint: (y) => {
+          let x = align === 'center' ? c.x + (c.width - total) / 2 : c.x;
+          c.pdf.font(F.R).fontSize(spec.size.contact).fillColor(spec.color.muted);
+          group.forEach((i, k) => {
+            if (k > 0) {
+              c.pdf.text(sep, x, y, { ...NO_LIGATURES, lineBreak: false });
+              x += sepW;
+            }
+            const link = items[i]!.link;
+            c.pdf.text(items[i]!.text, x, y, { ...NO_LIGATURES, lineBreak: false, ...(link ? { link } : {}) });
+            x += widths[i]!;
+          });
+        },
+      });
+    }
+  }
+  return { id: 'header', before: 0, rows, after: spec.space.afterHeader, keepWithNext: true, splittable: false };
+}
+
+function titleBlock(c: Ctx, id: string, title: string): Block {
+  const { spec } = c;
+  const text = spec.sectionTitle.uppercase ? title.toUpperCase() : title;
+  const rows: Row[] = [
+    {
+      h: lineHeight(c, F.S, spec.size.section),
+      paint: (y) => {
+        c.pdf.font(F.S).fontSize(spec.size.section).fillColor(spec.sectionTitle.accent ? spec.color.accent : spec.color.text);
+        c.pdf.text(text, c.x, y, { ...NO_LIGATURES, lineBreak: false, characterSpacing: spec.sectionTitle.tracking });
+      },
+    },
+  ];
+  if (spec.sectionTitle.rule) {
+    rows.push({
+      h: 1.5 + spec.space.afterSectionTitle,
+      paint: (y) => {
+        c.pdf.moveTo(c.x, y + 1.5).lineTo(c.x + c.width, y + 1.5).lineWidth(0.6).strokeColor(spec.color.rule).stroke();
+      },
+    });
+  }
+  return { id: `${id}:title`, before: spec.space.sectionBefore, rows, after: spec.sectionTitle.rule ? 0 : Math.max(0, spec.space.afterSectionTitle - 1), keepWithNext: true, splittable: false };
+}
+
+function bulletBlock(c: Ctx, id: string, text: string): Block {
+  const { spec } = c;
+  const textX = c.x + spec.bullet.indent + spec.bullet.textIndent;
+  const rows = textRows(c, [{ text, font: F.R, color: spec.color.text }], spec.size.body, textX, c.width - spec.bullet.indent - spec.bullet.textIndent, {
+    lineGap: spec.space.lineGap,
+    tighten: true,
+  });
+  const first = rows[0];
+  if (first) {
+    const paintText = first.paint;
+    first.paint = (y) => {
+      c.pdf.font(F.R).fontSize(spec.size.body).fillColor(spec.color.muted);
+      c.pdf.text(spec.bullet.glyph, c.x + spec.bullet.indent, y, { ...NO_LIGATURES, lineBreak: false });
+      paintText(y);
+    };
+  }
+  return { id, before: 0, rows, after: spec.space.bullet, keepWithNext: false, splittable: false };
+}
+
+/** Keep a short list whole; in a longer one, keep the first two and the last two together. */
+function chainBullets(blocks: Block[]): void {
+  const n = blocks.length;
+  blocks.forEach((b, i) => {
+    b.keepWithNext = i < n - 1 && (n <= 3 || i === 0 || i === n - 2);
+  });
+}
+
+function entryBlocks(c: Ctx, sectionId: string, e: DocEntry): Block[] {
+  const { spec } = c;
+  const gutter = 14;
+  const sub = [e.subheading, e.location].filter(Boolean).join('  ·  ');
+  const datesW = e.dates ? widthOf(c, F.R, spec.size.meta, e.dates) : 0;
+  const subW = sub ? widthOf(c, F.I, spec.size.meta, sub) : 0;
+  // A heading too long to share its line with the dates hands them to the employer line instead of wrapping.
+  const datesOnSub =
+    Boolean(e.dates && sub) &&
+    widthOf(c, F.S, spec.size.entry, e.heading) > c.width - datesW - gutter &&
+    subW + gutter + datesW <= c.width;
+  const headWidth = e.dates && !datesOnSub ? c.width - datesW - gutter : c.width;
+  const rows = textRows(c, [{ text: e.heading, font: F.S, color: spec.color.text }], spec.size.entry, c.x, headWidth, { lineGap: spec.space.lineGap });
+  const paintDates = (y: number): void => {
+    c.pdf.font(F.R).fontSize(spec.size.meta).fillColor(spec.color.muted);
+    c.pdf.text(e.dates!, c.x + c.width - datesW, y, { ...NO_LIGATURES, lineBreak: false });
+  };
+  if (e.dates && !datesOnSub) {
+    const paintHead = rows[0]!.paint;
+    rows[0]!.paint = (y) => {
+      paintHead(y);
+      paintDates(y + (spec.size.entry - spec.size.meta) * 0.55);
+    };
+  }
+  if (sub) {
+    const subRows = textRows(c, [{ text: sub, font: F.I, color: spec.color.muted }], spec.size.meta, c.x, datesOnSub ? c.width - datesW - gutter : c.width, {
+      lineGap: spec.space.lineGap,
+    });
+    if (datesOnSub) {
+      const paintSub = subRows[0]!.paint;
+      subRows[0]!.paint = (y) => {
+        paintSub(y);
+        paintDates(y);
+      };
+    }
+    rows.push(...subRows);
+  }
+  const head: Block = { id: `${sectionId}:${e.id}`, before: spec.space.entryBefore, rows, after: spec.space.afterEntryHead, keepWithNext: e.bullets.length > 0, splittable: false };
+  const bullets = e.bullets.map((b, i) => bulletBlock(c, `${sectionId}:${e.id}:b${i + 1}`, b));
+  chainBullets(bullets);
+  return [head, ...bullets];
+}
+
+function sectionBlocks(c: Ctx, s: DocSection): Block[] {
+  const { spec } = c;
+  const blocks: Block[] = [titleBlock(c, s.id, s.title)];
+  switch (s.type) {
+    case 'paragraph':
+      blocks.push({
+        id: `${s.id}:text`,
+        before: 0,
+        rows: textRows(c, [{ text: s.text, font: F.R, color: spec.color.text }], spec.size.body, c.x, c.width, { lineGap: spec.space.lineGap, tighten: true }),
+        after: 0,
+        keepWithNext: false,
+        splittable: false,
+      });
+      break;
+    case 'groups': {
+      const groups = s.groups.filter((g) => g.items.length);
+      groups.forEach((g, i) => {
+        blocks.push({
+          id: `${s.id}:g${i + 1}`,
+          before: 0,
+          rows: textRows(
+            c,
+            [
+              { text: `${g.label}: `, font: F.S, color: spec.color.text },
+              { text: g.items.join(', '), font: F.R, color: spec.color.text },
+            ],
+            spec.size.body,
+            c.x,
+            c.width,
+            { lineGap: spec.space.lineGap, tighten: true },
+          ),
+          after: 1.5,
+          keepWithNext: i < groups.length - 1,
+          splittable: false,
+        });
+      });
+      break;
+    }
+    case 'list': {
+      const items = s.items.map((item, i) => bulletBlock(c, `${s.id}:i${i + 1}`, item));
+      chainBullets(items);
+      blocks.push(...items);
+      break;
+    }
+    case 'entries':
+      for (const e of s.entries) blocks.push(...entryBlocks(c, s.id, e));
+      break;
+  }
+  return blocks;
+}
+
+function resumeBlocks(c: Ctx, doc: ResumeDocument): Block[] {
+  const blocks = [headerBlock(c, displayName(doc.header.name), doc.header.headline, doc.header.contact)];
+  for (const s of doc.sections) blocks.push(...sectionBlocks(c, s));
+  // The header stays with the first section's opening; the last block chains to nothing.
+  blocks[blocks.length - 1]!.keepWithNext = false;
+  return blocks;
+}
+
+function letterBlocks(c: Ctx, doc: CoverLetterDocument): Block[] {
+  const { spec } = c;
+  const size = spec.size.body + 0.5;
+  const lineGap = spec.space.lineGap + 1;
+  const para = (id: string, text: string, before: number, after: number, splittable = false): Block => ({
+    id,
+    before,
+    rows: textRows(c, [{ text, font: F.R, color: spec.color.text }], size, c.x, c.width, { lineGap, tighten: splittable }),
+    after,
+    keepWithNext: false,
+    splittable,
+  });
+  const header = headerBlock(c, displayName(doc.header.name), null, doc.header.contact);
+  header.keepWithNext = false;
+  const blocks: Block[] = [header, para('date', doc.date, 8, spec.space.paragraph + 2)];
+  if (doc.recipient.length) {
+    const rows = doc.recipient.flatMap((line) => para('recipient', line, 0, 0).rows);
+    blocks.push({ id: 'recipient', before: 0, rows, after: spec.space.paragraph + 2, keepWithNext: false, splittable: false });
+  }
+  blocks.push({ ...para('salutation', doc.salutation, 0, spec.space.paragraph), keepWithNext: true });
+  doc.paragraphs.forEach((p, i) => blocks.push(para(`p${i + 1}`, p, 0, spec.space.paragraph, true)));
+  blocks[blocks.length - 1]!.keepWithNext = true;
+  const closing = para('closing', doc.closing, 0, 0);
+  const gap: Row = { h: spec.space.paragraph * 2.4, paint: () => undefined };
+  const signature = para('signature', displayName(doc.signature), 0, 0);
+  blocks.push({ id: 'closing', before: 0, rows: [...closing.rows, gap, ...signature.rows], after: 0, keepWithNext: false, splittable: false });
+  return blocks;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Pagination                                                                 */
+/* ------------------------------------------------------------------------- */
+
+interface Placed {
+  block: Block;
+  from: number;
+  to: number;
+  y: number;
+}
+
+interface Page {
+  items: Placed[];
+  end: number;
+}
+
+const rowsHeight = (b: Block, from: number, to: number): number => b.rows.slice(from, to).reduce((s, r) => s + r.h, 0);
+
+function paginate(c: Ctx, blocks: Block[]): Page[] {
+  const pages: Page[] = [{ items: [], end: c.top }];
+  const pageHeight = c.bottom - c.top;
+  let y = c.top;
+  const page = (): Page => pages[pages.length - 1]!;
+  const atTop = (): boolean => page().items.length === 0;
+  const newPage = (): void => {
+    pages.push({ items: [], end: c.top });
+    y = c.top;
+  };
+  const place = (b: Block, from: number, to: number): void => {
+    if (from === 0 && !atTop()) y += b.before;
+    page().items.push({ block: b, from, to, y });
+    y += rowsHeight(b, from, to) + (to === b.rows.length ? b.after : 0);
+    page().end = y;
+  };
+  const chainHeight = (chain: Block[], top: boolean): number =>
+    chain.reduce((s, b, k) => s + (k === 0 && top ? 0 : b.before) + rowsHeight(b, 0, b.rows.length) + b.after, 0);
+  /** Lay one block down alone, across as many pages as it needs (only for blocks taller than a page). */
+  const force = (b: Block): void => {
+    let from = 0;
+    while (from < b.rows.length) {
+      let to = from;
+      const start = from === 0 && !atTop() ? y + b.before : y;
+      let h = 0;
+      while (to < b.rows.length && start + h + b.rows[to]!.h <= c.bottom + EPS) h += b.rows[to++]!.h;
+      if (to === from) {
+        if (!atTop()) {
+          newPage();
+          continue;
+        }
+        to = from + 1;
+      }
+      place(b, from, to);
+      from = to;
+      if (from < b.rows.length) newPage();
+    }
+  };
+
+  let i = 0;
+  while (i < blocks.length) {
+    let j = i;
+    while (blocks[j]!.keepWithNext && j + 1 < blocks.length) j++;
+    const chain = blocks.slice(i, j + 1);
+    if (y + chainHeight(chain, atTop()) <= c.bottom + EPS) {
+      for (const b of chain) place(b, 0, b.rows.length);
+      i = j + 1;
+      continue;
+    }
+    // A long paragraph may break, keeping at least two lines on each side.
+    const first = chain[0]!;
+    const n = first.rows.length;
+    if (first.splittable && n >= 4) {
+      const rest = chainHeight(chain.slice(1), false);
+      const room = c.bottom - y - (atTop() ? 0 : first.before);
+      let k = 0;
+      for (let cand = n - 2; cand >= 2; cand--) {
+        if (rowsHeight(first, 0, cand) > room + EPS) continue;
+        if (rowsHeight(first, cand, n) + first.after + rest <= pageHeight + EPS) {
+          k = cand;
+          break;
+        }
+      }
+      if (k > 0) {
+        place(first, 0, k);
+        newPage();
+        place(first, k, n);
+        for (const b of chain.slice(1)) place(b, 0, b.rows.length);
+        i = j + 1;
+        continue;
+      }
+    }
+    if (!atTop() && chainHeight(chain, true) <= pageHeight + EPS) {
+      newPage();
+      continue;
+    }
+    // Taller than a whole page: give up on keeping it together, one block at a time.
+    if (!atTop() && chainHeight([first], false) > c.bottom - y + EPS && chainHeight([first], true) <= pageHeight + EPS) newPage();
+    if (y + chainHeight([first], atTop()) <= c.bottom + EPS) place(first, 0, n);
+    else force(first);
+    i++;
+  }
+  return pages;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Public API                                                                 */
+/* ------------------------------------------------------------------------- */
+
+export interface LayoutResult {
+  pages: number;
+  /** How full the last page is, 0-1. */
+  lastPageFill: number;
+  /** Id of the block each page starts with (e.g. "experience:E2", "experience:E1:b4", "p3"). */
+  pageStarts: string[];
+  /** Density level the document was laid out at (0 = as designed). */
+  level: number;
+}
+
+export interface PdfResult extends LayoutResult {
+  buffer: Buffer;
+}
+
+function blocksFor(c: Ctx, doc: AnyDocument): Block[] {
+  return doc.kind === 'resume' ? resumeBlocks(c, doc) : letterBlocks(c, doc);
+}
+
+function summarize(c: Ctx, pages: Page[], level: number): LayoutResult {
+  const last = pages[pages.length - 1]!;
+  return {
+    pages: pages.length,
+    lastPageFill: Math.min(1, Math.max(0, (last.end - c.top) / (c.bottom - c.top))),
+    pageStarts: pages.map((p) => p.items[0]?.block.id ?? ''),
+    level,
+  };
+}
+
+/** Lay a document out without producing a file (fast; used to choose density and to fit content). */
+export function layoutDocument(doc: AnyDocument, spec: TemplateSpec, paper: PaperSize, level = 0): LayoutResult {
+  const c = setup(atDensity(spec, level), paper);
+  return summarize(c, paginate(c, blocksFor(c, doc)), level);
+}
+
+/** On the last page of a document at its page budget, leave this much room so the Word version (which reflows on its own) stays within it too. */
+export const PAGE_HEADROOM = 0.985;
+
+/**
+ * Pick the lightest density that makes the document behave:
+ *  - at or over the page budget → the lightest level within budget, preferring
+ *    one with a little room to spare on the last page;
+ *  - a short last page → the first level that pulls it back.
+ * Content is never removed here; this is safe for documents the person edited.
+ */
+export function chooseLayout(doc: AnyDocument, spec: TemplateSpec, paper: PaperSize, opts: { maxPages?: number | null; maxLevel?: number } = {}): LayoutResult {
+  const maxLevel = Math.min(MAX_DENSITY_LEVEL, opts.maxLevel ?? MAX_DENSITY_LEVEL);
+  const layouts: LayoutResult[] = [];
+  const at = (level: number): LayoutResult => (layouts[level] ??= layoutDocument(doc, spec, paper, level));
+  const base = at(0);
+  const budget = opts.maxPages ?? null;
+  if (budget !== null && (base.pages > budget || (base.pages === budget && base.lastPageFill > PAGE_HEADROOM))) {
+    let within: LayoutResult | null = base.pages <= budget ? base : null;
+    for (let level = 1; level <= maxLevel; level++) {
+      const l = at(level);
+      if (l.pages < budget || (l.pages === budget && l.lastPageFill <= PAGE_HEADROOM)) return l;
+      if (!within && l.pages <= budget) within = l;
+    }
+    if (within) return within;
+    return layouts.reduce((best, l) => (l.pages < best.pages ? l : best), base);
+  }
+  if (base.pages > 1 && base.lastPageFill < SHORT_LAST_PAGE) {
+    for (let level = 1; level <= maxLevel; level++) {
+      const tighter = at(level);
+      if (tighter.pages < base.pages) return tighter;
+    }
+  }
+  return base;
+}
+
+function paint(c: Ctx, pages: Page[], runningName: string): void {
+  pages.forEach((page, index) => {
+    if (index > 0) {
+      c.pdf.addPage();
+      // A quiet running head on continuation pages, inside the top margin.
+      const size = c.spec.size.contact;
+      const y = Math.max(14, c.top * 0.45 - size / 2);
+      const label = `Page ${index + 1} of ${pages.length}`;
+      c.pdf.font(F.R).fontSize(size).fillColor(c.spec.color.muted);
+      c.pdf.text(runningName, c.x, y, { ...NO_LIGATURES, lineBreak: false });
+      c.pdf.text(label, c.x + c.width - widthOf(c, F.R, size, label), y, { ...NO_LIGATURES, lineBreak: false });
+    }
+    for (const placed of page.items) {
+      let y = placed.y;
+      for (const row of placed.block.rows.slice(placed.from, placed.to)) {
+        row.paint(y);
+        y += row.h;
+      }
+    }
+  });
+}
+
+/**
+ * Render a document to PDF. Pagination is decided before anything is drawn:
+ * bullets and headings are never split, headings stay with what follows, and
+ * the density is chosen to respect the page budget and avoid a near-empty last page.
+ */
+export async function renderPdf(
+  doc: AnyDocument,
+  spec: TemplateSpec,
+  paper: PaperSize,
+  opts: { maxPages?: number | null; level?: number } = {},
+): Promise<PdfResult> {
+  const level = opts.level ?? chooseLayout(doc, spec, paper, { maxPages: opts.maxPages ?? null }).level;
+  const name = displayName(doc.header.name);
+  const title = doc.kind === 'resume' ? `${name} — Resume` : `${name} — Cover Letter`;
+  const c = setup(atDensity(spec, level), paper, { title, author: name });
+  const pages = paginate(c, blocksFor(c, doc));
+  const layout = summarize(c, pages, level);
+  const chunks: Buffer[] = [];
+  return new Promise((resolve, reject) => {
+    c.pdf.on('data', (chunk: Buffer) => chunks.push(chunk));
+    c.pdf.on('error', reject);
+    c.pdf.on('end', () => resolve({ ...layout, buffer: Buffer.concat(chunks) }));
+    try {
+      paint(c, pages, name);
+      c.pdf.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}

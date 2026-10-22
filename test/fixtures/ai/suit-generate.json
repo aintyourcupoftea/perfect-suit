@@ -1,0 +1,254 @@
+{
+  "resume": {
+    "headline": "Senior Software Engineer — Backend & Platform (Go, Kafka)",
+    "summary": "Senior backend engineer with 7+ years building logistics and payment systems in Go and Python. At Cascade Freight, led a team of 4 migrating a Django monolith to 9 Go microservices on Kafka and designed an exactly-once shipment-event pipeline handling ~2.3M events/day. Introduced OpenTelemetry tracing and SLO alerting, owns services through on-call, and mentors engineers.",
+    "summaryRefs": [
+      "E1.1",
+      "E1.2",
+      "E1.3",
+      "E1.4"
+    ],
+    "skillGroups": [
+      {
+        "label": "Languages & Services",
+        "skills": [
+          "Go",
+          "Python",
+          "Microservices",
+          "Event-driven architecture",
+          "REST APIs",
+          "API design"
+        ]
+      },
+      {
+        "label": "Data & Streaming",
+        "skills": [
+          "Kafka",
+          "PostgreSQL",
+          "MySQL",
+          "Data migration"
+        ]
+      },
+      {
+        "label": "Observability & Reliability",
+        "skills": [
+          "OpenTelemetry",
+          "Observability"
+        ]
+      },
+      {
+        "label": "Cloud & Delivery",
+        "skills": [
+          "AWS",
+          "ECS",
+          "CloudFormation",
+          "GitHub Actions"
+        ]
+      },
+      {
+        "label": "Leadership",
+        "skills": [
+          "Mentoring",
+          "Team leadership",
+          "Stakeholder management"
+        ]
+      }
+    ],
+    "experience": [
+      {
+        "ref": "E1",
+        "bullets": [
+          {
+            "text": "Designed an idempotent shipment-event ingestion pipeline processing ~2.3M events/day with exactly-once semantics, using Kafka transactions and a PostgreSQL outbox pattern.",
+            "sourceRefs": [
+              "E1.2"
+            ]
+          },
+          {
+            "text": "Led a team of 4 engineers migrating the Django order-management monolith to 9 Go microservices communicating over Kafka; reduced p95 API latency from 820ms to 510ms (38%).",
+            "sourceRefs": [
+              "E1.1"
+            ]
+          },
+          {
+            "text": "Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, cutting mean time to resolution for P1 incidents from 3.1 hours to 1.4 hours.",
+            "sourceRefs": [
+              "E1.3"
+            ]
+          },
+          {
+            "text": "Partnered with product and operations stakeholders to define the carrier-integration API used by 40+ trucking partners.",
+            "sourceRefs": [
+              "E1.5"
+            ]
+          },
+          {
+            "text": "Mentored 3 junior engineers; two were promoted within 18 months.",
+            "sourceRefs": [
+              "E1.4"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "E2",
+        "bullets": [
+          {
+            "text": "Automated service deployment to AWS ECS with CloudFormation and GitHub Actions, reducing release time from 2 days to 3 hours.",
+            "sourceRefs": [
+              "E2.3"
+            ]
+          },
+          {
+            "text": "Built and maintained Python (Flask) card-payment authorization services handling $120M in monthly volume.",
+            "sourceRefs": [
+              "E2.1"
+            ]
+          },
+          {
+            "text": "Implemented a fraud-rule evaluation engine that cut chargebacks by 22% in its first two quarters.",
+            "sourceRefs": [
+              "E2.2"
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "E3",
+        "bullets": [
+          {
+            "text": "Moved 1.1M appointment records from MySQL to PostgreSQL with zero downtime using migration scripts.",
+            "sourceRefs": [
+              "E3.2"
+            ]
+          },
+          {
+            "text": "Developed REST APIs in Python for a patient-scheduling application used by 6 clinics.",
+            "sourceRefs": [
+              "E3.1"
+            ]
+          }
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "ref": "P1",
+        "bullets": [
+          {
+            "text": "Maintain OpenRoute Optimizer, an open-source Go library for vehicle route optimization with 1,200+ GitHub stars; implemented a constraint solver for delivery time windows.",
+            "sourceRefs": [
+              "P1.1"
+            ]
+          }
+        ]
+      }
+    ],
+    "educationRefs": [
+      "D1"
+    ],
+    "certificationRefs": [
+      "C1"
+    ],
+    "sectionOrder": [
+      "summary",
+      "skills",
+      "experience",
+      "projects",
+      "education",
+      "certifications"
+    ]
+  },
+  "coverLetter": {
+    "salutation": "Dear Hiring Team,",
+    "paragraphs": [
+      "I'm applying for the Senior Backend Engineer role on the shipment platform team. At Cascade Freight I designed a shipment-event ingestion pipeline that processes about 2.3M events per day with exactly-once semantics, using Kafka transactions and a PostgreSQL outbox pattern. That is close to the work your team does: ingesting and processing shipment events at high throughput.",
+      "The migration is one of the larger systems I have worked on. I led a team of 4 engineers in splitting a Django order-management monolith into 9 Go microservices that communicate over Kafka. p95 API latency fell from 820ms to 510ms, a 38% reduction.",
+      "I own what I build in production. I introduced OpenTelemetry tracing and SLO-based alerting across 14 services, and mean time to resolution for P1 incidents dropped from 3.1 hours to 1.4 hours. I also worked with product and operations stakeholders to define the carrier-integration API used by 40+ trucking partners, so designing external APIs with carrier operations is familiar to me. I have mentored 3 junior engineers, two of whom were promoted within 18 months.",
+      "I'll be direct about two gaps. My production services ran on AWS ECS with CloudFormation, not Kubernetes and Terraform. I have used both on personal projects, and I expect to build production depth quickly. I also maintain OpenRoute Optimizer, an open-source Go library for route optimization with 1,200+ GitHub stars. I am a US citizen and need no sponsorship. I'd welcome the chance to talk about the shipment event pipeline."
+    ],
+    "paragraphRefs": [
+      [
+        "E1.2"
+      ],
+      [
+        "E1.1",
+        "E1.2"
+      ],
+      [
+        "E1.3",
+        "E1.5",
+        "E1.4"
+      ],
+      [
+        "U2",
+        "U3",
+        "P1.1",
+        "U1"
+      ]
+    ],
+    "closing": "Sincerely,"
+  },
+  "requirementCoverage": [
+    {
+      "requirementId": "R1",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R2",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R3",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R4",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R5",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R6",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R7",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R8",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R9",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R10",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R11",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    },
+    {
+      "requirementId": "R12",
+      "addressedIn": "both",
+      "note": "Addressed with cited evidence."
+    }
+  ]
+}

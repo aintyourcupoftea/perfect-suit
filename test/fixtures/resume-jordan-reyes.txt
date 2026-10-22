@@ -1,0 +1,50 @@
+JORDAN A. REYES
+Senior Software Engineer — Backend & Platform
+Portland, OR · jordan.reyes@example.com · (503) 555-0142 · linkedin.com/in/jordanreyes-example · github.com/jreyes-example
+
+SUMMARY
+Backend engineer with 7+ years building payment and logistics systems in Python and Go. Led the migration of a monolithic order service to event-driven microservices at Cascade Freight, cutting p95 latency by 38%. Comfortable owning services end to end, from design reviews to on-call.
+
+EXPERIENCE
+
+Senior Software Engineer — Cascade Freight Technologies, Portland, OR
+Mar 2021 – Present
+• Led a team of 4 engineers migrating the order-management monolith (Django) to 9 Go microservices communicating over Kafka; reduced p95 API latency from 820ms to 510ms (38%).
+• Designed an idempotent shipment-event ingestion pipeline processing ~2.3M events/day with exactly-once semantics using Kafka transactions and a PostgreSQL outbox pattern.
+• Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, reducing mean time to resolution for P1 incidents from 3.1 hours to 1.4 hours.
+• Mentored 3 junior engineers; two were promoted within 18 months.
+• Partnered with product and operations stakeholders to define the carrier-integration API used by 40+ trucking partners.
+
+Software Engineer — Brightline Payments, Seattle, WA
+Jun 2018 – Feb 2021
+• Built and maintained Python (Flask) services for card-payment authorization handling $120M in monthly volume.
+• Implemented a fraud-rule evaluation engine that cut chargebacks by 22% in its first two quarters.
+• Automated deployment of services to AWS ECS using CloudFormation and GitHub Actions, reducing release time from 2 days to 3 hours.
+• Participated in PCI-DSS audit preparation, documenting data flows and access controls.
+
+Software Developer (Contract) — Northwind Health Collective, Remote
+Jan 2017 – May 2018
+• Developed REST APIs in Python for a patient-scheduling application used by 6 clinics.
+• Wrote data migration scripts moving 1.1M appointment records from MySQL to PostgreSQL with zero downtime.
+
+PROJECTS
+
+OpenRoute Optimizer (open source) — Maintainer
+• Go library for vehicle route optimization with 1,200+ GitHub stars; implemented a constraint solver for delivery time windows.
+
+Kitchen Inventory Tracker (personal)
+• React + FastAPI app for tracking pantry inventory; deployed on Fly.io.
+
+EDUCATION
+B.S. Computer Science — Oregon State University, Corvallis, OR
+2012 – 2016
+
+CERTIFICATIONS
+AWS Certified Solutions Architect – Associate (2020)
+
+SKILLS
+Languages: Python, Go, SQL, TypeScript
+Frameworks: Django, Flask, FastAPI, React
+Infrastructure: AWS (ECS, Lambda, RDS, S3), Kafka, Docker, Kubernetes, CloudFormation, GitHub Actions
+Data: PostgreSQL, MySQL, Redis
+Practices: Event-driven architecture, Observability (OpenTelemetry), TDD, Code review, On-call

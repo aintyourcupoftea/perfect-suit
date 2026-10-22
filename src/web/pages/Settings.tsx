@@ -1,0 +1,342 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { EffortChoice, ModelChoice } from '../../shared/common.ts';
+import type { TemplateId } from '../../shared/documents.ts';
+import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
+import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
+import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
+import { api, type AppSettings, type ProviderStatus } from '../lib/api.ts';
+import { fmtDateTime } from '../lib/format.ts';
+import { qk, useFittings, useSettings, useStatus } from '../lib/hooks.ts';
+
+const MODELS: Array<{ id: ModelChoice; name: string; note: string }> = [
+  { id: 'sonnet', name: 'Sonnet', note: 'Balanced quality and speed. Recommended for everyday use.' },
+  { id: 'opus', name: 'Opus', note: 'Most thorough reading and writing; uses more of your plan’s allowance.' },
+  { id: 'haiku', name: 'Haiku', note: 'Fastest and lightest; less nuanced documents.' },
+];
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid" style={{ rowGap: 'var(--s-3)', padding: 'var(--s-5) 0', borderTop: '1px solid var(--rule)' }}>
+      <div className="c-4">
+        <h3 style={{ fontSize: 'var(--t-lg)' }}>{label}</h3>
+      </div>
+      <div className="c-8 stack">{children}</div>
+    </div>
+  );
+}
+
+function Connection({ ai }: { ai: ProviderStatus }) {
+  const qc = useQueryClient();
+  const check = useMutation({
+    mutationFn: () => api<ProviderStatus>('POST', '/api/system/ai/check'),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.status }),
+  });
+  const test = useMutation({ mutationFn: () => api<{ ok: boolean; model: string | null; durationMs: number; note: string }>('POST', '/api/system/ai/self-test') });
+  return (
+    <>
+      <dl className="kv">
+        <dt>Provider</dt>
+        <dd>Claude Code on this Mac (your own installation and sign-in)</dd>
+        <dt>Installed</dt>
+        <dd>{ai.installed ? `Yes — version ${ai.version}` : 'Not found'}</dd>
+        <dt>Signed in</dt>
+        <dd>{ai.loggedIn ? `Yes — ${ai.authMethod === 'claude.ai' ? 'Claude account' : ai.authMethod}${ai.subscriptionType ? `, ${ai.subscriptionType} plan` : ''}` : 'No'}</dd>
+        <dt>Billing</dt>
+        <dd>{ai.paidUsage ? 'Per token (API / Console / cloud provider)' : 'Included in your Claude subscription'}</dd>
+        <dt>Last checked</dt>
+        <dd>{fmtDateTime(ai.checkedAt)}</dd>
+      </dl>
+      {ai.problems.map((p) => (
+        <Notice key={p.code} tone="warn" title={p.message}>
+          {p.action}
+        </Notice>
+      ))}
+      {test.data && (
+        <Notice tone="ok" title={`Claude answered in ${(test.data.durationMs / 1000).toFixed(1)}s using ${test.data.model ?? 'the selected model'}.`}>
+          “{test.data.note}”
+        </Notice>
+      )}
+      {(test.error || check.error) && <ErrorNotice error={test.error ?? check.error} />}
+      <div className="row">
+        <button className="btn btn-sm" onClick={() => check.mutate()} disabled={check.isPending}>
+          {check.isPending ? <Loader2 className="icon-sm spin" /> : <RefreshCw className="icon-sm" />} Check again
+        </button>
+        <button className="btn btn-sm" onClick={() => test.mutate()} disabled={test.isPending || !ai.ready}>
+          {test.isPending && <Loader2 className="icon-sm spin" />} Send a test request
+        </button>
+      </div>
+      <details>
+        <summary className="small muted" style={{ cursor: 'pointer' }}>
+          Troubleshooting
+        </summary>
+        <ol className="bullets small muted" style={{ marginTop: 'var(--s-3)' }}>
+          <li>
+            Not installed: install Claude Code from code.claude.com, then run <span className="code">claude</span> once in Terminal.
+          </li>
+          <li>
+            Not signed in: run <span className="code">claude</span> in Terminal, type <span className="code">/login</span> and finish in the browser. Perfect Suit never signs in for you.
+          </li>
+          <li>Usage limit reached: limits reset every five hours and weekly; the reset time is shown on claude.ai under Settings → Usage.</li>
+          <li>
+            Billing shows “per token”: Claude Code is signed in with an API key or Console account. Run <span className="code">claude auth login</span> to use your subscription instead.
+          </li>
+        </ol>
+      </details>
+    </>
+  );
+}
+
+export function Settings() {
+  const qc = useQueryClient();
+  const status = useStatus();
+  const settingsQ = useSettings();
+  const fittings = useFittings();
+  const diag = useQuery({ queryKey: qk.diagnostics, queryFn: () => api<{ recentAiCalls: Array<{ task: string; status: string; error_code: string | null; duration_ms: number; model: string | null; created_at: string }>; aiCallCount: number; aiErrorCount: number; records: Record<string, number>; node: string }>('GET', '/api/system/diagnostics') });
+  const [limit, setLimit] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const s = settingsQ.data;
+  useEffect(() => {
+    if (s && limit === null) setLimit(s.gapThreshold);
+  }, [s, limit]);
+  const patch = useMutation({
+    mutationFn: (p: Partial<AppSettings>) => api<AppSettings>('PATCH', '/api/settings', p),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.settings, next);
+      void qc.invalidateQueries({ queryKey: qk.status });
+      void qc.invalidateQueries({ queryKey: qk.fittings });
+    },
+  });
+  const wipe = useMutation({
+    mutationFn: () => api('DELETE', '/api/data', { confirm: 'DELETE ALL MY DATA' }),
+    onSuccess: () => {
+      void qc.invalidateQueries();
+      window.location.assign('/welcome');
+    },
+  });
+  if (!s || !status.data) return <div className="page"><LoadingBlock lines={6} /></div>;
+  const lim = limit ?? s.gapThreshold;
+  const scored = (fittings.data ?? []).filter((f) => f.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0));
+  const within = scored.filter((f) => (f.score ?? 0) <= lim);
+  const outside = scored.filter((f) => (f.score ?? 0) > lim);
+
+  return (
+    <div className="page">
+      <PageHead title="Settings" lead="How Perfect Suit measures, writes, and where it keeps your data." />
+      {patch.error && <ErrorNotice error={patch.error} />}
+
+      <Row label="Claude connection">
+        <Connection ai={status.data.ai} />
+      </Row>
+
+      <Row label="Your gap limit">
+        <p className="muted small">
+          Roles with an estimated gap above this limit are “out of stock”: you’ll get a growth plan instead of tailored documents. 30% is the default — a
+          product policy, not a statistical law. Exactly at the limit still counts as within it.
+        </p>
+        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap', gap: 'var(--s-5)' }}>
+          <input
+            type="range"
+            min={10}
+            max={50}
+            step={1}
+            value={lim}
+            aria-label="Gap limit"
+            aria-valuetext={`${lim} percent`}
+            style={{ flex: 1, accentColor: 'var(--chalk)' }}
+            onChange={(e) => setLimit(Number(e.target.value))}
+          />
+          <span className="tnum" style={{ fontSize: 'var(--t-2xl)', fontWeight: 800, width: 90, textAlign: 'right' }}>
+            {lim}%
+          </span>
+        </div>
+        {scored.length > 0 && (
+          <div className="grid" style={{ rowGap: 'var(--s-3)' }}>
+            <div className="c-6">
+              <div className="label" style={{ color: 'var(--sage)' }}>Within your limit · {within.length}</div>
+              <ul className="list-plain small" style={{ marginTop: 6 }}>
+                {within.map((f) => (
+                  <li key={f.id} className="row-between reveal" style={{ padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
+                    <span>{f.title ?? 'Untitled'}</span>
+                    <span className="tnum faint">{f.score}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="c-6">
+              <div className="label" style={{ color: '#f19a9d' }}>Out of stock · {outside.length}</div>
+              <ul className="list-plain small" style={{ marginTop: 6 }}>
+                {outside.map((f) => (
+                  <li key={f.id} className="row-between reveal" style={{ padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
+                    <span>{f.title ?? 'Untitled'}</span>
+                    <span className="tnum faint">{f.score}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+        <div className="row">
+          <button className="btn btn-primary btn-sm" disabled={lim === s.gapThreshold || patch.isPending} onClick={() => patch.mutate({ gapThreshold: lim })}>
+            Save {lim}% as my limit
+          </button>
+          {lim !== s.gapThreshold && (
+            <button className="btn btn-quiet btn-sm" onClick={() => setLimit(s.gapThreshold)}>
+              Reset to {s.gapThreshold}%
+            </button>
+          )}
+          {lim !== 30 && (
+            <button className="btn btn-quiet btn-sm" onClick={() => setLimit(30)}>
+              Use the default (30%)
+            </button>
+          )}
+        </div>
+      </Row>
+
+      <Row label="AI model">
+        <div className="stack-sm" role="radiogroup" aria-label="Model">
+          {MODELS.map((m) => (
+            <label key={m.id} className="check">
+              <input type="radio" name="model" checked={s.model === m.id} onChange={() => patch.mutate({ model: m.id })} />
+              <span>
+                <strong>{m.name}</strong> <span className="muted small">— {m.note}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="field" style={{ maxWidth: 320 }}>
+          <label htmlFor="effort">Effort</label>
+          <select id="effort" className="select" value={s.effort} onChange={(e) => patch.mutate({ effort: e.target.value as EffortChoice })}>
+            <option value="low">Low — quickest</option>
+            <option value="medium">Medium — recommended</option>
+            <option value="high">High — most careful, slower</option>
+          </select>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={s.deepProfileAnalysis} onChange={(e) => patch.mutate({ deepProfileAnalysis: e.target.checked })} />
+          <span>
+            Use Opus for the one-time resume analysis <span className="muted small">— a more thorough first reading of a new resume version.</span>
+          </span>
+        </label>
+        <p className="xs faint">Models that need paid usage credits on your plan (such as Fable) are not offered.</p>
+      </Row>
+
+      <Row label="Documents">
+        <div className="stack-sm" role="radiogroup" aria-label="Default template">
+          {(Object.keys(TEMPLATE_TOKENS) as TemplateId[]).map((t) => (
+            <label key={t} className="check">
+              <input type="radio" name="template" checked={s.defaultTemplate === t} onChange={() => patch.mutate({ defaultTemplate: t })} />
+              <span>
+                <strong>{TEMPLATE_TOKENS[t].name}</strong> <span className="muted small">— {TEMPLATE_TOKENS[t].description}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="field" style={{ maxWidth: 320 }}>
+          <label htmlFor="paper">Paper size</label>
+          <select id="paper" className="select" value={s.paperSize} onChange={(e) => patch.mutate({ paperSize: e.target.value as 'letter' | 'a4' })}>
+            <option value="letter">US Letter</option>
+            <option value="a4">A4</option>
+          </select>
+        </div>
+        <div className="field" style={{ maxWidth: 320 }}>
+          <label htmlFor="length">Resume length</label>
+          <select id="length" className="select" value={s.resumeLength} onChange={(e) => patch.mutate({ resumeLength: e.target.value as AppSettings['resumeLength'] })}>
+            <option value="auto">Automatic (recommended)</option>
+            <option value="one">Always one page</option>
+            <option value="two">Up to two pages</option>
+          </select>
+          <p className="xs faint">Automatic means one page under 8 years of experience and two at most after. Tailored resumes are written and fitted to this length; nothing is ever cut from a resume you edit yourself.</p>
+        </div>
+      </Row>
+
+      <Row label="Privacy">
+        <PrivacyNotice />
+        <p className="xs faint">You accepted this notice on {fmtDateTime(status.data.privacy.acknowledgedAt)}.</p>
+      </Row>
+
+      <Row label="Per-token billing">
+        <label className="check">
+          <input type="checkbox" checked={s.allowPaidUsage} onChange={(e) => patch.mutate({ allowPaidUsage: e.target.checked })} />
+          <span>
+            Allow AI requests when Claude Code is signed in with an API key, Console account or cloud provider
+            <span className="muted small"> — these are billed per token by Anthropic or your provider. Off by default; Perfect Suit never switches to paid usage silently.</span>
+          </span>
+        </label>
+      </Row>
+
+      <Row label="Your data">
+        <dl className="kv">
+          <dt>Stored at</dt>
+          <dd className="code" style={{ background: 'none', padding: 0 }}>
+            {status.data.storage.dataDir}
+          </dd>
+          <dt>Records</dt>
+          <dd>
+            {diag.data ? `${diag.data.records.profiles} resume versions · ${diag.data.records.fittings} job analyses · ${diag.data.records.applications} suits` : '—'}
+          </dd>
+        </dl>
+        <p className="small muted">
+          Everything lives in that folder: a SQLite database plus your uploaded resumes and generated files. Back it up by copying the folder while the app is
+          stopped. Time Machine includes it automatically.
+        </p>
+        {wipe.error && <ErrorNotice error={wipe.error} />}
+        <div>
+          <button className="btn btn-danger btn-sm" onClick={() => setDeleting(true)}>
+            <Trash2 className="icon-sm" /> Delete all my data
+          </button>
+        </div>
+      </Row>
+
+      <Row label="Diagnostics">
+        {diag.data ? (
+          <>
+            <dl className="kv">
+              <dt>App version</dt>
+              <dd>{status.data.version}</dd>
+              <dt>Node.js</dt>
+              <dd>{diag.data.node}</dd>
+              <dt>AI requests</dt>
+              <dd>
+                {diag.data.aiCallCount} total · {diag.data.aiErrorCount} failed
+              </dd>
+            </dl>
+            {diag.data.recentAiCalls.length > 0 && (
+              <table className="ledger">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Task</th>
+                    <th className="hide-sm">Model</th>
+                    <th>Result</th>
+                    <th className="r">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {diag.data.recentAiCalls.slice(0, 10).map((c, i) => (
+                    <tr key={i}>
+                      <td className="faint">{fmtDateTime(c.created_at)}</td>
+                      <td>{c.task}</td>
+                      <td className="hide-sm faint">{c.model ?? '—'}</td>
+                      <td style={{ color: c.status === 'ok' ? 'var(--sage)' : '#f19a9d' }}>{c.status === 'ok' ? 'ok' : c.error_code}</td>
+                      <td className="r faint">{(c.duration_ms / 1000).toFixed(1)}s</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="xs faint">Diagnostics record timings and error codes only — never resume text, job descriptions, prompts or outputs.</p>
+          </>
+        ) : (
+          <LoadingBlock />
+        )}
+      </Row>
+
+      <ConfirmDialog open={deleting} title="Delete all your data?" confirmLabel="Delete everything" requireText="delete everything" busy={wipe.isPending} onClose={() => setDeleting(false)} onConfirm={() => wipe.mutate()}>
+        <p>Your resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from this Mac.</p>
+        <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}

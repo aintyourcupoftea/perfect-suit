@@ -1,0 +1,176 @@
+{
+  "assessments": [
+    {
+      "requirementId": "R1",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "evidenceSummary": "About 9.8 years of backend work across Cascade Freight (Go/Django), Brightline Payments (Python services) and a contract role building REST APIs.",
+      "candidateYears": 9.8,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R2",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "P1.1"
+      ],
+      "evidenceSummary": "Led migration to 9 Go microservices in production, and maintains a Go open-source library with 1,200+ stars.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R3",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.1",
+        "E1.2"
+      ],
+      "evidenceSummary": "Production Kafka services and an exactly-once ingestion pipeline using Kafka transactions at ~2.3M events/day.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R4",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.2",
+        "E3.2"
+      ],
+      "evidenceSummary": "PostgreSQL outbox pattern in production and a zero-downtime MySQL-to-PostgreSQL migration of 1.1M records.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R5",
+      "status": "partial",
+      "evidenceRefs": [
+        "E2.3"
+      ],
+      "evidenceSummary": "Kubernetes appears only in the skills list with no described use; container deployment experience is on AWS ECS.",
+      "candidateYears": null,
+      "clarifyingQuestion": "Have you run or deployed services on Kubernetes in production? If so, where, on which platform (EKS, GKE, self-managed) and at what scale?"
+    },
+    {
+      "requirementId": "R6",
+      "status": "inferred",
+      "evidenceRefs": [
+        "E2.3"
+      ],
+      "evidenceSummary": "Infrastructure as code is shown with CloudFormation and GitHub Actions on AWS, but Terraform is not mentioned.",
+      "candidateYears": null,
+      "clarifyingQuestion": "Have you written production Terraform? If so, where and for what?"
+    },
+    {
+      "requirementId": "R7",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.3"
+      ],
+      "evidenceSummary": "Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, cutting P1 MTTR from 3.1 to 1.4 hours.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R8",
+      "status": "unknown",
+      "evidenceRefs": [],
+      "evidenceSummary": "The profile lists US locations but does not state work authorization status.",
+      "candidateYears": null,
+      "clarifyingQuestion": "Are you authorized to work in the United States without needing visa sponsorship now or in the future?"
+    },
+    {
+      "requirementId": "R9",
+      "status": "unknown",
+      "evidenceRefs": [
+        "E1.5"
+      ],
+      "evidenceSummary": "No gRPC or Protocol Buffers mentioned; the API work described is a carrier-integration API and REST.",
+      "candidateYears": null,
+      "clarifyingQuestion": "Have you used gRPC or Protocol Buffers, for example between the Go microservices at Cascade Freight?"
+    },
+    {
+      "requirementId": "R10",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.2",
+        "E1.5",
+        "P1.1"
+      ],
+      "evidenceSummary": "Works at Cascade Freight on shipment-event ingestion and a carrier API used by 40+ trucking partners, plus a route optimization library.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    },
+    {
+      "requirementId": "R11",
+      "status": "unknown",
+      "evidenceRefs": [],
+      "evidenceSummary": "Rust is not mentioned anywhere in the profile.",
+      "candidateYears": null,
+      "clarifyingQuestion": "Have you written any Rust, even in side projects or internal tooling?"
+    },
+    {
+      "requirementId": "R12",
+      "status": "demonstrated",
+      "evidenceRefs": [
+        "E1.4",
+        "E1.1"
+      ],
+      "evidenceSummary": "Mentored 3 junior engineers (two promoted) and led a team of 4; code review is listed as a skill.",
+      "candidateYears": null,
+      "clarifyingQuestion": null
+    }
+  ],
+  "recommendations": [
+    {
+      "requirementId": "R8",
+      "whyItMatters": "This is a hard prerequisite and the profile is silent on it.",
+      "action": "State your US work authorization clearly on your resume or application, if it applies to you.",
+      "practiceProject": null,
+      "evidenceToProduce": "An explicit work-authorization line in your application materials.",
+      "resource": null,
+      "effort": "days"
+    },
+    {
+      "requirementId": "R5",
+      "whyItMatters": "The role requires running services on Kubernetes in production, and the profile only lists it.",
+      "action": "If you have real Kubernetes experience, add it to the resume with specifics. Otherwise build hands-on experience by deploying your Go services to a cluster.",
+      "practiceProject": "Deploy a Go Kafka consumer to a managed Kubernetes cluster (such as EKS or a local kind cluster) with Deployments, health probes, autoscaling and a rollout strategy.",
+      "evidenceToProduce": "A public repo with manifests or Helm charts and a short write-up of a rollout and a rollback.",
+      "resource": "Kubernetes official documentation tutorials",
+      "effort": "weeks"
+    },
+    {
+      "requirementId": "R6",
+      "whyItMatters": "Terraform is a required skill. Your CloudFormation experience transfers but is not the same tool.",
+      "action": "Learn Terraform and recreate your CloudFormation-based deployments with it.",
+      "practiceProject": "Port an ECS service stack from CloudFormation to Terraform with remote state and separate dev and prod workspaces.",
+      "evidenceToProduce": "A repo with Terraform modules and a plan/apply log or CI pipeline.",
+      "resource": "HashiCorp Terraform tutorials on HashiCorp Developer",
+      "effort": "weeks"
+    },
+    {
+      "requirementId": "R9",
+      "whyItMatters": "gRPC and Protobuf are preferred and common in Go service-to-service communication.",
+      "action": "Build a small gRPC service in Go and learn Protobuf schema evolution rules.",
+      "practiceProject": "Add a gRPC shipment-status service to the OpenRoute Optimizer project, with a versioned .proto file.",
+      "evidenceToProduce": "A repo containing .proto files, a generated Go server and client, and a note on backward-compatible changes.",
+      "resource": "gRPC official documentation (Go quick start)",
+      "effort": "days"
+    },
+    {
+      "requirementId": "R11",
+      "whyItMatters": "Rust is a preferred familiarity item, so a small gap here has low impact.",
+      "action": "Work through an introductory Rust course and write one small tool.",
+      "practiceProject": "Write a small Rust CLI that parses a shipment-event JSON stream and reports aggregate counts.",
+      "evidenceToProduce": "A small public repo with tests and a README.",
+      "resource": "The Rust Programming Language book",
+      "effort": "weeks"
+    }
+  ],
+  "fitNarrative": "Strong fit on the core stack: about 9.8 years of backend work, production Go and Kafka with exactly-once processing, PostgreSQL, OpenTelemetry/SLO observability, and logistics domain experience at Cascade Freight. Mentoring and stakeholder-driven API design are also evidenced. The main gaps are the unstated US work authorization, which is a hard prerequisite, plus Kubernetes and Terraform, which are listed or adjacent only (ECS and CloudFormation)."
+}

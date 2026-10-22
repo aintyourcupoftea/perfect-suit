@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import { readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { ClaudeCliProvider } from './ai/claude-cli.ts';
+import { locateClaude } from './ai/locate.ts';
+import type { AiCallObserver, AiProvider } from './ai/types.ts';
+import { ApplicationService } from './applications/service.ts';
+import type { AppConfig } from './config.ts';
+import { FittingService } from './jobs/fittings.ts';
+import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
+import { ProfileService } from './profile/service.ts';
+import { OperationRunner } from './services/operations.ts';
+import { SettingsService } from './services/settings.ts';
+import { Database } from './storage/db.ts';
+import { cleanTmp, ensureDataDirs, resolveDataPaths, type DataPaths } from './storage/paths.ts';
+import { TailoringService } from './tailoring/service.ts';
+
+export interface AppContext {
+  config: AppConfig;
+  paths: DataPaths;
+  db: Database;
+  ai: AiProvider;
+  settings: SettingsService;
+  operations: OperationRunner;
+  profiles: ProfileService;
+  fittings: FittingService;
+  tailoring: TailoringService;
+  applications: ApplicationService;
+  fetcher: SafeFetcher;
+  diagnostics(): Record<string, unknown>;
+  deleteAllData(): void;
+  close(): Promise<void>;
+}
+
+export interface ContextOverrides {
+  /** Provide a different AI provider (tests use a scripted one). */
+  ai?: (deps: { settings: SettingsService; observer: AiCallObserver; sandboxDir: string }) => AiProvider;
+  fetcher?: SafeFetcher;
+  log?: Console;
+}
+
+export function createContext(config: AppConfig, overrides: ContextOverrides = {}): AppContext {
+  const paths = resolveDataPaths(config.dataDir);
+  ensureDataDirs(paths);
+  cleanTmp(paths);
+  const db = new Database(paths.database);
+  const settings = new SettingsService(db);
+  const operations = new OperationRunner(db, overrides.log ?? console);
+  operations.recoverInterrupted();
+  operations.prune(14 * 24 * 3600_000);
+
+  // Diagnostics record metadata only — never prompts, resumes or outputs.
+  const observer: AiCallObserver = (r) => {
+    db.run(
+      `INSERT INTO ai_calls (id, operation_id, task, provider, model, status, error_code, duration_ms, input_chars, output_tokens, cost_estimate_usd, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      randomUUID(),
+      r.operationId,
+      r.task,
+      r.provider,
+      r.model,
+      r.ok ? 'ok' : 'error',
+      r.errorCode,
+      r.durationMs,
+      r.inputChars,
+      r.outputTokens,
+      r.costEstimateUsd,
+      new Date().toISOString(),
+    );
+    db.run('DELETE FROM ai_calls WHERE id NOT IN (SELECT id FROM ai_calls ORDER BY created_at DESC LIMIT 500)');
+  };
+
+  const ai: AiProvider = overrides.ai
+    ? overrides.ai({ settings, observer, sandboxDir: paths.claudeSandbox })
+    : new ClaudeCliProvider({
+        binaryPath: locateClaude(config.claudePath),
+        sandboxDir: paths.claudeSandbox,
+        maxConcurrent: 1,
+        allowPaidUsage: () => settings.get().allowPaidUsage,
+        observer,
+      });
+
+  const profiles = new ProfileService({ db, ai, settings, operations, uploadsDir: paths.uploads });
+  const fittings = new FittingService({ db, ai, settings, operations, profiles });
+  fittings.refreshOutdatedScores();
+  const tailoring = new TailoringService({ db, ai, settings, operations, profiles, fittings, documentsDir: paths.documents });
+  const applications = new ApplicationService({ db, settings, documentsDir: paths.documents });
+  const fetcher = overrides.fetcher ?? createSafeFetcher();
+
+  return {
+    config,
+    paths,
+    db,
+    ai,
+    settings,
+    operations,
+    profiles,
+    fittings,
+    tailoring,
+    applications,
+    fetcher,
+    diagnostics() {
+      const calls = db.all<{ task: string; status: string; error_code: string | null; duration_ms: number; model: string | null; created_at: string }>(
+        'SELECT task, status, error_code, duration_ms, model, created_at FROM ai_calls ORDER BY created_at DESC LIMIT 20',
+      );
+      const counts = db.get<{ total: number; errors: number }>("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS errors FROM ai_calls");
+      const sizes = {
+        profiles: db.get<{ n: number }>('SELECT COUNT(*) AS n FROM profile_versions')?.n ?? 0,
+        fittings: db.get<{ n: number }>('SELECT COUNT(*) AS n FROM fittings')?.n ?? 0,
+        applications: db.get<{ n: number }>('SELECT COUNT(*) AS n FROM applications')?.n ?? 0,
+      };
+      return { recentAiCalls: calls, aiCallCount: counts?.total ?? 0, aiErrorCount: counts?.errors ?? 0, records: sizes, node: process.versions.node };
+    },
+    deleteAllData() {
+      db.transaction(() => {
+        for (const table of ['document_files', 'documents', 'applications', 'fittings', 'profile_revisions', 'profile_versions', 'resume_files', 'operations', 'ai_calls', 'settings']) {
+          db.run(`DELETE FROM ${table}`);
+        }
+      });
+      for (const dir of [paths.uploads, paths.documents]) {
+        for (const f of readdirSync(dir)) rmSync(join(dir, f), { force: true });
+      }
+      db.checkpoint();
+      db.raw.exec('VACUUM');
+    },
+    async close() {
+      operations.shutdown();
+      await ai.shutdown();
+      await fetcher.close();
+      db.close();
+    },
+  };
+}

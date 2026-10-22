@@ -1,0 +1,474 @@
+import { randomUUID } from 'node:crypto';
+import { TEMPLATE_IDS, type AnyDocument } from '../../shared/documents.ts';
+import type { GapResult } from '../../shared/gap.ts';
+import type { JobDetails, NormalizedRequirement } from '../../shared/job.ts';
+import { AuditOutputSchema, TailoringOutputSchema, type ValidationCheck, type ValidationReport } from '../../shared/tailoring.ts';
+import type { AiProvider, CallMeta } from '../ai/types.ts';
+import { verifyExport } from '../documents/export-check.ts';
+import { renderDocx } from '../documents/render-docx.ts';
+import { renderPdf } from '../documents/render-pdf.ts';
+import { getTemplate } from '../documents/templates.ts';
+import { AppError } from '../errors.ts';
+import type { FittingService, StoredMatch } from '../jobs/fittings.ts';
+import type { ProfileService, ProfileSnapshot } from '../profile/service.ts';
+import { LAYOUT_VERSION } from '../applications/service.ts';
+import type { OperationRunner, OperationView } from '../services/operations.ts';
+import type { SettingsService } from '../services/settings.ts';
+import { toJson, type Database } from '../storage/db.ts';
+import { newStoredName, removeStoredFile, sha256, writeStoredFile } from '../storage/files.ts';
+import { applyEdits, assembleDraft, listDraft, type Draft } from './assemble.ts';
+import { enforce, findProblems, missingKeywords, unaddressedRequirements, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
+import { fitResume, pageBudget, type FitOutcome } from './fit.ts';
+import { AUDIT_SYSTEM, TAILOR_SYSTEM, auditPrompt, resumeBrief, tailorPrompt } from './prompts.ts';
+
+export const GENERATE_STAGES = [
+  { key: 'generate', label: 'Cutting the cloth: writing your resume and cover letter' },
+  { key: 'audit', label: 'Independent fact-check of every claim' },
+  { key: 'finish', label: 'Final checks, pressing PDF and Word files' },
+];
+
+export interface TailoringServiceDeps {
+  db: Database;
+  ai: AiProvider;
+  settings: SettingsService;
+  operations: OperationRunner;
+  profiles: ProfileService;
+  fittings: FittingService;
+  documentsDir: string;
+}
+
+function roleYears(snapshot: ProfileSnapshot, now: Date): number[] {
+  const out: number[] = [];
+  if (snapshot.computed.totalYearsExperience !== null) out.push(snapshot.computed.totalYearsExperience);
+  for (const e of snapshot.facts.experience) {
+    if (!e.start?.year) continue;
+    const s = e.start.year * 12 + ((e.start.month ?? 7) - 1);
+    const endYear = e.isCurrent ? now.getUTCFullYear() : e.end?.year;
+    if (!endYear) continue;
+    const eIdx = e.isCurrent ? now.getUTCFullYear() * 12 + now.getUTCMonth() : endYear * 12 + ((e.end?.month ?? 7) - 1);
+    if (eIdx >= s) out.push((eIdx - s + 1) / 12);
+  }
+  return out;
+}
+
+const EVIDENCED = new Set(['demonstrated', 'user_confirmed', 'partial', 'user_limited']);
+
+/** Requirements the fit analysis found evidence for, heaviest first. */
+export function evidencedRequirements(gap: GapResult): EvidencedRequirement[] {
+  return gap.requirements
+    .filter((r) => EVIDENCED.has(r.status))
+    .sort((a, b) => b.share - a.share)
+    .map((r) => ({ id: r.requirementId, text: r.text, conceptKey: r.conceptKey, importance: r.importance, share: r.share, refs: r.evidenceRefs }));
+}
+
+/** What the automated checks found, phrased as notes for the editing pass. */
+export function editorNotes(draft: Draft, ctx: CheckContext): string[] {
+  const notes: string[] = [];
+  const style = new Set(['weak_opener', 'first_person', 'duplicate', 'length', 'cliche', 'self_undermining']);
+  for (const p of findProblems(draft, ctx)) {
+    if (style.has(p.kind) && (p.location.startsWith('resume.') || /^cover\.p\d+$/.test(p.location))) notes.push(`${p.location}: ${p.message}`);
+  }
+  const bulletsCiting = (ref: string): string[] =>
+    Object.entries(draft.provenance)
+      .filter(([loc, refs]) => loc.startsWith('resume.') && refs.some((r) => r === ref || r.startsWith(`${ref}.`) || ref.startsWith(`${r}.`)))
+      .map(([loc]) => loc);
+  for (const m of missingKeywords(draft, ctx)) {
+    const where = [...new Set(m.refs.flatMap(bulletsCiting))].slice(0, 3);
+    notes.push(
+      `Missing keyword: the posting asks for “${m.text}” (${m.importance}, ${m.share}% of the weight) and the profile supports it (${m.refs.join(', ') || 'your answers'}), but the resume never names it.${where.length ? ` Bullets citing that evidence: ${where.join(', ')}.` : ''}`,
+    );
+  }
+  return notes.slice(0, 25);
+}
+
+export class TailoringService {
+  private readonly d: TailoringServiceDeps;
+  constructor(deps: TailoringServiceDeps) {
+    this.d = deps;
+  }
+
+  /** Re-check every gate on the server; the UI's state is never trusted for this. */
+  private gate(fittingId: string): { gap: GapResult; job: JobDetails; requirements: NormalizedRequirement[]; match: StoredMatch; jobText: string; jobUrl: string | null } {
+    if (!this.d.settings.privacyAcknowledged()) {
+      throw new AppError('PRIVACY_NOTICE_REQUIRED', 'Please review the privacy notice before using AI features.', { status: 412 });
+    }
+    const view = this.d.fittings.view(fittingId);
+    if (view.operation) throw new AppError('BUSY', 'This job is still being analysed.', { status: 409 });
+    if (!view.job || !view.requirements || !view.match || !view.gap) {
+      throw new AppError('NOT_READY', 'Analyse the job before tailoring.', { status: 409 });
+    }
+    if (view.stale) {
+      throw new AppError('STALE_ANALYSIS', 'Your profile changed since this job was measured.', {
+        status: 409,
+        action: 'Re-measure the fit first so the documents use your current profile.',
+      });
+    }
+    if (view.unassessed.length) {
+      throw new AppError('UNASSESSED_REQUIREMENTS', 'Some requirements you edited have not been measured yet.', {
+        status: 409,
+        action: 'Click "Re-measure" to assess them.',
+      });
+    }
+    if (!view.gap.canGenerate) {
+      const out = view.gap.decision === 'out_of_stock' || view.gap.decision === 'blocked_prerequisite';
+      throw new AppError(out ? 'OUT_OF_STOCK' : 'NEEDS_CLARIFICATION', out ? 'This suit is currently out of stock.' : view.gap.decisionReason, {
+        status: 409,
+        action: out ? view.gap.decisionReason : 'Answer the open questions first.',
+      });
+    }
+    return { gap: view.gap, job: view.job, requirements: view.requirements, match: view.match, jobText: view.jobText, jobUrl: view.jobUrl };
+  }
+
+  start(fittingId: string): OperationView {
+    this.gate(fittingId);
+    const settings = this.d.settings.get();
+    return this.d.operations.start('suit.generate', fittingId, GENERATE_STAGES, async (op) => {
+      // Re-validate inside the operation: state may have changed while queued.
+      const { gap, job, requirements, match, jobText, jobUrl } = this.gate(fittingId);
+      const profile = this.d.profiles.snapshot();
+      const now = new Date();
+      const calls: Array<{ task: string } & CallMeta> = [];
+      const started = Date.now();
+
+      op.stage('generate');
+      const template = getTemplate(settings.defaultTemplate);
+      const paper = settings.paperSize;
+      const budget = pageBudget(profile.computed.totalYearsExperience, profile.facts.experience.length, settings.resumeLength ?? 'auto');
+      const brief = resumeBrief(profile, budget, TEMPLATE_IDS.map(getTemplate), paper);
+      const gen = await this.d.ai.generate({
+        task: 'suit.generate',
+        system: TAILOR_SYSTEM,
+        prompt: tailorPrompt(job, requirements, gap, profile, brief),
+        schema: TailoringOutputSchema,
+        model: settings.model,
+        effort: settings.effort,
+        timeoutMs: 8 * 60_000,
+        signal: op.signal,
+        operationId: op.id,
+      });
+      calls.push({ task: 'suit.generate', ...gen.meta });
+      const draft = assembleDraft(gen.data, profile.facts, job, jobText, { now, paper });
+      const evidenced = evidencedRequirements(gap);
+      const ctx: CheckContext = {
+        facts: profile.facts,
+        confirmations: profile.confirmations,
+        sourceText: profile.sourceText,
+        jobText,
+        job,
+        requirements,
+        computedYears: roleYears(profile, now),
+        evidenced,
+      };
+
+      op.stage('audit');
+      const audit = await this.d.ai.generate({
+        task: 'suit.audit',
+        system: AUDIT_SYSTEM,
+        prompt: auditPrompt(listDraft(draft), job, profile, editorNotes(draft, ctx)),
+        schema: AuditOutputSchema,
+        model: settings.model,
+        effort: settings.effort,
+        timeoutMs: 6 * 60_000,
+        signal: op.signal,
+        operationId: op.id,
+      });
+      calls.push({ task: 'suit.audit', ...audit.meta });
+      const known = new Set(listDraft(draft).map((i) => i.location));
+      const auditEdits = audit.data.findings.filter((f) => known.has(f.location)).map((f) => ({ location: f.location, replacement: f.replacement }));
+      const { applied } = applyEdits(draft, auditEdits);
+      const auditFixes: FixRecord[] = audit.data.findings
+        .filter((f) => applied.some((a) => a.location === f.location))
+        .map((f) => ({ location: f.location, kind: f.kind, problem: f.problem, action: f.replacement ? 'rewritten' : 'removed' }));
+
+      op.stage('finish');
+      const enforced = enforce(draft, ctx);
+      // Fit the page budget in every template, so switching template later never spills a page.
+      const fit = fitResume(draft, {
+        templates: TEMPLATE_IDS.map(getTemplate),
+        paper,
+        budget,
+        keepEvidenceFor: new Set(evidenced.filter((r) => r.importance === 'required').map((r) => r.id)),
+      });
+      draft.assemblyNotes.push(...fit.notes);
+      const remaining = findProblems(draft, ctx);
+      if (remaining.some((p) => p.severity === 'must_fix')) {
+        throw new AppError('VALIDATION_FAILED', 'The documents did not pass validation, so they were not saved.', {
+          status: 422,
+          action: 'Try generating again. If it keeps failing, check your profile for unusual content.',
+          retryable: true,
+        });
+      }
+      const [resumePdf, coverPdf] = await Promise.all([renderPdf(draft.resume, template, paper, { maxPages: budget }), renderPdf(draft.cover, template, paper, { maxPages: 1 })]);
+      const [resumeDocx, coverDocx] = await Promise.all([
+        renderDocx(draft.resume, template, paper, { level: resumePdf.level }),
+        renderDocx(draft.cover, template, paper, { level: coverPdf.level }),
+      ]);
+      const resumeCheck = await verifyExport(draft.resume, resumePdf.buffer, resumeDocx);
+      const coverCheck = await verifyExport(draft.cover, coverPdf.buffer, coverDocx);
+      const report = buildReport({
+        draft,
+        auditFixes,
+        enforced,
+        remaining,
+        auditSummary: audit.data.overall,
+        coverage: gen.data.requirementCoverage,
+        requirements,
+        exports: { resume: resumeCheck, cover: coverCheck },
+        fit,
+        unaddressed: unaddressedRequirements(draft, ctx),
+      });
+      if (!report.passed) {
+        throw new AppError('EXPORT_FAILED', 'The documents were generated but the exported files failed verification.', {
+          status: 500,
+          action: 'Try again.',
+          details: { problems: report.checks.filter((c) => c.status === 'fail').map((c) => c.detail) },
+          retryable: true,
+        });
+      }
+
+      const applicationId = randomUUID();
+      const created = new Date().toISOString();
+      const written: string[] = [];
+      try {
+        const files: Array<{ kind: 'resume' | 'cover_letter'; format: 'pdf' | 'docx'; data: Buffer }> = [
+          { kind: 'resume', format: 'pdf', data: resumePdf.buffer },
+          { kind: 'resume', format: 'docx', data: resumeDocx },
+          { kind: 'cover_letter', format: 'pdf', data: coverPdf.buffer },
+          { kind: 'cover_letter', format: 'docx', data: coverDocx },
+        ];
+        const stored = files.map((f) => {
+          const name = newStoredName(f.format);
+          writeStoredFile(this.d.documentsDir, name, f.data);
+          written.push(name);
+          return { ...f, name };
+        });
+        const provenanceFor = (prefix: string): Record<string, string[]> =>
+          Object.fromEntries(Object.entries(draft.provenance).filter(([k]) => k.startsWith(prefix)));
+        this.d.db.transaction(() => {
+          this.d.db.run(
+            `INSERT INTO applications (id, fitting_id, company, title, job_url, job_snapshot, profile_version_id, profile_version_no,
+               profile_revision_id, profile_revision_no, profile_snapshot, gap, recommendations, validation, generation_meta, template, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            applicationId,
+            fittingId,
+            job.company,
+            job.title,
+            jobUrl,
+            toJson({ details: job, requirements, jobText }),
+            profile.versionId,
+            profile.versionNo,
+            profile.revisionId,
+            profile.revisionNo,
+            toJson({ facts: profile.facts, confirmations: profile.confirmations, computed: profile.computed }),
+            toJson(gap),
+            toJson({ items: match.recommendations, fitNarrative: match.fitNarrative }),
+            toJson(report),
+            toJson({
+              model: calls.map((c) => c.model).find(Boolean) ?? null,
+              effort: settings.effort,
+              calls: calls.map((c) => ({ task: c.task, model: c.model, durationMs: c.durationMs, attempts: c.attempts })),
+              durationMs: Date.now() - started,
+              generatedAt: created,
+              template: template.id,
+              paper,
+              pageBudget: budget,
+              layoutVersion: LAYOUT_VERSION,
+              density: { resume: resumePdf.level, coverLetter: coverPdf.level },
+              threshold: gap.threshold,
+              methodologyVersion: gap.methodologyVersion,
+              pages: { resume: resumeCheck.pages, coverLetter: coverCheck.pages },
+              assemblyNotes: draft.assemblyNotes,
+            }),
+            template.id,
+            created,
+          );
+          for (const doc of [draft.resume, draft.cover] as AnyDocument[]) {
+            const docId = randomUUID();
+            this.d.db.run(
+              `INSERT INTO documents (id, application_id, kind, revision_no, origin, content, provenance, created_at) VALUES (?, ?, ?, 1, 'generated', ?, ?, ?)`,
+              docId,
+              applicationId,
+              doc.kind,
+              toJson(doc),
+              toJson(provenanceFor(doc.kind === 'resume' ? 'resume.' : 'cover.')),
+              created,
+            );
+            for (const f of stored.filter((s) => s.kind === doc.kind)) {
+              this.d.db.run(
+                `INSERT INTO document_files (id, document_id, format, template, stored_name, sha256, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                randomUUID(),
+                docId,
+                f.format,
+                template.id,
+                f.name,
+                sha256(f.data),
+                f.data.length,
+                created,
+              );
+            }
+          }
+        });
+      } catch (err) {
+        for (const name of written) removeStoredFile(this.d.documentsDir, name);
+        throw err;
+      }
+      return { applicationId };
+    });
+  }
+}
+
+function status(fixed: boolean, warn = false, fail = false): ValidationCheck['status'] {
+  if (fail) return 'fail';
+  if (fixed) return 'fixed';
+  if (warn) return 'warning';
+  return 'pass';
+}
+
+function buildReport(input: {
+  draft: Draft;
+  auditFixes: FixRecord[];
+  enforced: FixRecord[];
+  remaining: ReturnType<typeof findProblems>;
+  auditSummary: string;
+  coverage: Array<{ requirementId: string; addressedIn: string; note: string }>;
+  requirements: NormalizedRequirement[];
+  exports: { resume: { ok: boolean; problems: string[]; pages: number }; cover: { ok: boolean; problems: string[]; pages: number } };
+  fit: FitOutcome;
+  unaddressed: EvidencedRequirement[];
+}): ValidationReport {
+  const all = [...input.auditFixes, ...input.enforced];
+  const has = (...kinds: string[]): FixRecord[] => all.filter((f) => kinds.includes(f.kind));
+  const left = (...kinds: string[]): typeof input.remaining => input.remaining.filter((p) => kinds.includes(p.kind));
+  const describe = (fixes: FixRecord[], clean: string): string =>
+    fixes.length ? `${fixes.length} item${fixes.length > 1 ? 's' : ''} corrected: ${fixes.slice(0, 3).map((f) => f.problem).join('; ')}` : clean;
+  const historyFallback = input.draft.assemblyNotes.some((n) => n.startsWith('No tailored bullets'));
+  const exportProblems = [...input.exports.resume.problems, ...input.exports.cover.problems];
+  const { fit } = input;
+  const pageWord = (n: number): string => (n === 1 ? 'one page' : `${n} pages`);
+  const overBudget = input.exports.resume.pages > fit.budget || input.exports.cover.pages > 1;
+  const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining');
+  const missing = left('missing_keyword');
+
+  const checks: ValidationCheck[] = [
+    {
+      id: 'evidence',
+      label: 'Every claim traces to your profile',
+      status: status(has('unsupported_claim', 'embellishment', 'bad_ref').length > 0),
+      detail: describe(has('unsupported_claim', 'embellishment', 'bad_ref'), 'Each bullet cites evidence from your profile or your own answers.'),
+    },
+    {
+      id: 'numbers',
+      label: 'Every number comes from your own records',
+      status: status(has('unsupported_number').length > 0),
+      detail: describe(has('unsupported_number'), 'All figures match your resume or confirmations.'),
+    },
+    {
+      id: 'identity',
+      label: 'Employers, titles and dates copied exactly',
+      status: 'pass',
+      detail: 'Filled in by Perfect Suit from your profile — never written by AI.',
+    },
+    {
+      id: 'history',
+      label: 'Complete employment history',
+      status: status(false, historyFallback),
+      detail: historyFallback ? input.draft.assemblyNotes.filter((n) => n.startsWith('No tailored bullets')).join(' ') : 'Every role in your profile is included.',
+    },
+    {
+      id: 'skills',
+      label: 'Skills limited to what you have shown or confirmed',
+      status: status(has('unsupported_skill').length > 0),
+      detail: describe(has('unsupported_skill'), 'Every listed skill appears in your profile.'),
+    },
+    {
+      id: 'company',
+      label: 'Nothing invented about the employer',
+      status: status(has('company_claim').length > 0),
+      detail: describe(has('company_claim'), 'Company references come only from the posting.'),
+    },
+    {
+      id: 'placeholders',
+      label: 'No placeholders or unfinished text',
+      status: status(has('placeholder').length > 0),
+      detail: describe(has('placeholder'), 'No template text, brackets or blanks.'),
+    },
+    {
+      id: 'metadata',
+      label: 'No internal notes, ids or analysis in the documents',
+      status: status(has('metadata').length > 0),
+      detail: describe(has('metadata'), 'Clean, recruiter-ready text only.'),
+    },
+    {
+      id: 'language',
+      label: 'Specific, natural language',
+      status: status(has('generic_language').length > 0, left('cliche').length > 0),
+      detail: left('cliche').length ? left('cliche').map((p) => p.message).join(' ') : describe(has('generic_language'), 'No filler or clichés detected.'),
+    },
+    {
+      id: 'keywords',
+      label: 'No keyword stuffing',
+      status: status(has('keyword_stuffing').length > 0, left('stuffing').length > 0),
+      detail: left('stuffing').length ? left('stuffing').map((p) => p.message).join(' ') : 'Job terms are used naturally.',
+    },
+    {
+      id: 'consistency',
+      label: 'Resume and letter tell one story',
+      status: status(has('inconsistency').length > 0, left('consistency').length > 0),
+      detail: left('consistency').length ? left('consistency').map((p) => p.message).join(' ') : 'Names, roles and figures agree across both documents.',
+    },
+    {
+      id: 'layout',
+      label: 'Fits the page cleanly',
+      status: status(fit.removed.length > 0 || fit.headline !== null, overBudget),
+      detail: [
+        `Resume: ${pageWord(input.exports.resume.pages)} (the right length for your experience is ${pageWord(fit.budget)}). Cover letter: ${pageWord(input.exports.cover.pages)}.`,
+        'No bullet, heading or entry is split across a page break.',
+        ...fit.notes,
+      ].join(' '),
+    },
+    {
+      id: 'bullets',
+      label: 'Strong, distinct bullets and a confident letter',
+      status: status(has('weak_bullet').length > 0, style.length > 0 || left('length').some((p) => p.location !== 'cover')),
+      detail: style.length
+        ? style.slice(0, 4).map((p) => p.message).join(' ')
+        : describe(has('weak_bullet'), 'Each bullet leads with what you did and what came of it; the letter argues for you.'),
+    },
+    {
+      id: 'keywords',
+      label: 'Job keywords you can claim are named',
+      status: status(has('missing_keyword').length > 0, missing.length > 0),
+      detail: missing.length
+        ? `${missing.map((p) => p.message).join(' ')} Add ${missing.length > 1 ? 'them' : 'it'} with Edit if it describes your work.`
+        : describe(has('missing_keyword'), 'Every requirement your profile supports is named in the posting’s own words.'),
+    },
+    {
+      id: 'length',
+      label: 'Length and readability',
+      status: status(false, left('length').length > 0),
+      detail: left('length').length ? left('length').map((p) => p.message).join(' ') : 'Bullets stay within two lines; the letter is a comfortable length.',
+    },
+    {
+      id: 'coverage',
+      label: 'Key requirements addressed',
+      status: status(false, input.unaddressed.length > 0),
+      detail: input.unaddressed.length
+        ? `Your profile supports these required items, but the resume neither names them nor cites their evidence: ${input.unaddressed.map((u) => u.text).join('; ')}.`
+        : 'Every required item your profile supports is addressed in the resume.',
+    },
+    {
+      id: 'export',
+      label: 'PDF and Word files verified',
+      status: status(false, false, exportProblems.length > 0),
+      detail: exportProblems.length ? exportProblems.join(' ') : 'Both files were re-opened and their text read back successfully.',
+    },
+  ];
+  return {
+    passed: !checks.some((c) => c.status === 'fail'),
+    checks,
+    fixesApplied: all.map((f) => ({ location: f.location, kind: f.kind, problem: f.problem, action: f.action })),
+    warnings: input.draft.assemblyNotes,
+    auditSummary: input.auditSummary,
+    requirementCoverage: input.coverage,
+  };
+}

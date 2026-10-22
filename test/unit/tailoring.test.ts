@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import type { JobDetails, NormalizedRequirement } from '../../src/shared/job.ts';
+import type { ProfileFacts } from '../../src/shared/profile.ts';
+import type { TailoringOutput } from '../../src/shared/tailoring.ts';
+import { applyEdits, assembleDraft, listDraft } from '../../src/server/tailoring/assemble.ts';
+import { enforce, findProblems, missingKeywords, splitSentences, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { RESUME_TEXT, JOB_TEXT } from '../fixtures/build.ts';
+import { aiFixture } from '../helpers/scripted-ai.ts';
+
+const facts = aiFixture('profile-extract') as ProfileFacts;
+const jobFixture = aiFixture('job-extract') as JobDetails & { requirements: NormalizedRequirement[] };
+const job: JobDetails = { ...jobFixture };
+const requirements = jobFixture.requirements.map((r) => ({ ...r, mergedFrom: [], userEdited: false }));
+const output = (): TailoringOutput => structuredClone(aiFixture('suit-generate') as TailoringOutput);
+const opts = { now: new Date('2026-10-21T12:00:00Z'), paper: 'letter' as const };
+const ctx: CheckContext = { facts, confirmations: [], sourceText: RESUME_TEXT, jobText: JOB_TEXT, job, requirements, computedYears: [9.8, 5.6, 2.7, 1.4] };
+
+describe('assembling documents', () => {
+  it('copies employers, titles and dates from the profile, never from the model', () => {
+    const out = output();
+    // A model trying to inflate a title or change a date has no field to do it in.
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const exp = draft.resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('no experience');
+    expect(exp.entries.map((e) => [e.heading, e.subheading, e.dates])).toEqual(
+      facts.experience.map((e) => [e.title, e.employer, `${e.start!.text} – ${e.isCurrent ? 'Present' : e.end!.text}`]),
+    );
+    expect(draft.resume.header.contact).toContain('jordan.reyes@example.com');
+  });
+
+  it('keeps the employment history complete when the model omits a role', () => {
+    const out = output();
+    out.resume.experience = out.resume.experience.filter((e) => e.ref !== 'E3');
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const exp = draft.resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('no experience');
+    expect(exp.entries).toHaveLength(facts.experience.length);
+    expect(exp.entries[2]!.bullets[0]).toBe(facts.experience[2]!.highlights[0]!.text);
+    expect(draft.assemblyNotes.join(' ')).toMatch(/original bullets were used/);
+  });
+
+  it('greets a named person only if the posting names them', () => {
+    const out = output();
+    out.coverLetter.salutation = 'Dear Ms. Priya Raman,';
+    expect(assembleDraft(out, facts, job, JOB_TEXT, opts).cover.salutation).toBe('Dear Hiring Team,');
+    expect(assembleDraft(out, facts, job, `${JOB_TEXT}\nHiring manager: Priya Raman`, opts).cover.salutation).toBe('Dear Ms. Priya Raman,');
+  });
+
+  it('drops project references that do not exist in the profile', () => {
+    const out = output();
+    out.resume.projects.push({ ref: 'P9', bullets: [{ text: 'Built a quantum compiler.', sourceRefs: ['P9.1'], addresses: [], relevance: 2 }] });
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    expect(JSON.stringify(draft.resume)).not.toContain('quantum');
+  });
+});
+
+describe('truthfulness checks', () => {
+  it('passes the real generated output untouched', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    expect(findProblems(draft, ctx).filter((p) => p.severity === 'must_fix')).toEqual([]);
+  });
+
+  it('catches invented numbers, leaked ids, placeholders and unproven skills', () => {
+    const out = output();
+    out.resume.experience[0]!.bullets[0]!.text = 'Cut cloud spend by 47% across 31 services.';
+    out.resume.experience[0]!.bullets[1]!.text = 'Led the platform team (see E1.2) for [Company Name].';
+    out.resume.skillGroups[0]!.skills.push('Haskell');
+    out.coverLetter.paragraphs[1] = 'The candidate brings deep Rust expertise.';
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const kinds = findProblems(draft, ctx).filter((p) => p.severity === 'must_fix').map((p) => p.kind);
+    expect(kinds).toContain('unsupported_number');
+    expect(kinds).toContain('metadata');
+    expect(kinds).toContain('placeholder');
+    expect(kinds).toContain('unsupported_skill');
+  });
+
+  it('accepts numbers from the profile, number words and floored durations — never rounded up', () => {
+    const out = output();
+    out.resume.summary = 'Backend engineer with 9+ years of experience; mentored 3 engineers, two of whom were promoted.';
+    expect(findProblems(assembleDraft(out, facts, job, JOB_TEXT, opts), ctx).filter((p) => p.kind === 'unsupported_number')).toEqual([]);
+    out.resume.summary = 'Backend engineer with 10+ years of experience.';
+    expect(findProblems(assembleDraft(out, facts, job, JOB_TEXT, opts), ctx).some((p) => p.kind === 'unsupported_number')).toBe(true);
+  });
+
+  it('removes what still fails instead of guessing a repair', () => {
+    const out = output();
+    out.resume.experience[0]!.bullets.push({ text: 'Saved $4M in annual vendor costs.', sourceRefs: ['E1.1'], addresses: [], relevance: 2 });
+    out.resume.skillGroups[0]!.skills.push('Haskell');
+    out.resume.summary = `${out.resume.summary} Grew revenue 250% year over year.`;
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const fixes = enforce(draft, ctx);
+    const text = listDraft(draft).map((i) => i.text).join('\n');
+    expect(text).not.toContain('$4M');
+    expect(text).not.toContain('Haskell');
+    expect(text).not.toContain('250%');
+    expect(fixes.length).toBeGreaterThanOrEqual(3);
+    expect(findProblems(draft, ctx).filter((p) => p.severity === 'must_fix')).toEqual([]);
+  });
+
+  it('applies deletions from the highest index down and keeps provenance aligned', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    const before = listDraft(draft).filter((i) => i.location.startsWith('resume.exp.E1.'));
+    applyEdits(draft, [
+      { location: 'resume.exp.E1.b1', replacement: null },
+      { location: 'resume.exp.E1.b3', replacement: null },
+    ]);
+    const after = listDraft(draft).filter((i) => i.location.startsWith('resume.exp.E1.'));
+    expect(after).toHaveLength(before.length - 2);
+    expect(after[0]!.text).toBe(before[1]!.text);
+    expect(after[0]!.refs).toEqual(before[1]!.refs);
+  });
+
+  it('accepts a computed duration restated exactly or rounded down, never up', () => {
+    const early = { ...ctx, computedYears: [1.8] };
+    for (const [summary, ok] of [['Engineer with 1.8 years of experience.', true], ['Engineer with 1.5 years of experience.', true], ['Engineer with 1.9 years of experience.', false]] as const) {
+      const out = output();
+      out.resume.summary = summary;
+      expect(findProblems(assembleDraft(out, facts, job, JOB_TEXT, opts), early).some((p) => p.kind === 'unsupported_number'), summary).toBe(!ok);
+    }
+  });
+
+  it('flags weak openers, pronouns, repeated bullets and self-undermining letters for the editing pass', () => {
+    const out = output();
+    out.resume.experience[0]!.bullets[0]!.text = 'Responsible for the shipment-event ingestion pipeline.';
+    out.resume.experience[0]!.bullets[1]!.text = 'I migrated the order monolith to Go microservices on Kafka.';
+    out.resume.experience[0]!.bullets[2]!.text = out.resume.experience[0]!.bullets[3]!.text;
+    out.coverLetter.paragraphs[2] = 'I have not worked with gRPC or Rust, and my experience is below the 8 years you ask for.';
+    const kinds = findProblems(assembleDraft(out, facts, job, JOB_TEXT, opts), ctx).map((p) => p.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['weak_opener', 'first_person', 'duplicate', 'self_undermining']));
+  });
+
+  it('reads the whole resume for job keywords, education and certifications included', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    const evidenced = [
+      { id: 'R90', text: 'Degree in computer science', conceptKey: 'computer-science-degree', importance: 'required' as const, share: 8, refs: ['D1'] },
+      { id: 'R91', text: 'Haskell', conceptKey: 'haskell', importance: 'required' as const, share: 8, refs: ['E1'] },
+    ];
+    expect(missingKeywords(draft, { ...ctx, evidenced }).map((m) => m.id)).toEqual(['R91']);
+  });
+
+  it('splits sentences without losing text at decimals, initials or abbreviations', () => {
+    const text = 'I am applying for the role on CitiFTP. For the past 1.5 years I have run CI/CD (e.g. Jenkins). I hold a B.E. Computer Engineering degree and 2.3M events/day matter. Thanks!';
+    const parts = splitSentences(text);
+    expect(parts.join('')).toBe(text);
+    expect(parts.map((p) => p.trim())).toEqual([
+      'I am applying for the role on CitiFTP.',
+      'For the past 1.5 years I have run CI/CD (e.g. Jenkins).',
+      'I hold a B.E. Computer Engineering degree and 2.3M events/day matter.',
+      'Thanks!',
+    ]);
+  });
+
+  it('removes only the offending sentence from a letter paragraph, leaving the rest intact', () => {
+    const out = output();
+    out.coverLetter.paragraphs[0] = 'I am applying for the Senior Backend Engineer role at Northstar. I cut costs by 47% at a former employer. For 9.5 years I have built Go services, including a B.E. style capstone.';
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    enforce(draft, ctx);
+    expect(draft.cover.paragraphs[0]).toBe('I am applying for the Senior Backend Engineer role at Northstar. For 9.5 years I have built Go services, including a B.E. style capstone.');
+  });
+});

@@ -1,0 +1,70 @@
+import { RefreshCw } from 'lucide-react';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { BrandMark } from './components/marks.tsx';
+import { Shell } from './components/Shell.tsx';
+import { LoadingBlock } from './components/ui.tsx';
+import { useStatus } from './lib/hooks.ts';
+import { ApplicationPage } from './pages/Application.tsx';
+import { Dashboard } from './pages/Dashboard.tsx';
+import { FittingPage } from './pages/Fitting.tsx';
+import { History } from './pages/History.tsx';
+import { Onboarding } from './pages/Onboarding.tsx';
+import { Profile } from './pages/Profile.tsx';
+import { Settings } from './pages/Settings.tsx';
+import { Tailor } from './pages/Tailor.tsx';
+
+function Unavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="full-center">
+      <div className="stack" style={{ maxWidth: 560 }}>
+        <BrandMark className="brand-mark" />
+        <h1>The local server isn’t answering.</h1>
+        <p className="lead">Perfect Suit’s interface is open, but the part that runs on your Mac has stopped.</p>
+        <ol className="bullets muted">
+          <li>
+            Open Terminal in the project folder and run <span className="code">npm start</span>.
+          </li>
+          <li>Leave that Terminal window open while you use the app.</li>
+          <li>If it says the port is in use, another copy is already running — just reload this page.</li>
+        </ol>
+        <div>
+          <button className="btn btn-primary" onClick={onRetry}>
+            <RefreshCw className="icon" /> Try again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const status = useStatus();
+  const location = useLocation();
+  if (status.isError) return <Unavailable onRetry={() => void status.refetch()} />;
+  if (!status.data) {
+    return (
+      <div className="full-center">
+        <div style={{ width: 320 }}>
+          <LoadingBlock />
+        </div>
+      </div>
+    );
+  }
+  const needsOnboarding = !status.data.privacy.acknowledged || !status.data.profile.hasProfile;
+  if (needsOnboarding && location.pathname !== '/welcome' && location.pathname !== '/settings') return <Navigate to="/welcome" replace />;
+  if (location.pathname === '/welcome') return <Onboarding status={status.data} />;
+  return (
+    <Shell>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/tailor" element={<Tailor />} />
+        <Route path="/tailor/:id" element={<FittingPage />} />
+        <Route path="/suits" element={<History />} />
+        <Route path="/suits/:id" element={<ApplicationPage />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Shell>
+  );
+}

@@ -1,0 +1,30 @@
+Senior Backend Engineer, Shipment Platform
+Northstar Logistics — Remote (US) · Full-time
+
+About Northstar
+Northstar Logistics builds the routing and visibility platform that 2,000+ regional carriers use to move freight across North America. Our shipment platform team owns the event pipeline that tracks every pallet from pickup to delivery.
+
+What you'll do
+- Design, build and operate high-throughput Go services that ingest and process shipment events.
+- Evolve our Kafka-based event architecture, including schema evolution and exactly-once processing.
+- Own services in production: on-call rotation, observability, incident reviews.
+- Partner with product and carrier operations to design external APIs.
+- Mentor engineers and raise the bar through design and code reviews.
+
+What you need
+- 6+ years of professional backend software engineering experience.
+- Strong proficiency in Go (or deep experience in another backend language and willingness to work primarily in Go).
+- Production experience with Kafka or a comparable event-streaming platform.
+- Solid relational database skills, ideally PostgreSQL.
+- Experience running services on Kubernetes in production.
+- Infrastructure as code with Terraform.
+- Experience with observability tooling (tracing, metrics, SLOs).
+- You must be authorized to work in the United States; we are unable to sponsor visas for this role.
+
+Nice to have
+- gRPC and Protocol Buffers.
+- Experience in logistics, freight or supply-chain software.
+- Familiarity with Rust.
+
+Compensation: $175,000 – $205,000 base, plus equity.
+To apply, include a short note about the most complex distributed system you have built.

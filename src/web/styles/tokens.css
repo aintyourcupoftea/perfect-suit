@@ -1,0 +1,73 @@
+/* Document faces: the same files the PDF renderer embeds, so previews match exports. */
+@font-face { font-family: 'Doc Serif'; src: url('../../../assets/fonts/SourceSerif4_400Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Doc Serif'; src: url('../../../assets/fonts/SourceSerif4_400Regular_Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Doc Serif'; src: url('../../../assets/fonts/SourceSerif4_600SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Doc Serif'; src: url('../../../assets/fonts/SourceSerif4_700Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Doc Sans'; src: url('../../../assets/fonts/SourceSans3_400Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Doc Sans'; src: url('../../../assets/fonts/SourceSans3_400Regular_Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Doc Sans'; src: url('../../../assets/fonts/SourceSans3_600SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Doc Sans'; src: url('../../../assets/fonts/SourceSans3_700Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+
+  /* Graphite night ground, three tonal steps. */
+  --ground-0: #121417;
+  --ground-1: #181a1e;
+  --ground-2: #202328;
+  --ground-3: #292c32;
+  --rule: #2c2f35;
+  --rule-strong: #3d4148;
+
+  /* Ink. */
+  --ink: #edebe5;
+  --ink-2: #a3a6ac;
+  --ink-3: #878b92;
+
+  /* One committed signal: tailor's chalk yellow, used as flat fields. */
+  --chalk: #f2c230;
+  --chalk-hover: #f6d15a;
+  --chalk-press: #e0b020;
+  --chalk-ink: #17140a;
+  --chalk-wash: rgba(242, 194, 48, 0.12);
+
+  /* State hues, used sparingly. */
+  --red: #e5484d;
+  --red-wash: rgba(229, 72, 77, 0.1);
+  --sage: #7fb89a;
+  --sage-wash: rgba(127, 184, 154, 0.1);
+
+  /* Paper for documents. */
+  --paper: #fbfaf7;
+  --paper-ink: #1b1b1f;
+
+  --font-ui: 'Schibsted Grotesk Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  /* Type scale (px). */
+  --t-xs: 12px;
+  --t-sm: 13.5px;
+  --t-md: 15px;
+  --t-lg: 18px;
+  --t-xl: 22px;
+  --t-2xl: 30px;
+  --t-3xl: 44px;
+  --t-figure: clamp(88px, 11vw, 148px);
+
+  /* Spacing rhythm (4px base). */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  --gutter: 24px;
+  --page-max: 1200px;
+  --sidebar: 236px;
+  --radius: 2px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 180ms;
+}

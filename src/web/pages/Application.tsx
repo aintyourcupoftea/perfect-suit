@@ -1,0 +1,430 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Copy, Download, FileText, Loader2, Pencil, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { AnyDocument, DocumentKind, TemplateId } from '../../shared/documents.ts';
+import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
+import { DocumentEditor } from '../components/DocumentEditor.tsx';
+import { DocumentSheet } from '../components/DocumentSheet.tsx';
+import { EvidenceMark, MeasureStrip, StateGlyph } from '../components/marks.tsx';
+import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice } from '../components/ui.tsx';
+import { api, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView } from '../lib/api.ts';
+import { BAND_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime, suitNumber } from '../lib/format.ts';
+import { qk, useApplication, useApplications } from '../lib/hooks.ts';
+
+type Tab = 'resume' | 'cover_letter' | 'fit' | 'checks';
+
+// pdf.js is large; load it only when a document is on screen.
+const PdfPages = lazy(() => import('../components/PdfPages.tsx').then((m) => ({ default: m.PdfPages })));
+
+function fileHref(id: string, kind: DocumentKind, format: 'pdf' | 'docx' | 'txt', revision: 'original' | 'latest', template: TemplateId): string {
+  return `/api/applications/${id}/documents/${kind}/file?format=${format}&revision=${revision}&template=${template}`;
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
+function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: DocumentKind; paper: 'letter' | 'a4' }) {
+  const qc = useQueryClient();
+  const docs = app.documents[kind];
+  const [template, setTemplate] = useState<TemplateId>(app.template);
+  const [which, setWhich] = useState<'latest' | 'original'>('latest');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<AnyDocument>(docs.current.content);
+  const [copied, setCopied] = useState(false);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!editing) setDraft(which === 'latest' ? docs.current.content : docs.original.content);
+  }, [docs, which, editing]);
+  const save = useMutation({
+    mutationFn: (content: AnyDocument) => api<DocumentRevision>('PUT', `/api/applications/${app.id}/documents/${kind}`, { content }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.application(app.id) });
+      void qc.invalidateQueries({ queryKey: qk.applications });
+      setEditing(false);
+      setWhich('latest');
+    },
+  });
+  const revision = editing ? 'latest' : which;
+  const shown = editing ? draft : which === 'latest' ? docs.current.content : docs.original.content;
+  // The preview is the PDF itself: the stored file when reading, a fresh render of the draft while editing.
+  const settled = useDebounced(draft, 450);
+  const revisionNo = which === 'latest' ? docs.current.revisionNo : docs.original.revisionNo;
+  const pdf = useQuery({
+    queryKey: editing ? ['preview', app.id, kind, template, settled] : ['pdf', app.id, kind, which, revisionNo, template],
+    queryFn: async () =>
+      (editing
+        ? await postForBlob(`/api/applications/${app.id}/documents/${kind}/preview`, { content: settled, template })
+        : await fetchBlob(fileHref(app.id, kind, 'pdf', which, template))
+      ).arrayBuffer(),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    retry: 1,
+  });
+  const [pages, setPages] = useState<number | null>(null);
+  const [pdfFailed, setPdfFailed] = useState(false);
+  const budget = kind === 'resume' ? ((app.generation.pageBudget as number | undefined) ?? null) : 1;
+  const pageWord = (n: number): string => (n === 1 ? 'one page' : `${n} pages`);
+  const copy = async (): Promise<void> => {
+    const blob = await fetchBlob(fileHref(app.id, kind, 'txt', which, template));
+    await navigator.clipboard.writeText(await blob.text());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const openPdf = async (): Promise<void> => {
+    setOpening(true);
+    try {
+      const blob = await fetchBlob(fileHref(app.id, kind, 'pdf', which, template));
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+    } finally {
+      setOpening(false);
+    }
+  };
+  const label = kind === 'resume' ? 'resume' : 'cover letter';
+  return (
+    <div className="stack">
+      <div className="row-between">
+        <div className="row">
+          <div className="seg" role="group" aria-label="Template">
+            {(Object.keys(TEMPLATE_TOKENS) as TemplateId[]).map((t) => (
+              <button key={t} aria-pressed={template === t} onClick={() => setTemplate(t)} title={TEMPLATE_TOKENS[t].description}>
+                {TEMPLATE_TOKENS[t].name}
+              </button>
+            ))}
+          </div>
+          {docs.revisionCount > 1 && !editing && (
+            <div className="seg" role="group" aria-label="Version">
+              <button aria-pressed={which === 'latest'} onClick={() => setWhich('latest')}>
+                Your edits
+              </button>
+              <button aria-pressed={which === 'original'} onClick={() => setWhich('original')}>
+                Original
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="row">
+          {!editing ? (
+            <>
+              <button className="btn btn-sm" onClick={() => setEditing(true)} disabled={which === 'original'} title={which === 'original' ? 'Switch to your edits to keep editing' : undefined}>
+                <Pencil className="icon-sm" /> Edit
+              </button>
+              <button className="btn btn-sm" onClick={copy}>
+                {copied ? <Check className="icon-sm" /> : <Copy className="icon-sm" />} {copied ? 'Copied' : 'Copy text'}
+              </button>
+              <button className="btn btn-sm" onClick={openPdf} disabled={opening}>
+                {opening ? <Loader2 className="icon-sm spin" /> : <FileText className="icon-sm" />} View PDF
+              </button>
+              <a className="btn btn-sm btn-primary" href={fileHref(app.id, kind, 'pdf', revision, template)} download>
+                <Download className="icon-sm" /> PDF
+              </a>
+              <a className="btn btn-sm" href={fileHref(app.id, kind, 'docx', revision, template)} download>
+                <Download className="icon-sm" /> Word
+              </a>
+            </>
+          ) : (
+            <>
+              <button className="btn btn-sm btn-quiet" onClick={() => setDraft(docs.original.content)} title="Load the generated original into the editor">
+                <RotateCcw className="icon-sm" /> Start from original
+              </button>
+              <button className="btn btn-sm" onClick={() => setEditing(false)} disabled={save.isPending}>
+                Cancel
+              </button>
+              <button className="btn btn-sm btn-primary" onClick={() => save.mutate(draft)} disabled={save.isPending}>
+                {save.isPending && <Loader2 className="icon-sm spin" />} Save as new revision
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {save.error && <ErrorNotice error={save.error} />}
+      <div className="grid" style={{ alignItems: 'start' }}>
+        {editing && (
+          <div className="c-5" style={{ maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', position: 'sticky', top: 16, paddingRight: 8 }}>
+            <p className="small muted" style={{ marginBottom: 'var(--s-4)' }}>
+              Edits are yours: they aren’t re-checked by AI, so keep every claim true. The generated original is always kept.
+            </p>
+            <DocumentEditor doc={draft} onChange={setDraft} />
+          </div>
+        )}
+        <div className={editing ? 'c-7' : 'c-12'}>
+          {editing && budget !== null && pages !== null && pages > budget && (
+            <div style={{ marginBottom: 'var(--s-4)' }}>
+              <Notice tone="warn" title={`This version runs to ${pageWord(pages)}.`}>
+                {budget === 1 ? 'One page reads best at your experience level.' : 'Two pages is the most a recruiter expects.'} Tighten a bullet or two, or leave out the least relevant ones.
+              </Notice>
+            </div>
+          )}
+          <div className="paper-frame">
+            {pdfFailed || pdf.isError ? (
+              <DocumentSheet doc={shown} template={template} paper={paper} />
+            ) : (
+              <Suspense fallback={<div className="sheet pdf-sheet pdf-sheet-loading" style={{ width: '100%', maxWidth: 816, margin: '0 auto', aspectRatio: '612 / 792' }} aria-busy="true" />}>
+                <PdfPages data={pdf.data ?? null} label={kind === 'resume' ? 'Resume' : 'Cover letter'} onPages={setPages} onError={() => setPdfFailed(true)} />
+              </Suspense>
+            )}
+          </div>
+          <p className="xs faint" style={{ marginTop: 'var(--s-2)' }}>
+            {pdfFailed || pdf.isError
+              ? `Approximate preview of the ${label}; “View PDF” shows the exact file.`
+              : `The exact PDF you’ll download${pages ? `, ${pageWord(pages)}` : ''}${editing ? ', updated as you type' : ''}.`}
+            {which === 'original' ? ' Showing the version generated originally.' : docs.revisionCount > 1 ? ` Revision ${docs.current.revisionNo}, edited ${fmtDateTime(docs.current.createdAt)}.` : ''}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FitTab({ app }: { app: ApplicationView }) {
+  const gap = app.gap;
+  const byId = new Map(gap.requirements.map((r) => [r.requirementId, r]));
+  return (
+    <div className="stack-lg">
+      <div className="grid" style={{ alignItems: 'end' }}>
+        <div className="c-4">
+          <div className="figure" style={{ fontSize: 96 }}>
+            {gap.score}
+            <sup>%</sup>
+          </div>
+          <div className={`band-word band-${gap.band}`}>{BAND_LABEL[gap.band]}</div>
+        </div>
+        <div className="c-8">
+          <p className="lead">{app.recommendations.fitNarrative}</p>
+        </div>
+        <div className="c-12">
+          <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} />
+          <p className="xs faint">Measured at generation time with a {gap.threshold}% limit and {gap.coverage}% evidence coverage. This record doesn’t change if your profile or settings do.</p>
+        </div>
+      </div>
+      <section className="section">
+        <div className="section-head">
+          <h2>Requirements at the time</h2>
+        </div>
+        <table className="ledger">
+          <tbody>
+            {[...gap.requirements]
+              .sort((a, b) => b.share - a.share)
+              .map((r) => (
+                <tr key={r.requirementId}>
+                  <td style={{ width: 30 }}>
+                    <EvidenceMark status={r.status} share={r.share} mine={r.statusSource === 'user'} title={STATUS_LABEL[r.status]} />
+                  </td>
+                  <td>
+                    <div className="req-text">{r.text}</div>
+                    <div className="req-meta">{IMPORTANCE_LABEL[r.importance]}</div>
+                  </td>
+                  <td className="small">{STATUS_LABEL[r.status]}</td>
+                  <td className="r small faint">{r.contribution > 0 ? `+${r.contribution.toFixed(1)}` : '0'}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="section">
+        <div className="section-head">
+          <h2>Your growth plan</h2>
+          <p>Next steps that would make you stronger for roles like this. Not claims about what you already have.</p>
+        </div>
+        {app.recommendations.items.length === 0 ? (
+          <p className="muted">Every requirement was evidenced.</p>
+        ) : (
+          <ol className="list-plain stack">
+            {app.recommendations.items.map((rec, i) => (
+              <li key={rec.requirementId} style={{ borderTop: '1px solid var(--rule)', paddingTop: 'var(--s-4)' }}>
+                <div className="row" style={{ alignItems: 'baseline', flexWrap: 'nowrap' }}>
+                  <span className="tnum faint" style={{ fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
+                  <div className="stack-sm">
+                    <strong>{byId.get(rec.requirementId)?.text ?? rec.requirementId}</strong>
+                    <p className="small">{rec.action}</p>
+                    {rec.practiceProject && <p className="small muted">Practice: {rec.practiceProject}</p>}
+                    <p className="small muted">Evidence to show: {rec.evidenceToProduce}</p>
+                    {rec.resource && <p className="xs faint">Resource: {rec.resource} · effort: {rec.effort}</p>}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ChecksTab({ app }: { app: ApplicationView }) {
+  const v = app.validation;
+  return (
+    <div className="stack-lg">
+      <Notice
+        tone={v.passed ? 'ok' : 'error'}
+        title={
+          !v.passed
+            ? 'Some checks failed.'
+            : v.fixesApplied.length
+              ? `Passed every check after ${v.fixesApplied.length} correction${v.fixesApplied.length > 1 ? 's' : ''}.`
+              : 'Passed every truthfulness and export check.'
+        }
+      >
+        {v.auditSummary && <>The fact-checker’s review of the first draft: {v.auditSummary}</>}
+      </Notice>
+      <ul className="list-plain">
+        {v.checks.map((c) => (
+          <li key={c.id} style={{ display: 'grid', gridTemplateColumns: '24px 1fr', gap: 12, padding: '14px 0', borderBottom: '1px solid var(--rule)' }}>
+            <span style={{ paddingTop: 3 }}>
+              <StateGlyph state={c.status} />
+            </span>
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {c.label} {c.status === 'fixed' && <span className="tag tag-chalk" style={{ marginLeft: 6 }}>corrected</span>}
+                {c.status === 'warning' && <span className="tag" style={{ marginLeft: 6 }}>worth a look</span>}
+              </div>
+              <div className="small muted">{c.detail}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {v.fixesApplied.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>What the fact-check changed</h2>
+            <p>Problems found and corrected before you saw the documents.</p>
+          </div>
+          <table className="ledger">
+            <tbody>
+              {v.fixesApplied.map((fx, i) => (
+                <tr key={i}>
+                  <td className="small" style={{ width: 120 }}>
+                    {fx.action === 'removed' ? 'Removed' : 'Rewritten'}
+                  </td>
+                  <td className="small muted">{fx.problem}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <p className="xs faint">
+        Generated with {String(app.generation.model ?? 'Claude')} in {Math.round(Number(app.generation.durationMs ?? 0) / 1000)}s · profile version {app.profile.versionNo}, revision {app.profile.revisionNo} · scoring method{' '}
+        {app.gap.methodologyVersion}
+      </p>
+    </div>
+  );
+}
+
+export function ApplicationPage() {
+  const { id = '' } = useParams();
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const q = useApplication(id);
+  const all = useApplications();
+  const [tab, setTab] = useState<Tab>('resume');
+  const [confirm, setConfirm] = useState<'delete' | 'regenerate' | null>(null);
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', `/api/applications/${id}`),
+    onSuccess: () => {
+      void qc.invalidateQueries();
+      nav('/suits');
+    },
+  });
+  const regenerate = useMutation({
+    mutationFn: (fittingId: string) => api<{ operation: OperationView }>('POST', `/api/fittings/${fittingId}/generate`),
+    onSuccess: (_r, fittingId) => nav(`/tailor/${fittingId}`),
+  });
+  if (q.isError) return <div className="page"><ErrorNotice error={q.error} actions={<Link className="btn btn-sm" to="/suits">Back to history</Link>} /></div>;
+  const app = q.data;
+  if (!app) return <div className="page"><LoadingBlock lines={6} /></div>;
+  const index = all.data ? all.data.length - all.data.findIndex((a) => a.id === app.id) : null;
+  const paper = (app.generation.paper as 'letter' | 'a4' | undefined) ?? 'letter';
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div className="row-between" style={{ alignItems: 'flex-end' }}>
+          <div>
+            <h1 style={{ fontSize: 'var(--t-2xl)' }}>{app.title ?? 'Untitled role'}</h1>
+            <p className="lead">{[app.company, app.job.details.location].filter(Boolean).join(' · ')}</p>
+            <p className="small faint" style={{ marginTop: 6 }}>
+              {[index ? `Suit ${suitNumber(index)}` : null, `tailored ${fmtDateTime(app.createdAt)}`].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <div className="row">
+            <span className={`tag ${app.validation.passed ? 'tag-sage' : 'tag-red'}`}>{app.validation.passed ? 'Fact-checked' : 'Check warnings'}</span>
+            <span className="tag tnum">Gap {app.score}%</span>
+            <span className="tag">Profile v{app.profile.versionNo}, rev {app.profile.revisionNo}</span>
+          </div>
+        </div>
+      </header>
+      {params.get('new') && (
+        <div style={{ marginBottom: 'var(--s-5)' }}>
+          <Notice tone="ok" title="Your suit is ready and saved to history.">
+            Read it through once, make it sound like you, then download. Every claim was checked against your profile.
+          </Notice>
+        </div>
+      )}
+      <div className="tabs" role="tablist">
+        {(
+          [
+            ['resume', 'Resume'],
+            ['cover_letter', 'Cover letter'],
+            ['fit', 'Fit & growth plan'],
+            ['checks', `Checks${app.validation.fixesApplied.length ? ` · ${app.validation.fixesApplied.length} fixed` : ''}`],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'resume' && <DocumentPane key="resume" app={app} kind="resume" paper={paper} />}
+      {tab === 'cover_letter' && <DocumentPane key="cover" app={app} kind="cover_letter" paper={paper} />}
+      {tab === 'fit' && <FitTab app={app} />}
+      {tab === 'checks' && <ChecksTab app={app} />}
+      <section className="section">
+        <div className="row-between">
+          <div className="row">
+            <Link className="btn" to="/">
+              Back to dashboard
+            </Link>
+            {app.jobUrl && (
+              <a className="btn btn-quiet" href={app.jobUrl} target="_blank" rel="noreferrer">
+                Open the posting
+              </a>
+            )}
+          </div>
+          <div className="row">
+            {app.fittingId && (
+              <button className="btn btn-quiet" onClick={() => setConfirm('regenerate')}>
+                <RefreshCw className="icon-sm" /> Tailor again
+              </button>
+            )}
+            <button className="btn btn-quiet" onClick={() => setConfirm('delete')}>
+              <Trash2 className="icon-sm" /> Delete
+            </button>
+          </div>
+        </div>
+      </section>
+      <ConfirmDialog open={confirm === 'delete'} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}>
+        <p>The resume, cover letter, their files, and the job analysis behind them are permanently removed from this Mac.</p>
+        <p className="small">Copies Anthropic may hold from the AI requests follow your Claude account’s retention settings.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === 'regenerate'}
+        tone="primary"
+        title="Tailor this job again?"
+        confirmLabel="Tailor again"
+        busy={regenerate.isPending}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => app.fittingId && regenerate.mutate(app.fittingId)}
+      >
+        <p>A new suit is created from your current profile. This one stays in your history unchanged.</p>
+        {regenerate.error && <ErrorNotice error={regenerate.error} />}
+      </ConfirmDialog>
+    </div>
+  );
+}
