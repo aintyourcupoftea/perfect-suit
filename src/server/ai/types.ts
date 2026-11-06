@@ -8,7 +8,9 @@ export type AiTask =
   | 'job.extract'
   | 'job.match'
   | 'suit.generate'
-  | 'suit.audit';
+  | 'suit.audit'
+  | 'suit.screen'
+  | 'suit.strengthen';
 
 export interface StructuredRequest<T> {
   task: AiTask;

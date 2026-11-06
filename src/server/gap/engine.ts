@@ -12,7 +12,7 @@ import {
 import type { NormalizedRequirement, RequirementAssessment } from '../../shared/job.ts';
 import type { Confirmation } from '../../shared/profile.ts';
 import { conceptParts, mentions, normalizeConceptKey, type TermIndex } from '../text/concepts.ts';
-import { isPersonalGate } from './normalize.ts';
+import { isPersonalGate, yearsStated } from './normalize.ts';
 import {
   baseWeight,
   CONFIDENCE_BANDS,
@@ -280,8 +280,12 @@ export function computeGap(input: GapInput): GapResult {
     }
     // A saved "yes" that never said for how long can't settle a years requirement on its own.
     const savedRaw = GENERIC_CONCEPTS.has(key) ? undefined : confirmationByKey.get(key);
-    const stored = savedRaw && req.yearsRequired && savedRaw.status === 'confirmed' && savedRaw.years === null ? undefined : savedRaw;
-    if (savedRaw && !stored) {
+    const yesWithoutYears = Boolean(savedRaw && req.yearsRequired && savedRaw.status === 'confirmed' && savedRaw.years === null);
+    // A saved "no" to "2-4 years of DevOps" says nothing about "1+ year of DevOps" or about DevOps itself: the dates settle those.
+    // A plain "no" to Azure still means no, on a job asking for three years of it too.
+    const noAboutYears = Boolean(savedRaw && savedRaw.status === 'denied' && yearsStated(savedRaw.label) !== null);
+    const stored = yesWithoutYears || noAboutYears ? undefined : savedRaw;
+    if (yesWithoutYears) {
       if (w.status === 'unknown' || w.status === 'contradicted') rule('inferred', 'You confirmed this before, but not for how long; the years asked here are still open.');
       else w.notes.push('You confirmed this before, but not for how long; the years asked here are still open.');
     }

@@ -14,6 +14,8 @@ All AI requests go through the Claude Code installed on your Mac, signed in with
 | Fit measurement | The job’s requirements and your profile: roles, bullets, projects, education, skills, your saved answers | Name, email, phone, links |
 | Tailoring | The job, the fit results and the same profile view | Name, email, phone, links (added to documents by the app) |
 | Fact-check | The drafted document text and the same profile view | Name and contact details |
+| Screening panel | The job's requirements and the resume's extracted text, with name, email, phone and links removed | Your profile, your answers, the cover letter |
+| Revision pass | The drafted resume text, what the panel couldn't find, and the same profile view | Name and contact details |
 | “Send a test request” (Settings) | A fixed test sentence | Any personal data |
 
 Job pages are fetched by your Mac directly from the employer’s or job board’s site; Anthropic is not involved in that.

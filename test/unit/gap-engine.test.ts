@@ -503,6 +503,42 @@ describe('gap-v2: evidence the AI can\'t back up is not credited', () => {
   });
 });
 
+describe('gap-v3: a saved “no” about years stays about those years', () => {
+  const denial = (label: string, conceptKey: string): Confirmation => ({ id: 'U1', conceptKey, label, status: 'denied', years: null, details: null, source: 'clarification', createdAt: '' });
+
+  it('does not carry “no” to 2-4 years of DevOps over to a job asking for one year', () => {
+    const r = req({ conceptKey: 'devops-experience', text: 'At least 1 year of DevOps', category: 'experience', yearsRequired: 1 });
+    const out = run([[r, 'demonstrated', { candidateYears: 1.8 }]], { totalYearsExperience: 1.8, confirmations: [denial('2-4 years of hands-on experience in DevOps', 'devops-experience')] });
+    expect(out.requirements[0]).toMatchObject({ status: 'demonstrated', shortfall: { central: 0 } });
+    expect(out.score).toBe(0);
+    expect(out.decision).toBe('eligible');
+  });
+
+  it('does not treat “no” to some number of years as “no” to the skill itself', () => {
+    const r = req({ conceptKey: 'kubernetes', text: 'Kubernetes' });
+    const out = run([[r, 'demonstrated']], { confirmations: [denial('5+ years of Kubernetes', 'kubernetes')] });
+    expect(out.requirements[0]!.status).toBe('demonstrated');
+  });
+
+  it('still lets the dates decide when they fall short', () => {
+    const r = req({ conceptKey: 'devops-experience', text: 'At least 4 years of DevOps', category: 'experience', yearsRequired: 4 });
+    const out = run([[r, 'demonstrated', { candidateYears: 1.8 }]], { totalYearsExperience: 1.8, confirmations: [denial('2-4 years of hands-on experience in DevOps', 'devops-experience')] });
+    expect(out.requirements[0]!.status).toBe('partial');
+    expect(out.requirements[0]!.shortfall.central).toBeGreaterThan(0.5);
+  });
+
+  it('keeps a plain “no” about a skill, and the person’s “no” given for this very job', () => {
+    const r = req({ conceptKey: 'azure', text: 'Azure' });
+    expect(run([[r, 'unknown']], { confirmations: [denial('Native cloud experience with Azure', 'azure')] }).requirements[0]!.status).toBe('user_denied');
+    // A plain "no" is still a "no" when another job asks for years of it.
+    const threeYears = req({ conceptKey: 'azure', text: '3+ years of Azure', yearsRequired: 3 });
+    expect(run([[threeYears, 'unknown']], { confirmations: [denial('Native cloud experience with Azure', 'azure')] }).requirements[0]!.status).toBe('user_denied');
+    const years = req({ conceptKey: 'devops-experience', text: 'At least 1 year of DevOps', category: 'experience', yearsRequired: 1 });
+    const out = run([[years, 'demonstrated', { candidateYears: 1.8 }]], { totalYearsExperience: 1.8, answers: [answer(years, 'no')] });
+    expect(out.requirements[0]!.status).toBe('user_denied');
+  });
+});
+
 describe('gap-v2: requirement extraction safety nets', () => {
   it('recovers a year count the extraction missed, but not for alternatives', () => {
     const [go, deg] = normalizeRequirements([

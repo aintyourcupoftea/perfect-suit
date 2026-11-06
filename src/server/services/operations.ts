@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { AppError, toStoredError, type StoredError } from '../errors.ts';
 import { fromJson, fromJsonOrNull, toJson, type Database } from '../storage/db.ts';
 
-export type OperationKind = 'profile.analyze' | 'fitting.analyze' | 'fitting.rematch' | 'suit.generate';
+export type OperationKind = 'profile.analyze' | 'fitting.analyze' | 'fitting.rematch' | 'suit.generate' | 'suit.screen';
 export type OperationStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 export type StageStatus = 'pending' | 'active' | 'done' | 'skipped' | 'failed';
 

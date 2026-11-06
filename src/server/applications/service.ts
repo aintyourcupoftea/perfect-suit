@@ -9,6 +9,7 @@ import {
 import type { GapResult } from '../../shared/gap.ts';
 import type { JobDetails, NormalizedRequirement, Recommendation } from '../../shared/job.ts';
 import type { Confirmation, ProfileComputed, ProfileFacts } from '../../shared/profile.ts';
+import type { ScreeningReport } from '../../shared/screening.ts';
 import type { ValidationReport } from '../../shared/tailoring.ts';
 import { withoutEmDashes } from '../documents/dashes.ts';
 import { downloadName, renderText } from '../documents/format.ts';
@@ -17,6 +18,7 @@ import { renderPdf } from '../documents/render-pdf.ts';
 import { getTemplate, type PaperSize } from '../documents/templates.ts';
 import { pageBudget } from '../tailoring/fit.ts';
 import { AppError, notFound } from '../errors.ts';
+import type { OperationView } from '../services/operations.ts';
 import type { SettingsService } from '../services/settings.ts';
 import { fromJson, toJson, type Database } from '../storage/db.ts';
 import { readStoredFile, removeStoredFile } from '../storage/files.ts';
@@ -51,6 +53,8 @@ export interface ApplicationView extends ApplicationSummary {
   generation: Record<string, unknown>;
   template: TemplateId;
   documents: Record<DocumentKind, { current: DocumentRevision; original: DocumentRevision; revisionCount: number }>;
+  /** A panel run in progress for this suit, added by the route. */
+  screeningOperation?: OperationView | null;
 }
 
 interface AppRow {
@@ -84,8 +88,8 @@ interface DocRow {
 }
 
 /** Files pressed by this layout engine (or later) are served as stored; older ones are re-pressed with the same content. */
-/** Files from suits made before this version are rendered again on download (3: no em dashes). */
-export const LAYOUT_VERSION = 3;
+/** Files from suits made before this version are rendered again on download (3: no em dashes; 4: section headings parsers can read). */
+export const LAYOUT_VERSION = 4;
 
 interface GenerationMeta {
   paper?: PaperSize;
@@ -197,6 +201,12 @@ export class ApplicationService {
       now,
     );
     return { revisionNo: next, origin: 'edited', createdAt: now, content: parsed.data };
+  }
+
+  /** Keep the panel's latest read with the suit. The documents themselves are untouched. */
+  saveScreening(id: string, report: ScreeningReport): void {
+    const validation = fromJson<ValidationReport>(this.row(id).validation);
+    this.d.db.run('UPDATE applications SET validation = ? WHERE id = ?', toJson({ ...validation, screening: report }), id);
   }
 
   private revisionRow(id: string, kind: DocumentKind, revision: 'original' | 'latest' | number): DocRow {

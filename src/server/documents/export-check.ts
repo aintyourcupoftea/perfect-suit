@@ -60,7 +60,7 @@ function matches(word: string, probe: string, prefix: boolean): boolean {
   return prefix ? word.startsWith(probe) : word === probe;
 }
 
-function missing(text: string, needles: string[]): string[] {
+export function missing(text: string, needles: string[]): string[] {
   const hay = normalizeForMatch(text).split(' ');
   return needles.filter((n) => !survives(hay, n));
 }

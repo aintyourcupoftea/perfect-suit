@@ -144,6 +144,9 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  // Empty on purpose. An experiment that was never merged used this number on some data folders,
+  // adding a nullable column nothing here reads. Reserving it means the next real migration runs everywhere.
+  /* v2 */ `-- reserved`,
 ];
 
 export class Database {

@@ -9,7 +9,7 @@ import { renderDocx } from '../../src/server/documents/render-docx.ts';
 import { chooseLayout, layoutDocument, renderPdf, SHORT_LAST_PAGE } from '../../src/server/documents/render-pdf.ts';
 import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import type { Draft } from '../../src/server/tailoring/assemble.ts';
-import { fitResume, MIN_SECOND_PAGE, pageBudget } from '../../src/server/tailoring/fit.ts';
+import { fitResume, pageBudget } from '../../src/server/tailoring/fit.ts';
 import { extractPdfText } from '../../src/server/resume/extract-pdf.ts';
 import { normalizeForMatch } from '../../src/server/text/match.ts';
 import { sampleCoverLetter, sampleResume } from '../fixtures/sample-documents.ts';
@@ -105,6 +105,18 @@ describe('document export', () => {
     expect((await verifyExport(other, pdf.buffer, docx)).ok).toBe(false);
   });
 
+  it('sets section headings so a parser reads whole words, in both templates at every density', async () => {
+    // Letter-spaced headings once came back as "E D U C AT I O N", and parsers find sections by those words.
+    for (const id of ['savile', 'bespoke'] as const) {
+      for (const level of [0, 2, 4]) {
+        const pdf = await renderPdf(sampleResume, TEMPLATES[id], 'letter', { level });
+        const { text } = await extractPdfText(new Uint8Array(pdf.buffer));
+        const lines = text.split('\n').map((l) => normalizeForMatch(l));
+        for (const s of sampleResume.sections) expect(lines, `${id} level ${level}: ${s.title}`).toContain(normalizeForMatch(s.title));
+      }
+    }
+  });
+
   it('sets text without ligatures, so ATS extraction keeps every letter', async () => {
     const pdf = await renderPdf(sampleResume, TEMPLATES.savile, 'letter');
     const { text } = await extractPdfText(new Uint8Array(pdf.buffer));
@@ -170,61 +182,78 @@ describe('document export', () => {
     expect(displayContact('Pune, India')).toBe('Pune, India');
   });
 
-  it('allows two pages at any career stage unless the person chose one', () => {
-    expect(pageBudget('auto')).toBe(2);
-    expect(pageBudget(undefined)).toBe(2);
+  it('allows up to three pages at any career stage unless the person chose one', () => {
+    expect(pageBudget('auto')).toBe(3);
+    expect(pageBudget(undefined)).toBe(3);
     expect(pageBudget('one')).toBe(1);
   });
 
   it('keeps a resume that fits on one page to one page, with nothing cut', () => {
     const resume: ResumeDocument = { ...structuredClone(sampleResume), sections: sampleResume.sections.filter((s) => s.id !== 'projects') };
-    const out = fitResume(draftOf(resume), { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
-    expect(out).toMatchObject({ budget: 2, target: 1, removed: [], pages: { savile: 1, bespoke: 1 } });
+    const out = fitResume(draftOf(resume), { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ budget: 3, target: 1, removed: [], pages: { savile: 1, bespoke: 1 } });
   });
 
-  it('uses a second page, with nothing cut, when the material fills it well', () => {
+  it('uses a second page, with nothing cut, when the material fills it', () => {
     const draft = draftOf(longResume(3, 4));
-    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], primary: TEMPLATES.bespoke, paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], primary: TEMPLATES.bespoke, paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
     expect(out).toMatchObject({ target: 2, removed: [], pages: { savile: 2, bespoke: 2 } });
-    for (const t of [TEMPLATES.savile, TEMPLATES.bespoke]) expect(chooseLayout(draft.resume, t, 'letter', { maxPages: 2 }).lastPageFill).toBeGreaterThanOrEqual(MIN_SECOND_PAGE);
   });
 
-  it('folds a second page that would be under half full, even one fuller than a spill-over', () => {
-    // Find material that leaves page two between a third and a half full.
-    let resume: ResumeDocument | null = null;
-    for (let bullets = 4; bullets <= 9 && !resume; bullets++) {
-      for (let last = 1; last <= 6 && !resume; last++) {
-        const candidate = longResume(3, [bullets, bullets, last]);
+  it('uses a third page, with nothing cut, when the evidence needs it', () => {
+    const draft = draftOf(longResume(5, 9));
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ target: 3, removed: [], pages: { savile: 3, bespoke: 3 } });
+  });
+
+  /** Bullets with no number in them, so the fitter sees them as context rather than measured proof. */
+  const wordy = (resume: ResumeDocument): ResumeDocument => {
+    const exp = resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('fixture');
+    for (const e of exp.entries) e.bullets = e.bullets.map(() => 'Rebuilt the deployment pipeline for a dozen services with automated checks and staged rollouts, which shortened releases from days to hours across teams.');
+    return resume;
+  };
+
+  /** Material that leaves the last page in the given band. */
+  const leavingLastPage = (low: number, high: number): ResumeDocument => {
+    for (let bullets = 4; bullets <= 9; bullets++) {
+      for (let last = 1; last <= 6; last++) {
+        const candidate = wordy(longResume(3, [bullets, bullets, last]));
         candidate.sections = candidate.sections.filter((s) => s.id !== 'projects');
-        const l = chooseLayout(candidate, TEMPLATES.savile, 'letter', { maxPages: 2 });
-        if (l.pages === 2 && l.lastPageFill >= SHORT_LAST_PAGE + 0.03 && l.lastPageFill < MIN_SECOND_PAGE - 0.03) resume = candidate;
+        const l = chooseLayout(candidate, TEMPLATES.savile, 'letter', { maxPages: 3 });
+        if (l.pages === 2 && l.lastPageFill >= low && l.lastPageFill < high) return candidate;
       }
     }
-    if (!resume) throw new Error('no material in the band was found');
-    const out = fitResume(draftOf(resume, (loc) => (loc.endsWith('.b1') ? 3 : 1)), { templates: [TEMPLATES.savile], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
-    expect(out).toMatchObject({ target: 1, fits: true, pages: { savile: 1 } });
-    expect(out.notes.join(' ')).toMatch(/less than half full/);
+    throw new Error('no material in the band was found');
+  };
+
+  it('keeps a half-empty second page rather than cutting anything to make it look neater', () => {
+    const resume = leavingLastPage(SHORT_LAST_PAGE + 0.03, 0.47);
+    const out = fitResume(draftOf(resume, (loc) => (loc.endsWith('.b1') ? 3 : 1)), { templates: [TEMPLATES.savile], paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
+    expect(out).toMatchObject({ target: 2, removed: [], fits: true, pages: { savile: 2 } });
   });
 
-  it('folds a second page that would be nearly empty back onto one full page', () => {
+  it('cuts nothing to tidy a short last page, not even a bullet rated as context (it once dropped someone’s only $70K bullet)', () => {
+    const resume = structuredClone(sampleResume);
     // As written, the sample spills a few lines onto page two in both templates.
-    expect(layoutDocument(sampleResume, TEMPLATES.savile, 'letter', 0)).toMatchObject({ pages: 2 });
-    expect(layoutDocument(sampleResume, TEMPLATES.savile, 'letter', 0).lastPageFill).toBeLessThan(SHORT_LAST_PAGE);
-    const draft = draftOf(structuredClone(sampleResume));
-    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
-    expect(out).toMatchObject({ budget: 2, target: 1, fits: true, pages: { savile: 1, bespoke: 1 } });
-    expect(out.removed.length).toBeGreaterThan(0);
-    expect(out.notes.join(' ')).toMatch(/less than half full, so your resume was kept to one full page/);
+    expect(layoutDocument(resume, TEMPLATES.savile, 'letter', 0)).toMatchObject({ pages: 2 });
+    expect(layoutDocument(resume, TEMPLATES.savile, 'letter', 0).lastPageFill).toBeLessThan(SHORT_LAST_PAGE);
+    const draft = draftOf(resume, () => 1);
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
+    expect(out.removed).toEqual([]);
+    expect(out.fits).toBe(true);
   });
 
-  it('keeps two pages, and leaves the draft untouched, when one page would cut below every role’s floor', () => {
-    const resume = longResume(5, [3, 2, 1, 1, 1]);
-    resume.sections = resume.sections.filter((s) => s.id !== 'projects');
+  it('under a hard page limit, gives up context before proof', () => {
+    const resume = wordy(longResume(2, 8));
+    const exp = resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('fixture');
+    exp.entries[0]!.bullets[7] = 'Cut about $70K a year in cloud spend by right-sizing workloads across every environment.';
     const draft = draftOf(resume);
-    const before = structuredClone(draft);
-    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
-    expect(out).toMatchObject({ target: 2, removed: [], pages: { savile: 2, bespoke: 2 } });
-    expect(draft).toEqual(before);
+    const out = fitResume(draft, { templates: [TEMPLATES.savile], paper: 'letter', budget: 1, keepEvidenceFor: new Set() });
+    expect(out.fits).toBe(true);
+    expect(out.removed.length).toBeGreaterThan(0);
+    expect(out.removed.map((r) => r.text).join(' ')).not.toContain('$70K');
   });
 
   it('runs every page but the last down to the bottom margin, even when the next entry had to move on whole', async () => {
@@ -301,7 +330,7 @@ describe('document export', () => {
     const resume: ResumeDocument = structuredClone(sampleResume);
     resume.header.headline = 'DevOps Engineer | CI/CD, Release Management and Kubernetes/OpenShift | Regulated Financial Services Platforms and Clearing';
     const draft = draftOf(resume);
-    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 2, keepEvidenceFor: new Set() });
+    const out = fitResume(draft, { templates: [TEMPLATES.savile, TEMPLATES.bespoke], paper: 'letter', budget: 3, keepEvidenceFor: new Set() });
     expect(out.headline?.to).toBe('DevOps Engineer | CI/CD, Release Management and Kubernetes/OpenShift');
   });
 

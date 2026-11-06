@@ -17,6 +17,14 @@ export function requirePrivacy(ctx: AppContext): void {
 
 const IdParam = z.object({ id: z.string().uuid() });
 
+/** Real numbers and detail the person adds about a line of their work, so future resumes can say them. */
+const ProofSchema = z.object({
+  items: z
+    .array(z.object({ key: z.string().min(1).max(60), topic: z.string().min(1).max(500), details: z.string().trim().min(1).max(1200) }))
+    .min(1)
+    .max(20),
+});
+
 export function attachment(reply: FastifyReply, filename: string, mime: string): FastifyReply {
   const ascii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
   return reply
@@ -80,6 +88,12 @@ export function registerProfileRoutes(app: FastifyInstance, ctx: AppContext): vo
     const { id } = parseInput(IdParam, req.params);
     const f = ctx.profiles.resumeFile(id);
     return attachment(reply, f.name, f.mime).send(f.data);
+  });
+
+  app.post('/api/profile/proof', async (req) => {
+    const { items } = parseInput(ProofSchema, req.body);
+    ctx.profiles.recordConfirmations(items.map((i) => ({ conceptKey: i.key, label: `Proof: ${i.topic}`.slice(0, 120), status: 'confirmed', years: null, details: i.details })));
+    return { profile: ctx.profiles.active() };
   });
 
   app.patch('/api/profile', async (req) => {

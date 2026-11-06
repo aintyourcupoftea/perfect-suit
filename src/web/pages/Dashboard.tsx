@@ -131,7 +131,14 @@ export function Dashboard() {
                       <span className="faint">—</span>
                     )}
                   </td>
-                  <td className="small">{f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}</td>
+                  <td className="small">
+                    {f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
+                    {!f.analyzing && f.bestGrade && (f.decision === 'eligible' || f.decision === 'needs_clarification') && (
+                      <div className="xs faint" title="The best grade a resume can reach on a must-have-first screener, if every open question is answered yes.">
+                        {f.bestGrade === 'A' ? 'Can reach an A' : `${f.bestGrade} at best`}
+                      </div>
+                    )}
+                  </td>
                   <td className="r">
                     <Link to={`/tailor/${f.id}`} className="btn btn-quiet btn-sm" aria-label={`Continue ${f.title ?? 'job'}`}>
                       <ArrowRight className="icon-sm" />

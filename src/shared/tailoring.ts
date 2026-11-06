@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EvidenceRefSchema } from './common.ts';
+import type { ScreeningReport } from './screening.ts';
 
 /*
  * What the model is allowed to author. Employers, titles, dates, institutions
@@ -49,7 +50,7 @@ export const TailoringOutputSchema = z.object({
       .array(
         z.object({
           ref: z.string().max(16).describe('The experience id, e.g. "E1". Include EVERY experience entry from the profile.'),
-          bullets: z.array(SourcedBullet).max(8),
+          bullets: z.array(SourcedBullet).max(14),
         }),
       )
       .max(40),
@@ -100,6 +101,39 @@ export const AuditOutputSchema = z.object({
 });
 export type AuditOutput = z.infer<typeof AuditOutputSchema>;
 
+/* ------------------------------------------------------------------------- */
+/* Revision pass: close what a blind screener could not see.                  */
+/* ------------------------------------------------------------------------- */
+
+export const StrengthenOutputSchema = z.object({
+  edits: z
+    .array(
+      z.object({
+        location: z.string().max(60).describe('The location key exactly as given in the document listing, e.g. "resume.exp.E2.b3" or "resume.summary".'),
+        replacement: z.string().min(1).max(1500).describe('The full new text for that location.'),
+        sourceRefs: z.array(EvidenceRefSchema).max(6).describe('Citation ids this text relies on.'),
+        addresses: z.array(z.string().max(16)).max(6).default([]).describe('Requirement ids this text now proves.'),
+      }),
+    )
+    .max(30),
+  additions: z
+    .array(
+      z.object({
+        ref: z.string().max(16).describe('The role or project id the work belongs to, e.g. "E2" or "P1".'),
+        text: z.string().min(1).max(400).describe('A new resume bullet. Plain text, no citation ids inside it.'),
+        sourceRefs: z.array(EvidenceRefSchema).min(1).max(6),
+        addresses: z.array(z.string().max(16)).max(6).default([]),
+        relevance: z.number().int().min(1).max(3).default(2),
+      }),
+    )
+    .max(14),
+  unresolved: z
+    .array(z.object({ requirementId: z.string().max(16), reason: z.string().max(300) }))
+    .max(40)
+    .describe('Holes the evidence cannot close truthfully, with why.'),
+});
+export type StrengthenOutput = z.infer<typeof StrengthenOutputSchema>;
+
 export type CheckStatus = 'pass' | 'fixed' | 'warning' | 'fail';
 
 export interface ValidationCheck {
@@ -116,4 +150,6 @@ export interface ValidationReport {
   warnings: string[];
   auditSummary: string | null;
   requirementCoverage: Array<{ requirementId: string; addressedIn: string; note: string }>;
+  /** The blind panel's read of the finished file. Missing on suits made before the panel, or if it could not run. */
+  screening?: ScreeningReport | null;
 }

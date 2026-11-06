@@ -43,7 +43,8 @@ export const TEMPLATE_TOKENS: Record<TemplateId, TemplateTokens> = {
     size: { name: 21, headline: 10.5, contact: 9, section: 9.5, entry: 10.5, body: 10, meta: 9.5 },
     color: { text: '#1B1B1F', muted: '#55565C', accent: '#1F2F4D', rule: '#B9BCC4' },
     space: { afterName: 3, afterHeader: 10, sectionBefore: 11, afterSectionTitle: 5, entryBefore: 6, afterEntryHead: 2, bullet: 2, lineGap: 1.4, paragraph: 8 },
-    sectionTitle: { uppercase: true, tracking: 1.4, rule: true, accent: true },
+    // Wider tracking than about 0.9pt makes PDF parsers read headings as letters: "E D U C AT I O N".
+    sectionTitle: { uppercase: true, tracking: 0.6, rule: true, accent: true },
     nameStyle: { uppercase: false, tracking: 0.3, weight: 'semibold' },
     bullet: { glyph: '•', indent: 4, textIndent: 13 },
     margin: { top: 50, bottom: 50, left: 54, right: 54 },

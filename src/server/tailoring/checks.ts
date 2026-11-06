@@ -3,8 +3,9 @@ import type { Confirmation, ProfileFacts } from '../../shared/profile.ts';
 import { hasEmDash } from '../documents/dashes.ts';
 import { renderText } from '../documents/format.ts';
 import { citableTexts, definedRefs } from '../profile/verify.ts';
+import { sha256 } from '../storage/files.ts';
 import { mentions, normalizeConceptKey, termIndex } from '../text/concepts.ts';
-import { extractNumbers, normalizeForMatch, SourceIndex } from '../text/match.ts';
+import { extractNumbers, measures, normalizeForMatch, SourceIndex } from '../text/match.ts';
 import { applyEdits, listDraft, type Draft, type Edit } from './assemble.ts';
 
 export interface CheckContext {
@@ -45,6 +46,7 @@ export type ProblemKind =
   | 'first_person'
   | 'duplicate'
   | 'missing_keyword'
+  | 'listed_only'
   | 'self_undermining'
   | 'em_dash'
   | 'ai_tell'
@@ -359,10 +361,13 @@ export function findProblems(draft: Draft, ctx: CheckContext): Problem[] {
     problems.push({ location: 'cover', kind: 'length', severity: 'should_fix', message: `Cover letter is ${letterWords} words (aim for roughly 250–380).` });
   }
   const resumeWords = wordCount(resumeText);
-  if (resumeWords > 1100) problems.push({ location: 'resume', kind: 'length', severity: 'should_fix', message: `Resume is ${resumeWords} words and may run past two pages.` });
+  if (resumeWords > 1650) problems.push({ location: 'resume', kind: 'length', severity: 'should_fix', message: `Resume is ${resumeWords} words and may run past three pages.` });
 
   for (const m of missingKeywords(draft, ctx)) {
     problems.push({ location: 'resume', kind: 'missing_keyword', severity: 'should_fix', message: `Your profile has evidence for “${m.text}”, but the resume never names it.` });
+  }
+  for (const m of listedOnlyRequirements(draft, ctx)) {
+    problems.push({ location: 'resume', kind: 'listed_only', severity: 'should_fix', message: `“${m.text}” is required, but the resume only lists it in Skills. Screeners look for it in described work.` });
   }
 
   const letter = new SourceIndex(draft.cover.paragraphs.join(' '));
@@ -388,6 +393,49 @@ export function missingKeywords(draft: Draft, ctx: CheckContext): EvidencedRequi
   // The whole resume as a screener reads it, education and certifications included.
   const index = termIndex([renderText(draft.resume)]);
   return ctx.evidenced.filter((r) => r.importance !== 'bonus' && !mentions(index, r.conceptKey));
+}
+
+/**
+ * Required items the person meets that the resume names only in Skills. Screeners
+ * judge each requirement against the text and point at where they found the proof;
+ * a term in a list is a claim, and the same term in a described role is evidence.
+ */
+export function listedOnlyRequirements(draft: Draft, ctx: CheckContext): EvidencedRequirement[] {
+  if (!ctx.evidenced?.length) return [];
+  const resume = draft.resume;
+  const all = termIndex([renderText(resume)]);
+  const shown = termIndex([renderText({ ...resume, header: { ...resume.header, headline: null }, sections: resume.sections.filter((s) => s.id !== 'skills') })]);
+  return ctx.evidenced.filter((r) => r.importance === 'required' && mentions(all, r.conceptKey) && !mentions(shown, r.conceptKey));
+}
+
+/** The key an answer about one role is saved under, so the writer can make room for it in that role. */
+export function roleProofKey(title: string, employer: string | null): string {
+  return `proof-role-${sha256([title, employer].filter(Boolean).join(', ')).slice(0, 10)}`;
+}
+
+export interface UnusedNumber {
+  ref: string;
+  text: string;
+  numbers: string[];
+}
+
+/**
+ * Measured results in the person's own record that never reached the page. They
+ * are the strongest lines a resume can carry, and nothing about them is a guess.
+ */
+export function unusedNumbers(draft: Draft, ctx: CheckContext): UnusedNumber[] {
+  const printed = new SourceIndex(renderText(draft.resume)).numbers;
+  const sources = [
+    ...ctx.facts.experience.flatMap((e) => e.highlights.map((h) => ({ ref: h.id, text: h.text }))),
+    ...ctx.facts.projects.flatMap((p) => p.contributions.map((c) => ({ ref: c.id, text: c.text }))),
+    ...ctx.confirmations.filter((c) => c.status !== 'denied' && c.details).map((c) => ({ ref: c.id, text: c.details! })),
+  ];
+  const out: UnusedNumber[] = [];
+  for (const { ref, text } of sources) {
+    const left = measures(text).filter((n) => !printed.has(n.core));
+    if (left.length) out.push({ ref, text, numbers: left.map((n) => n.raw) });
+  }
+  return out;
 }
 
 /** Required, evidenced requirements whose evidence the resume neither cites nor names. */

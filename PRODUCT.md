@@ -16,7 +16,7 @@ The owner, running their own job search on a MacBook Air. An ambitious professio
 
 ## Product Purpose
 
-Turns one master resume into a precise, versioned professional profile, measures that profile against a specific job, and — only when the measured gap is within the user's limit (30% by default) — tailors a resume and cover letter that present genuine experience as strongly as possible. Success: the user applies to fewer, better-fitting jobs with documents they would happily sign, and knows exactly what to build next for the roles still out of reach.
+Turns one master resume into a precise, versioned professional profile, measures that profile against a specific job, and — only when the measured gap is within the user's limit (30% by default) — tailors a resume and cover letter that present genuine experience as strongly as possible, so that the file alone proves everything the person really has. Success: the user applies to fewer, better-fitting jobs with documents they would happily sign, and knows exactly what to build next for the roles still out of reach.
 
 ## Positioning
 
@@ -35,7 +35,8 @@ Measurement before tailoring. A deterministic, explainable gap score (importance
 - Requirement evidence states: demonstrated, partial, inferred, unknown, contradicted, and user-confirmed / limited / denied. Unknown is never treated as missing.
 - The gap threshold is configurable (default 30%, inclusive). Mandatory prerequisites can block a role on their own.
 - Terminology: a "suit" is a tailored application package (resume + cover letter); a "fitting" is the analysis of one job; "out of stock" means outside the threshold.
-- Generated documents stay ATS-friendly: single column, real selectable text, real bullets.
+- Generated documents stay ATS-friendly: single column, real selectable text, real bullets, nothing hidden. Resumes run one to three pages, as the evidence needs.
+- A blind panel reads each finished PDF the way big-company screeners do, must-haves first (docs/SCREENING.md). It only ever credits what is true and on the page, and it never promises an outcome.
 - Undecided: a hosted multi-user version (it would require API-key authentication and a new security model).
 
 ## Brand Commitments

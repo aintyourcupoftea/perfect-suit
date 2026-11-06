@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { Importance, RequirementCategory } from './job.ts';
 
-export const METHODOLOGY_VERSION = 'gap-v2';
+export const METHODOLOGY_VERSION = 'gap-v3';
+
+/** Evidence years at or above this share of the stated minimum count as meeting it. */
+export const YEARS_TOLERANCE = 0.85;
 
 /** Final per-requirement status after AI assessment, rule checks and user answers. */
 export type EngineStatus =

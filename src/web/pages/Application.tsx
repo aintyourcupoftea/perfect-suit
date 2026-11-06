@@ -3,16 +3,18 @@ import { Check, Copy, Download, FileText, Loader2, Pencil, RefreshCw, RotateCcw,
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { AnyDocument, DocumentKind, TemplateId } from '../../shared/documents.ts';
+import { VERDICT_LABEL } from '../../shared/screening.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { DocumentEditor } from '../components/DocumentEditor.tsx';
 import { DocumentSheet } from '../components/DocumentSheet.tsx';
 import { EvidenceMark, MeasureStrip, StateGlyph } from '../components/marks.tsx';
+import { ScreeningTab } from '../components/ScreeningTab.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice } from '../components/ui.tsx';
 import { api, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView } from '../lib/api.ts';
 import { BAND_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime, suitNumber } from '../lib/format.ts';
 import { qk, useApplication, useApplications } from '../lib/hooks.ts';
 
-type Tab = 'resume' | 'cover_letter' | 'fit' | 'checks';
+type Tab = 'resume' | 'cover_letter' | 'screening' | 'fit' | 'checks';
 
 // pdf.js is large; load it only when a document is on screen.
 const PdfPages = lazy(() => import('../components/PdfPages.tsx').then((m) => ({ default: m.PdfPages })));
@@ -157,7 +159,7 @@ function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: Docume
           {editing && budget !== null && pages !== null && pages > budget && (
             <div style={{ marginBottom: 'var(--s-4)' }}>
               <Notice tone="warn" title={`This version runs to ${pageWord(pages)}.`}>
-                {budget === 1 ? 'You chose one-page resumes in Settings.' : 'Two pages is the most a recruiter expects.'} Tighten a bullet or two, or leave out the least relevant ones.
+                {budget === 1 ? 'You chose one-page resumes in Settings.' : `That’s past the limit of ${budget}.`} Tighten a bullet or two, or leave out the least relevant ones.
               </Notice>
             </div>
           )}
@@ -355,6 +357,7 @@ export function ApplicationPage() {
           </div>
           <div className="row">
             <span className={`tag ${app.validation.passed ? 'tag-sage' : 'tag-red'}`}>{app.validation.passed ? 'Fact-checked' : 'Check warnings'}</span>
+            {app.validation.screening && <span className={`tag ${app.validation.screening.verdict === 'elite' || app.validation.screening.verdict === 'strong' ? 'tag-sage' : 'tag-chalk'}`}>Panel: {VERDICT_LABEL[app.validation.screening.verdict]}</span>}
             <span className="tag tnum">Gap {app.score}%</span>
             <span className="tag">Profile v{app.profile.versionNo}, rev {app.profile.revisionNo}</span>
           </div>
@@ -363,7 +366,7 @@ export function ApplicationPage() {
       {params.get('new') && (
         <div style={{ marginBottom: 'var(--s-5)' }}>
           <Notice tone="ok" title="Your suit is ready and saved to history.">
-            Read it through once, make it sound like you, then download. Every claim was checked against your profile.
+            Read it through once, make it sound like you, then download. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
           </Notice>
         </div>
       )}
@@ -372,6 +375,7 @@ export function ApplicationPage() {
           [
             ['resume', 'Resume'],
             ['cover_letter', 'Cover letter'],
+            ['screening', 'Screening'],
             ['fit', 'Fit & growth plan'],
             ['checks', `Checks${app.validation.fixesApplied.length ? ` · ${app.validation.fixesApplied.length} fixed` : ''}`],
           ] as const
@@ -383,6 +387,7 @@ export function ApplicationPage() {
       </div>
       {tab === 'resume' && <DocumentPane key="resume" app={app} kind="resume" paper={paper} />}
       {tab === 'cover_letter' && <DocumentPane key="cover" app={app} kind="cover_letter" paper={paper} />}
+      {tab === 'screening' && <ScreeningTab app={app} />}
       {tab === 'fit' && <FitTab app={app} />}
       {tab === 'checks' && <ChecksTab app={app} />}
       <section className="section">

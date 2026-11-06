@@ -1,0 +1,87 @@
+{
+  "readings": [
+    {
+      "requirementId": "R1",
+      "verdict": "met",
+      "quote": "Senior backend engineer with 7+ years building logistics and payment systems in Go and Python.",
+      "reason": "Your dated roles show well over the years asked.",
+      "yearsShown": 9
+    },
+    {
+      "requirementId": "R2",
+      "verdict": "met",
+      "quote": "Led a team of 4 engineers migrating the Django order-management monolith to 9 Go microservices communicating over Kafka; reduced p95 API latency from 820ms to 510ms (38%).",
+      "reason": "You describe building Go microservices at work.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R3",
+      "verdict": "met",
+      "quote": "Designed an idempotent shipment-event ingestion pipeline processing ~2.3M events/day with exactly-once semantics, using Kafka transactions and a PostgreSQL outbox pattern.",
+      "reason": "You describe production Kafka at scale.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R4",
+      "verdict": "met",
+      "quote": "Moved 1.1M appointment records from MySQL to PostgreSQL with zero downtime using migration scripts.",
+      "reason": "You describe real PostgreSQL work.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R5",
+      "verdict": "not_shown",
+      "quote": null,
+      "reason": "Your resume never mentions Kubernetes.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R6",
+      "verdict": "not_shown",
+      "quote": null,
+      "reason": "Your resume names CloudFormation, not Terraform.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R7",
+      "verdict": "met",
+      "quote": "Introduced OpenTelemetry tracing and SLO-based alerting across 14 services, cutting mean time to resolution for P1 incidents from 3.1 hours to 1.4 hours.",
+      "reason": "You describe tracing and alerting rollouts.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R9",
+      "verdict": "not_shown",
+      "quote": null,
+      "reason": "Your resume does not mention gRPC.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R10",
+      "verdict": "met",
+      "quote": "Partnered with product and operations stakeholders to define the carrier-integration API used by 40+ trucking partners.",
+      "reason": "Your freight work is clear.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R11",
+      "verdict": "not_shown",
+      "quote": null,
+      "reason": "Your resume does not mention Rust.",
+      "yearsShown": null
+    },
+    {
+      "requirementId": "R12",
+      "verdict": "met",
+      "quote": "Mentored 3 junior engineers; two were promoted within 18 months.",
+      "reason": "You describe mentoring with an outcome.",
+      "yearsShown": null
+    }
+  ],
+  "recruiter": {
+    "decision": "maybe",
+    "reason": "Your Go and Kafka work is strong, but you never mention Kubernetes or Terraform, which this role requires."
+  },
+  "doubts": [],
+  "numberQuestions": []
+}

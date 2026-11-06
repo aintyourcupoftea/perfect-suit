@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { TemplateIdSchema } from '../../../shared/documents.ts';
 import type { AppContext } from '../../context.ts';
 import { parseInput } from '../validate.ts';
-import { attachment } from './profile.ts';
+import { attachment, requirePrivacy } from './profile.ts';
 
 const IdParam = z.object({ id: z.string().uuid() });
 const KindParam = z.object({ id: z.string().uuid(), kind: z.enum(['resume', 'cover_letter']) });
@@ -18,7 +18,14 @@ export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext)
 
   app.get('/api/applications/:id', async (req) => {
     const { id } = parseInput(IdParam, req.params);
-    return ctx.applications.get(id);
+    return { ...ctx.applications.get(id), screeningOperation: ctx.operations.findActive('suit.screen', id) };
+  });
+
+  // Run the blind panel on the suit's latest resume: for suits made earlier, and after an edit.
+  app.post('/api/applications/:id/screen', async (req) => {
+    requirePrivacy(ctx);
+    const { id } = parseInput(IdParam, req.params);
+    return { operation: ctx.screening.start(id) };
   });
 
   app.put('/api/applications/:id/documents/:kind', async (req) => {

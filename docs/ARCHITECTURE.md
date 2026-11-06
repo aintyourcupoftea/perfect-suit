@@ -74,7 +74,8 @@ claude --safe-mode --restricted --setting-sources "" --print
 | `jobs/retrieval/` | URL policy, address policy, SSRF-safe fetcher, ATS adapters, HTML/JSON-LD extraction, block/expiry/login-wall detection. |
 | `jobs/fittings.ts` | Job analyses: extraction (AI) → quote verification → requirement normalisation → evidence matching (AI) → scoring. Clarification answers, edits, re-measure, staleness. |
 | `gap/` | The deterministic engine (see [SCORING.md](SCORING.md)). |
-| `tailoring/` | Generation (AI) → assembly (identity facts from the profile) → independent audit (AI) → deterministic enforcement → rendering → export verification → persistence. |
+| `tailoring/` | Generation (AI) → assembly (identity facts from the profile) → blind read and revision (AI) → independent audit (AI) → deterministic enforcement → rendering → export verification → blind read of the PDF (AI) → persistence. |
+| `screening/` | The blind panel: one AI read of a resume's text against a job's requirements, with every number, grade and verdict computed in code. See [SCREENING.md](SCREENING.md). |
 | `documents/` | Renderer-neutral document model; PDF (pdfkit, embedded TTF, ligatures disabled for ATS extraction, keep-with-next, auto-fit) and DOCX (docx, real heading styles, native bullet numbering, right tab stops); shared template tokens. |
 | `applications/` | History: immutable originals, edit revisions, downloads in any template, deletion including files. |
 | `services/` | Background operations (persistent, named stages, cancellable, interrupted-on-restart) and settings. |

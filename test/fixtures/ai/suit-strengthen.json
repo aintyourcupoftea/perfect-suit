@@ -1,0 +1,10 @@
+{
+  "edits": [],
+  "additions": [],
+  "unresolved": [
+    {
+      "requirementId": "R5",
+      "reason": "Your profile only lists Kubernetes, with no described use."
+    }
+  ]
+}

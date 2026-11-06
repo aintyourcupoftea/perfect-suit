@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import type { ClarificationAnswer, ClarificationPrompt, GapResult, RequirementScore } from '../../shared/gap.ts';
 import type { Importance, RequirementCategory } from '../../shared/job.ts';
 import { EvidenceMark, MeasureStrip } from '../components/marks.tsx';
+import { MustHaves } from '../components/MustHaves.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, OperationProgress } from '../components/ui.tsx';
 import { api, type FittingView, type OperationView } from '../lib/api.ts';
 import { BAND_LABEL, CATEGORY_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime } from '../lib/format.ts';
@@ -99,7 +100,7 @@ function DecisionPanel({ f, gap, onGenerate, generating }: { f: FittingView; gap
           {!generating && <ArrowRight className="icon" />}
         </button>
       </div>
-      <p className="xs faint">Writes a tailored resume and cover letter, then fact-checks every claim against your profile. About a minute.</p>
+      <p className="xs faint">Writes a tailored resume and cover letter, has a blind reader check what the file proves, closes what it can’t see, then fact-checks every claim against your profile. About four minutes.</p>
     </div>
   );
 }
@@ -178,7 +179,7 @@ function Questions({ f, gap }: { f: FittingView; gap: GapResult }) {
                       className="textarea"
                       rows={3}
                       aria-label="Details"
-                      placeholder="Where, how and with what result? Specifics become evidence your documents can use."
+                      placeholder="Which role, what you did, and any real number. Screeners only see what the page proves, and this line is what lets it."
                       value={a?.details ?? ''}
                       onChange={(e) => set(c.requirementId, { details: e.target.value })}
                     />
@@ -644,7 +645,7 @@ export function FittingPage() {
             </div>
             <div className="c-7" style={{ paddingTop: 'var(--s-2)' }}>
               {generating && genOp.data ? (
-                <OperationProgress op={genOp.data} title="Tailoring your suit" note="Writing from your evidence only, then an independent fact-check of every line." />
+                <OperationProgress op={genOp.data} title="Tailoring your suit" note="Writing from your evidence only, reading it the way a screener does, then an independent fact-check of every line." />
               ) : (
                 <div className="stack">
                   {(f.stale || f.unassessed.length > 0) && (
@@ -716,6 +717,7 @@ export function FittingPage() {
             )}
           </div>
 
+          {f.outlook && gap.decision === 'eligible' && <MustHaves f={f} outlook={f.outlook} />}
           {gap.clarifications.length > 0 && <Questions f={f} gap={gap} />}
           <Ledger gap={gap} linked={linked} setLinked={setLinked} />
           <GrowthPlan f={f} gap={gap} />

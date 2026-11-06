@@ -1,0 +1,72 @@
+# The screening panel (`screen-v1`)
+
+A tailored resume is read twice before anyone at a big employer decides anything: by software, then by a recruiter in a hurry. The panel is a strict second opinion on that first read. It reads the finished file the way those systems do and says what the file alone proves.
+
+It is **our simulation of published rules, not any employer's real system**. No tool can promise what a given employer's screen will do, and AI readers can disagree with each other: one study of LLM screening reports three models reaching different final judgments on 39% of resumes ([AutoScreen-FW](https://arxiv.org/abs/2603.18390)).
+
+## What the published systems say
+
+| System | What it documents | What Perfect Suit does about it |
+|---|---|---|
+| [Workday HiredScore grades](https://doc.workday.com/hiredscore/en-us/workday-hiredscore/recruiter-productivity-/reference--candidate-grades.html) | A: all basic qualifications, most preferred, and an average match above a threshold. B: all basic. C: most but not all. D: not most. | The grade is computed by this rule, in code. |
+| [Workday "Fit & Gap", Aug 2026](https://doc.workday.com/hiredscore/en-us/workday-hiredscore/hiredscore-release-notes/2026/august/wednesday--5th-august.html.html) | An LLM judges each qualification individually against the parsed resume, and points recruiters at where it found the evidence. Opt-in and rolling out. | The blind reader judges one requirement at a time, and must quote the line. |
+| [Ashby AI-Assisted Application Review](https://docs.ashbyhq.com/ai-assisted-application-review) | Meets, does not meet, or undecided, per criterion, with reasoning, sortable by percentage of criteria met. Criteria must be provable from a resume. | Working-style items aren't counted as must-haves. |
+| [Eightfold matching](https://eightfold.ai/engineering-blog/ai-powered-talent-matching-the-tech-behind-smarter-and-fairer-hiring/) | A separate skill signal from the candidate's most recent experiences, plus title progression and seniority fit. | The writer names must-haves in the latest work; a check warns when they aren't there. |
+| [Greenhouse Talent Matching](https://support.greenhouse.io/hc/en-us/articles/41131886674075-Talent-Matching-FAQ) | Related terms map to calibrated skills, so "a longer list of matched terms doesn't always mean a higher match score". It never rejects anyone by itself. [Real Talent](https://www.greenhouse.com/product-features/greenhouse-real-talent) adds fraud signals. | Keyword lists aren't treated as proof. |
+| [hireEZ study of 196,682 resumes](https://arxiv.org/html/2605.28999v1) | About 1% hide text for the software. Its detectors compare what a person sees with what is extracted, and run in production. | Nothing is ever hidden, and every file is checked for it. |
+| [HackerRank hiring-agent](https://github.com/interviewstreet/hiring-agent) (open source) | An LLM screener whose rubric scores demonstrated work, not keyword counts, and penalises what has no link or detail behind it. | The same idea drives the depth ladder below. |
+
+Two things follow, and they drive everything here:
+
+1. **Must-haves are conjunctive.** The gap score lets strengths offset a gap. These screeners don't: one unmet basic qualification keeps a resume from an A or B, however strong the rest is.
+2. **Only the file counts.** A screener can't see the profile or the person's answers. A "yes" that never reached the page, or a skill only in a list, is close to nothing.
+
+## How a read works
+
+The reader is an AI call that gets the job's requirements and the text extracted from the PDF, with name and contact details removed. It has no profile and no answers. It classifies; everything else is computed in `src/server/screening/panel.ts`.
+
+- **Each requirement**: met, partly, not shown or not met, with the exact words that prove it.
+- **Checked in code**: the quote must be found in the file. A "met" that can't be traced to a line, or that rests on the skills list, counts as partly. The same gap engine used to measure the person (`computeGap`) then runs on these readings, so the **visible gap** is directly comparable with the measured one. The difference is evidence the person has and the file doesn't show.
+- **Depth**: 0 not shown, 1 only named, 2 used in described work, 3 used with a number or settled by a credential. **Floor** and **ceiling** are the weakest and strongest must-haves on this ladder.
+- **The recruiter's read**: advance, maybe or hold, with why.
+- **The skeptic**: lines a reader wouldn't take at face value, marked serious only if they suggest inflation rather than a wish for detail. A doubt about words the file doesn't contain is dropped.
+- **File checks**: every bullet and section heading reads back from the PDF; nothing extracted is invisible to a person; must-haves are shown in use; how many bullets carry a real number (not a version like "RHEL 9", or a year); must-have skills appear in the latest work; the posting's title is near the top; every role is dated.
+
+Legal status (work authorisation, clearances, licences) belongs on the application form, so it is listed separately and not judged.
+
+### Assumptions we had to make
+
+Workday doesn't publish these, so they are ours:
+
+- "Most" means more than half, and an item only partly shown counts as half.
+- A "good average match" is a visible gap of at most half the person's limit (15% by default).
+- Working-style and "other" items aren't counted as must-haves or nice-to-haves, because a page can't really prove them. They still count toward the visible gap, within their usual cap.
+
+### The verdict
+
+| Verdict | Means |
+|---|---|
+| **Elite** | Grade A, and: the recruiter read says advance, every must-have is shown in described work, at least a third of bullets carry a real number, at most one line looks inflated, and no file check failed. |
+| **Strong** | Grade B, or a grade A short of one of those. |
+| **At risk** | Grade C. |
+| **Held** | Grade D. |
+
+A recruiter read of "hold" lowers Elite and Strong one step. It leaves At risk alone, because a hold there usually comes from the same thing that set the grade. Elite can't be bought with wording: it needs the evidence to exist.
+
+## How it changes a suit
+
+Tailoring runs: write → blind read of the draft → revision → fact-check → checks and fitting → render → blind read of the PDF.
+
+The revision pass (`tailoring/strengthen.ts`) gets only what the person genuinely has and the file failed to show, plus any measured results that never reached the page. It can rewrite a line or add one, citing evidence, and it can't delete. It runs before the fact-check, so everything it wrote is checked like the rest. A hole the evidence can't close stays open. If a blind read can't run (a usage limit, say), the suit is still made and fact-checked, and the Screening tab offers to run it later.
+
+Length follows the evidence, from one to three pages. Nothing is cut to make a page look neater. Under a hard limit ("Always one page"), measured results go last.
+
+## What it will not do
+
+- **No invented anything.** No skill, number, scope or seniority the person's record doesn't state. Every number is checked in code against their own records, so a new one can only come from them. A saved answer's details limit it: "only in a trial" is written as a trial, and a request inside an answer to lie or make something up is ignored.
+- **No hidden text, white text or instructions to the reader.** It is dishonest, and detectors for it are already in production. A resume also has to survive a recruiter, an interview and a background check.
+- **No promise.** A real gap (years the dates don't show, a tool never used) can't be worded away, and the panel says so. The honest ways through are a true answer the person forgot to give, a small real project, or a referral. The fit report shows this before anything is written: see "What a screener checks first", and section 8 of [SCORING.md](SCORING.md).
+
+## Tests
+
+`test/unit/screening.test.ts` covers the grade rule, the must-have outlook, locating quotes, what the reader is given, measured results versus versions, depth, floor and ceiling, how each hole is classified, the elite bar, and the file checks. `test/integration/workflow.test.ts` covers the whole pipeline over HTTP: a blind reader seeing no profile, no answers and no name; the order of the steps; re-reading an edited resume without touching it; saving proof; and a suit surviving a panel that can't run. `test/unit/documents.test.ts` covers section headings reading back as whole words, and evidence never being cut for a page's shape.

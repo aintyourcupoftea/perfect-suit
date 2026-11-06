@@ -60,8 +60,7 @@ export const GENERIC_CONCEPTS = new Set([
   'qualifications', 'certification', 'certifications', 'other', 'requirements',
 ]);
 
-/** Evidence years at or above this share of the stated minimum count as meeting it. */
-export const YEARS_TOLERANCE = 0.85;
+export { YEARS_TOLERANCE } from '../../shared/gap.ts';
 
 /**
  * Shortfall (0 = fully met, 1 = not met) and certainty for each evidence

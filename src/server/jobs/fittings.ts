@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { METHODOLOGY_VERSION, type ClarificationAnswer, type GapResult } from '../../shared/gap.ts';
+import { mustHaveOutlook, type Grade, type MustHaveOutlook } from '../../shared/screening.ts';
 import {
   ImportanceEnum,
   JobDetailsSchema,
@@ -15,7 +16,8 @@ import {
 import type { AiProvider } from '../ai/types.ts';
 import { AppError, notFound, type StoredError, toStoredError } from '../errors.ts';
 import { computeGap, type FittingAnswer, type GapInput } from '../gap/engine.ts';
-import { normalizeRequirements } from '../gap/normalize.ts';
+import { isPersonalGate, normalizeRequirements } from '../gap/normalize.ts';
+import type { ProfileFacts } from '../../shared/profile.ts';
 import type { ProfileService, ProfileSnapshot } from '../profile/service.ts';
 import { citableTexts, definedRefs } from '../profile/verify.ts';
 import type { OperationRunner, OperationView } from '../services/operations.ts';
@@ -55,6 +57,8 @@ export interface FittingView {
   match: StoredMatch | null;
   answers: FittingAnswer[];
   gap: GapResult | null;
+  /** The same gap read must-haves first, the way big-company screeners do. */
+  outlook: MustHaveOutlook | null;
   stale: boolean;
   unassessed: string[];
   operation: OperationView | null;
@@ -74,6 +78,8 @@ export interface FittingSummary {
   jobUrl: string | null;
   score: number | null;
   decision: GapResult['decision'] | null;
+  /** The best grade a resume can reach on a must-have-first screener. */
+  bestGrade: Grade | null;
   applicationCount: number;
   analyzing: boolean;
   createdAt: string;
@@ -177,14 +183,19 @@ export function verifyExtraction(extraction: JobExtraction, jobText: string): { 
  * each role (to measure the years cited evidence covers) and what the profile
  * mentions anywhere versus in described work.
  */
-export function scoringContext(p: ProfileSnapshot, now = new Date()): Pick<GapInput, 'roleSpans' | 'terms'> {
+export function roleSpansOf(facts: ProfileFacts, now = new Date()): NonNullable<GapInput['roleSpans']> {
   const roleSpans: NonNullable<GapInput['roleSpans']> = {};
-  for (const e of p.facts.experience) {
+  for (const e of facts.experience) {
     if (!e.start?.year) continue;
     const start = e.start.year * 12 + ((e.start.month ?? 7) - 1);
     const end = e.isCurrent ? now.getUTCFullYear() * 12 + now.getUTCMonth() : e.end?.year ? e.end.year * 12 + ((e.end.month ?? 7) - 1) : null;
     if (end !== null && end >= start) roleSpans[e.id] = { start, end };
   }
+  return roleSpans;
+}
+
+export function scoringContext(p: ProfileSnapshot, now = new Date()): Pick<GapInput, 'roleSpans' | 'terms'> {
+  const roleSpans = roleSpansOf(p.facts, now);
   const held = p.confirmations.filter((c) => c.status !== 'denied');
   const work = [...citableTexts(p.facts, held).values()];
   return {
@@ -556,6 +567,14 @@ export class FittingService {
 
   /* -------------------------------- reads -------------------------------- */
 
+  private outlookOf(gap: GapResult, requirements: NormalizedRequirement[], profile: ProfileSnapshot | null): MustHaveOutlook {
+    return mustHaveOutlook(gap, {
+      formOnly: new Set(requirements.filter((r) => isPersonalGate(r)).map((r) => r.id)),
+      confirmations: profile?.confirmations ?? [],
+      careerYears: profile?.computed.totalYearsExperience ?? null,
+    });
+  }
+
   view(id: string): FittingView {
     const row = this.row(id);
     const requirements = fromJsonOrNull<NormalizedRequirement[]>(row.requirements);
@@ -568,6 +587,8 @@ export class FittingService {
       stale = !basis || canonicalFacts(basis) !== canonicalFacts(this.d.profiles.snapshot());
     }
     const assessed = new Set(match?.assessments.map((a) => a.requirementId) ?? []);
+    const gap = this.computeGapFor(row);
+    const profile = gap && this.d.profiles.summary().ready ? this.d.profiles.snapshot() : null;
     const apps = this.d.db.all<{ id: string; created_at: string }>('SELECT id, created_at FROM applications WHERE fitting_id = ? ORDER BY created_at DESC', id);
     return {
       id: row.id,
@@ -580,7 +601,8 @@ export class FittingService {
       requirements,
       match,
       answers: fromJson<FittingAnswer[]>(row.answers),
-      gap: this.computeGapFor(row),
+      gap,
+      outlook: gap && requirements ? this.outlookOf(gap, requirements, profile) : null,
       stale,
       unassessed: match && requirements ? requirements.filter((r) => !assessed.has(r.id)).map((r) => r.id) : [],
       operation: op,
@@ -597,9 +619,11 @@ export class FittingService {
       `SELECT f.*, (SELECT COUNT(*) FROM applications a WHERE a.fitting_id = f.id) AS app_count
        FROM fittings f ORDER BY f.updated_at DESC LIMIT 100`,
     );
+    const profile = this.d.profiles.summary().ready ? this.d.profiles.snapshot() : null;
     return rows.map((r) => {
       const job = fromJsonOrNull<JobDetails>(r.job);
       const gap = fromJsonOrNull<GapResult>(r.gap);
+      const requirements = fromJsonOrNull<NormalizedRequirement[]>(r.requirements);
       const analyzing = this.d.operations.findActive('fitting.analyze', r.id) !== null || this.d.operations.findActive('fitting.rematch', r.id) !== null;
       return {
         id: r.id,
@@ -609,6 +633,7 @@ export class FittingService {
         jobUrl: r.job_url,
         score: gap?.score ?? null,
         decision: gap?.decision ?? null,
+        bestGrade: gap && requirements ? this.outlookOf(gap, requirements, profile).bestGrade : null,
         applicationCount: r.app_count,
         analyzing,
         createdAt: r.created_at,

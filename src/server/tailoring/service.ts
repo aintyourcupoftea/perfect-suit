@@ -2,29 +2,35 @@ import { randomUUID } from 'node:crypto';
 import { TEMPLATE_IDS, type AnyDocument } from '../../shared/documents.ts';
 import type { GapResult } from '../../shared/gap.ts';
 import type { JobDetails, NormalizedRequirement } from '../../shared/job.ts';
-import { AuditOutputSchema, TailoringOutputSchema, type ValidationCheck, type ValidationReport } from '../../shared/tailoring.ts';
+import type { ScreeningReport } from '../../shared/screening.ts';
+import { AuditOutputSchema, StrengthenOutputSchema, TailoringOutputSchema, type ValidationCheck, type ValidationReport } from '../../shared/tailoring.ts';
 import type { AiProvider, CallMeta } from '../ai/types.ts';
 import { verifyExport } from '../documents/export-check.ts';
+import { renderText } from '../documents/format.ts';
 import { renderDocx } from '../documents/render-docx.ts';
 import { renderPdf } from '../documents/render-pdf.ts';
 import { getTemplate } from '../documents/templates.ts';
 import { AppError } from '../errors.ts';
-import type { FittingService, StoredMatch } from '../jobs/fittings.ts';
+import { roleSpansOf, type FittingService, type StoredMatch } from '../jobs/fittings.ts';
 import type { ProfileService, ProfileSnapshot } from '../profile/service.ts';
 import { LAYOUT_VERSION } from '../applications/service.ts';
+import { buildPanelReport, panelOnPdf, readResume, type PanelDeps } from '../screening/panel.ts';
 import type { OperationRunner, OperationView } from '../services/operations.ts';
 import type { SettingsService } from '../services/settings.ts';
 import { toJson, type Database } from '../storage/db.ts';
 import { newStoredName, removeStoredFile, sha256, writeStoredFile } from '../storage/files.ts';
-import { applyEdits, assembleDraft, finishDraft, listDraft, type Draft } from './assemble.ts';
-import { enforce, findProblems, missingKeywords, unaddressedRequirements, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets, type Draft } from './assemble.ts';
+import { enforce, findProblems, listedOnlyRequirements, missingKeywords, unaddressedRequirements, unusedNumbers, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
 import { fitResume, pageBudget, type FitOutcome } from './fit.ts';
 import { AUDIT_SYSTEM, TAILOR_SYSTEM, auditPrompt, resumeBrief, tailorPrompt } from './prompts.ts';
+import { STRENGTHEN_SYSTEM, applyStrengthening, holesToClose, strengthenPrompt } from './strengthen.ts';
 
 export const GENERATE_STAGES = [
   { key: 'generate', label: 'Cutting the cloth: writing your resume and cover letter' },
+  { key: 'strengthen', label: 'Reading it like a screener, then closing what it couldn’t see' },
   { key: 'audit', label: 'Independent fact-check of every claim' },
   { key: 'finish', label: 'Final checks, pressing PDF and Word files' },
+  { key: 'panel', label: 'Final inspection: a blind read of the finished PDF' },
 ];
 
 export interface TailoringServiceDeps {
@@ -90,6 +96,10 @@ export function editorNotes(draft: Draft, ctx: CheckContext): string[] {
     notes.push(
       `Missing keyword: the posting asks for “${m.text}” (${m.importance}, ${m.share}% of the weight) and the profile supports it (${m.refs.join(', ') || 'your answers'}), but the resume never names it.${where.length ? ` Bullets citing that evidence: ${where.join(', ')}.` : ''}`,
     );
+  }
+  for (const m of listedOnlyRequirements(draft, ctx)) {
+    const where = [...new Set(m.refs.flatMap(bulletsCiting))].slice(0, 3);
+    notes.push(`Only listed: the posting requires “${m.text}” (${m.share}% of the weight) and the resume names it only in Skills. Show it in use.${where.length ? ` Bullets citing its evidence: ${where.join(', ')}.` : ''}`);
   }
   for (const [kind, list] of grouped) {
     const locations = [...new Set(list.map((p) => p.location))].slice(0, 12).join(', ');
@@ -167,6 +177,8 @@ export class TailoringService {
       calls.push({ task: 'suit.generate', ...gen.meta });
       const draft = assembleDraft(gen.data, profile.facts, job, jobText, { now, paper });
       const evidenced = evidencedRequirements(gap);
+      const panelDeps: PanelDeps = { ai: this.d.ai, settings: this.d.settings, signal: op.signal, operationId: op.id };
+      const panelFacts = { job, requirements, measured: gap, confirmations: profile.confirmations, totalYears: profile.computed.totalYearsExperience, roleSpans: roleSpansOf(profile.facts, now), documentRevision: 1 };
       const ctx: CheckContext = {
         facts: profile.facts,
         confirmations: profile.confirmations,
@@ -178,11 +190,45 @@ export class TailoringService {
         evidenced,
       };
 
+      // A blind read of the draft: what can't it see that the person really has? The audit below checks whatever changes.
+      op.stage('strengthen');
+      let firstRead: ScreeningReport['firstRead'] = null;
+      let strengthened = false;
+      try {
+        const text = renderText(draft.resume);
+        const first = await readResume(panelDeps, { job, requirements, doc: draft.resume, facts: profile.facts, text });
+        calls.push({ task: 'suit.screen', ...first.meta });
+        const read = buildPanelReport({ ...panelFacts, output: first.output, doc: draft.resume, text, source: 'draft', now });
+        firstRead = { grade: read.grade, met: read.mustHaves.met, total: read.mustHaves.total };
+        const holes = holesToClose(read);
+        const unused = unusedNumbers(draft, ctx);
+        if (holes.length || unused.length) {
+          const revised = await this.d.ai.generate({
+            task: 'suit.strengthen',
+            system: STRENGTHEN_SYSTEM,
+            prompt: strengthenPrompt(draft, holes, unused, job, gap, profile, { maxBulletChars: brief.maxBulletChars }),
+            schema: StrengthenOutputSchema,
+            model: settings.model,
+            effort: settings.effort,
+            timeoutMs: 6 * 60_000,
+            signal: op.signal,
+            operationId: op.id,
+          });
+          calls.push({ task: 'suit.strengthen', ...revised.meta });
+          const applied = applyStrengthening(draft, revised.data, profile.facts, profile.confirmations);
+          strengthened = applied.edited + applied.added > 0;
+        }
+      } catch (err) {
+        if (op.signal.aborted) throw err;
+        // The suit is still complete and fact-checked without this; say so rather than fail it.
+        draft.assemblyNotes.push('The screener’s first read could not run, so this suit had no revision pass. Tailor again later for the full treatment.');
+      }
+
       op.stage('audit');
       const audit = await this.d.ai.generate({
         task: 'suit.audit',
         system: AUDIT_SYSTEM,
-        prompt: auditPrompt(listDraft(draft), job, profile, editorNotes(draft, ctx)),
+        prompt: auditPrompt(listDraft(draft), job, profile, [...editorNotes(draft, ctx), `Keep every bullet under ${brief.maxBulletChars} characters. Tighten a longer one without losing a number, a tool or a requirement it carries.`]),
         schema: AuditOutputSchema,
         model: settings.model,
         effort: settings.effort,
@@ -201,13 +247,14 @@ export class TailoringService {
       op.stage('finish');
       const enforced = enforce(draft, ctx);
       const finished = finishDraft(draft);
+      orderBullets(draft);
       // Fit the page budget in every template, so switching template later never spills a page.
       const fit = fitResume(draft, {
         templates: TEMPLATE_IDS.map(getTemplate),
         primary: template,
         paper,
         budget,
-        keepEvidenceFor: new Set(evidenced.filter((r) => r.importance === 'required').map((r) => r.id)),
+        keepEvidenceFor: new Set(evidenced.filter((r) => r.importance !== 'bonus').map((r) => r.id)),
       });
       draft.assemblyNotes.push(...fit.notes);
       const remaining = findProblems(draft, ctx);
@@ -245,6 +292,17 @@ export class TailoringService {
           details: { problems: report.checks.filter((c) => c.status === 'fail').map((c) => c.detail) },
           retryable: true,
         });
+      }
+
+      // The last word goes to a reader who has seen only the finished file.
+      op.stage('panel');
+      try {
+        const panel = await panelOnPdf(panelDeps, { ...panelFacts, pdf: resumePdf.buffer, doc: draft.resume, facts: profile.facts, now: new Date(), firstRead, strengthened });
+        calls.push({ task: 'suit.screen', ...panel.meta });
+        report.screening = panel.report;
+      } catch (err) {
+        if (op.signal.aborted) throw err;
+        report.screening = null;
       }
 
       const applicationId = randomUUID();
@@ -370,6 +428,7 @@ function buildReport(input: {
   const overBudget = input.exports.resume.pages > fit.budget || input.exports.cover.pages > 1;
   const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining', 'no_call_to_action', 'i_heavy');
   const missing = left('missing_keyword');
+  const listedOnly = left('listed_only');
   const tells = left('ai_tell', 'repeated_opener');
   const title = left('title_missing');
 
@@ -467,6 +526,12 @@ function buildReport(input: {
       detail: missing.length
         ? `${missing.map((p) => p.message).join(' ')} Add ${missing.length > 1 ? 'them' : 'it'} with Edit if it describes your work.`
         : describe(has('missing_keyword'), 'Every requirement your profile supports is named in the posting’s own words.'),
+    },
+    {
+      id: 'in_use',
+      label: 'Required skills shown in use, not just listed',
+      status: status(false, listedOnly.length > 0),
+      detail: listedOnly.length ? `${listedOnly.map((p) => p.message).join(' ')} Add it to a bullet with Edit if it describes your work.` : 'Every required item your profile supports appears outside the skills list too.',
     },
     {
       id: 'title',

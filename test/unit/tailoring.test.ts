@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDetails, NormalizedRequirement } from '../../src/shared/job.ts';
 import type { ProfileFacts } from '../../src/shared/profile.ts';
-import type { TailoringOutput } from '../../src/shared/tailoring.ts';
-import { applyEdits, assembleDraft, finishDraft, listDraft } from '../../src/server/tailoring/assemble.ts';
-import { enforce, findProblems, isAcronymOf, missingKeywords, splitSentences, titleCoreWords, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { TailoringOutputSchema, type TailoringOutput } from '../../src/shared/tailoring.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets } from '../../src/server/tailoring/assemble.ts';
+import { enforce, findProblems, isAcronymOf, listedOnlyRequirements, missingKeywords, roleProofKey, splitSentences, titleCoreWords, unusedNumbers, type CheckContext } from '../../src/server/tailoring/checks.ts';
 import { editorNotes } from '../../src/server/tailoring/service.ts';
+import { applyStrengthening } from '../../src/server/tailoring/strengthen.ts';
+import { resumeBrief } from '../../src/server/tailoring/prompts.ts';
+import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import { RESUME_TEXT, JOB_TEXT } from '../fixtures/build.ts';
 import { aiFixture } from '../helpers/scripted-ai.ts';
 
@@ -12,7 +15,7 @@ const facts = aiFixture('profile-extract') as ProfileFacts;
 const jobFixture = aiFixture('job-extract') as JobDetails & { requirements: NormalizedRequirement[] };
 const job: JobDetails = { ...jobFixture };
 const requirements = jobFixture.requirements.map((r) => ({ ...r, mergedFrom: [], userEdited: false }));
-const output = (): TailoringOutput => structuredClone(aiFixture('suit-generate') as TailoringOutput);
+const output = (): TailoringOutput => TailoringOutputSchema.parse(structuredClone(aiFixture('suit-generate')));
 const opts = { now: new Date('2026-10-21T12:00:00Z'), paper: 'letter' as const };
 const ctx: CheckContext = { facts, confirmations: [], sourceText: RESUME_TEXT, jobText: JOB_TEXT, job, requirements, computedYears: [9.8, 5.6, 2.7, 1.4] };
 
@@ -52,6 +55,154 @@ describe('assembling documents', () => {
     out.resume.projects.push({ ref: 'P9', bullets: [{ text: 'Built a quantum compiler.', sourceRefs: ['P9.1'], addresses: [], relevance: 2 }] });
     const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
     expect(JSON.stringify(draft.resume)).not.toContain('quantum');
+  });
+});
+
+describe('everything the person’s resume says reaches the page', () => {
+  const entries = (draft: ReturnType<typeof assembleDraft>, id: string): string[] => {
+    const s = draft.resume.sections.find((x) => x.id === id);
+    return s?.type === 'list' ? s.items : [];
+  };
+
+  it('prints awards, languages and publications exactly as written, and leaves out hobbies', () => {
+    const f = structuredClone(facts);
+    f.awards = [{ id: 'A1', text: 'Certificate of Appreciation from the Deutsche Börse Group client team' }];
+    f.languages = [{ language: 'English', proficiency: 'Professional' }, { language: 'Marathi', proficiency: null }];
+    f.otherSections = [
+      { heading: 'Publication', items: ['Bharat Leaf Lens, IJRPR Vol. 5, Issue 5, 2024'] },
+      { heading: 'Interests', items: ['Chess'] },
+    ];
+    const draft = assembleDraft(output(), f, job, JOB_TEXT, opts);
+    expect(entries(draft, 'awards')).toEqual(['Certificate of Appreciation from the Deutsche Börse Group client team']);
+    expect(entries(draft, 'languages')).toEqual(['English (Professional)', 'Marathi']);
+    const titles = draft.resume.sections.map((s) => s.title);
+    expect(titles).toContain('Publication');
+    expect(titles).not.toContain('Interests');
+    // After experience and education, never before them.
+    expect(titles.indexOf('Awards')).toBeGreaterThan(titles.indexOf('Experience'));
+  });
+
+  it('moves the strongest lines of each role first and keeps their citations with them', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    draft.meta['resume.exp.E1.b1']!.relevance = 1;
+    draft.meta['resume.exp.E1.b3']!.relevance = 3;
+    const third = listDraft(draft).find((i) => i.location === 'resume.exp.E1.b3')!;
+    orderBullets(draft);
+    const now = listDraft(draft).find((i) => i.location === 'resume.exp.E1.b1')!;
+    expect(now.text).toBe(third.text);
+    expect(now.refs).toEqual(third.refs);
+    expect(draft.meta['resume.exp.E1.b1']!.relevance).toBe(3);
+  });
+});
+
+describe('what a screener can actually see', () => {
+  const required = (conceptKey: string, text = conceptKey) => ({ id: 'R90', text, conceptKey, importance: 'required' as const, share: 8, refs: ['E1'] });
+
+  it('flags a required skill that appears only in the skills list', () => {
+    const out = output();
+    out.resume.skillGroups[0]!.skills.push('Kubernetes');
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const c = { ...ctx, evidenced: [required('kubernetes', 'Kubernetes')] };
+    expect(listedOnlyRequirements(draft, c).map((r) => r.conceptKey)).toEqual(['kubernetes']);
+    expect(findProblems(draft, c).map((p) => p.kind)).toContain('listed_only');
+    expect(editorNotes(draft, c).join(' ')).toMatch(/Only listed: the posting requires “Kubernetes”/);
+  });
+
+  it('does not flag one shown in a bullet, or a degree shown under Education', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    const c = { ...ctx, evidenced: [required('kafka', 'Kafka'), required('computer-science-degree', 'Degree in computer science')] };
+    expect(listedOnlyRequirements(draft, c)).toEqual([]);
+  });
+
+  it('finds measured results in the record that never reached the page, from highlights and from answers', () => {
+    const draft = assembleDraft(output(), facts, job, JOB_TEXT, opts);
+    const confirmations = [{ id: 'U1', conceptKey: 'proof-x', label: 'Proof: pipelines', status: 'confirmed' as const, years: null, details: 'Run time fell from 42 minutes to 11 minutes.', source: 'clarification' as const, createdAt: '' }];
+    const unused = unusedNumbers(draft, { ...ctx, confirmations });
+    expect(unused.find((u) => u.ref === 'U1')?.numbers).toEqual(['42', '11']);
+    // Versions and years aren't results: nothing in this list is a date.
+    expect(unused.flatMap((u) => u.numbers)).not.toContain('2024');
+    expect(unusedNumbers(draft, ctx).some((u) => u.ref === 'U1')).toBe(false);
+  });
+});
+
+describe('the writer’s brief', () => {
+  const snapshot = (confirmations: unknown[] = []): Parameters<typeof resumeBrief>[0] =>
+    ({ facts, confirmations, computed: { totalYearsExperience: 9 }, sourceText: RESUME_TEXT }) as unknown as Parameters<typeof resumeBrief>[0];
+  const specs = [TEMPLATES.savile, TEMPLATES.bespoke];
+
+  it('leaves room for all the evidence past one page, and stays tight for a one-page choice', () => {
+    const three = resumeBrief(snapshot(), 3, specs, 'letter');
+    const one = resumeBrief(snapshot(), 1, specs, 'letter');
+    expect(three.perRole[0]!.max).toBe(Math.min(14, facts.experience[0]!.highlights.length));
+    expect(one.perRole[0]!.max).toBeLessThanOrEqual(6);
+    expect(three.totalBullets).toBeGreaterThan(one.totalBullets);
+  });
+
+  it('makes room in a role when the person has said more about it than its highlights do', () => {
+    const e = facts.experience[0]!;
+    const before = resumeBrief(snapshot(), 3, specs, 'letter').perRole[0]!.max;
+    const added = { id: 'U1', conceptKey: roleProofKey(e.title, e.employer), label: 'Proof: this role', status: 'confirmed', years: null, details: 'Own 40 DAGs and 25 job plans for the settlement platform.', source: 'clarification', createdAt: '' };
+    expect(resumeBrief(snapshot([added]), 3, specs, 'letter').perRole[0]!.max).toBeGreaterThan(before);
+    // A question left unanswered makes no room.
+    expect(resumeBrief(snapshot([{ ...added, details: null }]), 3, specs, 'letter').perRole[0]!.max).toBe(before);
+  });
+});
+
+describe('the revision pass', () => {
+  const base = (): ReturnType<typeof assembleDraft> => assembleDraft(output(), facts, job, JOB_TEXT, opts);
+  const refs = { edits: [], additions: [], unresolved: [] };
+
+  it('adds a bullet to the role the evidence belongs to, with its citations', () => {
+    const draft = base();
+    const before = listDraft(draft).filter((i) => i.location.startsWith('resume.exp.E2.')).length;
+    const { added } = applyStrengthening(draft, { ...refs, additions: [{ ref: 'E2', text: 'Ran deployments with CloudFormation.', sourceRefs: ['E2.1'], addresses: ['R6'], relevance: 3 }] }, facts, []);
+    expect(added).toBe(1);
+    const items = listDraft(draft).filter((i) => i.location.startsWith('resume.exp.E2.'));
+    expect(items).toHaveLength(before + 1);
+    expect(items.at(-1)).toMatchObject({ text: 'Ran deployments with CloudFormation.', refs: ['E2.1'] });
+    expect(draft.meta[items.at(-1)!.location]).toEqual({ relevance: 3, addresses: ['R6'] });
+  });
+
+  it('refuses lines that cite nothing real, roles that do not exist, and edits to the skills list or the letter', () => {
+    const draft = base();
+    const before = JSON.stringify([draft.resume, draft.cover]);
+    const { edited, added } = applyStrengthening(
+      draft,
+      {
+        unresolved: [],
+        edits: [
+          { location: 'resume.skills.1', replacement: 'Languages: Haskell', sourceRefs: ['E1.1'], addresses: [] },
+          { location: 'cover.p1', replacement: 'Rewritten letter.', sourceRefs: ['E1.1'], addresses: [] },
+          { location: 'resume.exp.E1.b1', replacement: 'Built a compiler.', sourceRefs: ['E9.9'], addresses: [] },
+        ],
+        additions: [
+          { ref: 'E1', text: 'Invented line.', sourceRefs: ['E9.9'], addresses: [], relevance: 3 },
+          { ref: 'E9', text: 'No such role.', sourceRefs: ['E1.1'], addresses: [], relevance: 3 },
+        ],
+      },
+      facts,
+      [],
+    );
+    expect({ edited, added }).toEqual({ edited: 0, added: 0 });
+    expect(JSON.stringify([draft.resume, draft.cover])).toBe(before);
+  });
+
+  it('stops adding before a role would hold more bullets than the document can save', () => {
+    const draft = base();
+    const section = draft.resume.sections.find((s) => s.id === 'experience');
+    if (section?.type !== 'entries') throw new Error('experience');
+    section.entries[1]!.bullets = Array.from({ length: 20 }, (_, i) => `Line ${i}.`);
+    const { added } = applyStrengthening(draft, { ...refs, additions: [{ ref: 'E2', text: 'One too many.', sourceRefs: ['E2.1'], addresses: [], relevance: 3 }] }, facts, []);
+    expect(added).toBe(0);
+    expect(section.entries[1]!.bullets).toHaveLength(20);
+  });
+
+  it('merges the citations of a rewritten bullet, so the fact-checker sees all its evidence', () => {
+    const draft = base();
+    const old = draft.provenance['resume.exp.E1.b1']!;
+    applyStrengthening(draft, { ...refs, edits: [{ location: 'resume.exp.E1.b1', replacement: 'New wording.', sourceRefs: ['E1.3'], addresses: ['R7'] }] }, facts, []);
+    expect(listDraft(draft).find((i) => i.location === 'resume.exp.E1.b1')!.text).toBe('New wording.');
+    expect(draft.provenance['resume.exp.E1.b1']).toEqual([...new Set([...old, 'E1.3'])]);
   });
 });
 

@@ -32,9 +32,14 @@ const SECTION_TITLES = {
   projects: 'Projects',
   education: 'Education',
   certifications: 'Certifications',
+  awards: 'Awards',
+  languages: 'Languages',
 } as const;
 type SectionKey = keyof typeof SECTION_TITLES;
-const DEFAULT_ORDER: SectionKey[] = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications'];
+const DEFAULT_ORDER: SectionKey[] = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'awards', 'languages'];
+/** Sections a resume's own heading names that do nothing for an application. */
+const SKIPPED_HEADINGS = /\b(?:interests?|hobb(?:y|ies)|references?|personal|declaration|objective)\b/i;
+const MAX_RESUME_SECTIONS = 12;
 
 function dateRange(start: DatePart | null, end: DatePart | null, isCurrent: boolean): string | null {
   const s = start?.text?.trim();
@@ -173,13 +178,22 @@ export function assembleDraft(
     };
   }
 
+  // Everything the person's own resume says counts for a screener: these are copied as written, never reworded.
+  if (facts.awards.length) sections.awards = { id: 'awards', type: 'list', title: SECTION_TITLES.awards, items: facts.awards.map((a) => a.text) };
+  if (facts.languages.length) {
+    sections.languages = { id: 'languages', type: 'list', title: SECTION_TITLES.languages, items: facts.languages.map((l) => (l.proficiency ? `${l.language} (${l.proficiency})` : l.language)) };
+  }
+  const others: DocSection[] = facts.otherSections
+    .filter((o) => o.items.length > 0 && !SKIPPED_HEADINGS.test(o.heading))
+    .map((o, i) => ({ id: `other${i + 1}`, type: 'list', title: o.heading.trim(), items: o.items }));
+
   const order: SectionKey[] = [];
   for (const k of [...out.resume.sectionOrder, ...DEFAULT_ORDER]) if (!order.includes(k)) order.push(k);
   // Experience must never be dropped from a resume.
   const resume: ResumeDocument = {
     kind: 'resume',
     header: { name, headline: out.resume.headline.trim() || facts.contact.headline, contact: contactItems(facts) },
-    sections: order.map((k) => sections[k]).filter((s): s is DocSection => s !== undefined),
+    sections: [...order.map((k) => sections[k]).filter((s): s is DocSection => s !== undefined), ...others].slice(0, MAX_RESUME_SECTIONS),
   };
 
   // Only greet a named person if the posting itself names them.
@@ -229,6 +243,29 @@ export function finishDraft(d: Draft): { emDashes: number } {
     });
   }
   return { emDashes };
+}
+
+/**
+ * Within each role, the strongest lines first: the first bullet is what gets
+ * read. The order is otherwise the writer's. Citations move with their bullets.
+ */
+export function orderBullets(d: Draft): void {
+  for (const [sectionId, prefix] of [['experience', 'exp'], ['projects', 'proj']] as const) {
+    const sec = d.resume.sections.find((s) => s.id === sectionId);
+    if (sec?.type !== 'entries') continue;
+    for (const e of sec.entries) {
+      const key = (i: number): string => `resume.${prefix}.${e.id}.b${i + 1}`;
+      const rows = e.bullets.map((text, i) => ({ text, provenance: d.provenance[key(i)], meta: d.meta[key(i)], relevance: d.meta[key(i)]?.relevance ?? 2 }));
+      const sorted = rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.relevance - a.r.relevance || a.i - b.i).map((x) => x.r);
+      e.bullets = sorted.map((r) => r.text);
+      sorted.forEach((r, i) => {
+        if (r.provenance) d.provenance[key(i)] = r.provenance;
+        else delete d.provenance[key(i)];
+        if (r.meta) d.meta[key(i)] = r.meta;
+        else delete d.meta[key(i)];
+      });
+    }
+  }
 }
 
 /* ------------------------------------------------------------------------- */

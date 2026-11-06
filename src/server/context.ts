@@ -9,6 +9,7 @@ import type { AppConfig } from './config.ts';
 import { FittingService } from './jobs/fittings.ts';
 import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
 import { ProfileService } from './profile/service.ts';
+import { ScreeningService } from './screening/service.ts';
 import { OperationRunner } from './services/operations.ts';
 import { SettingsService } from './services/settings.ts';
 import { Database } from './storage/db.ts';
@@ -26,6 +27,7 @@ export interface AppContext {
   fittings: FittingService;
   tailoring: TailoringService;
   applications: ApplicationService;
+  screening: ScreeningService;
   fetcher: SafeFetcher;
   diagnostics(): Record<string, unknown>;
   deleteAllData(): void;
@@ -95,6 +97,7 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
   fittings.refreshOutdatedScores();
   const tailoring = new TailoringService({ db, ai, settings, operations, profiles, fittings, documentsDir: paths.documents });
   const applications = new ApplicationService({ db, settings, documentsDir: paths.documents });
+  const screening = new ScreeningService({ ai, settings, operations, applications });
   const fetcher = shared?.fetcher ?? overrides.fetcher ?? createSafeFetcher();
 
   return {
@@ -108,6 +111,7 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
     fittings,
     tailoring,
     applications,
+    screening,
     fetcher,
     diagnostics() {
       const calls = db.all<{ task: string; status: string; error_code: string | null; duration_ms: number; model: string | null; created_at: string }>(

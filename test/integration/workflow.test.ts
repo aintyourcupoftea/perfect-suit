@@ -102,7 +102,8 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(res.statusCode).toBe(200);
     const op = await settle(t, res.json().operation);
     expect(op.status).toBe('succeeded');
-    expect(op.stages.map((s) => s.status)).toEqual(['done', 'done', 'done']);
+    expect(op.stages.map((s) => s.key)).toEqual(['generate', 'strengthen', 'audit', 'finish', 'panel']);
+    expect(op.stages.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done']);
     appId = (op.result as { applicationId: string }).applicationId;
 
     const app = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
@@ -123,14 +124,51 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(txt.body).toMatch(/^Jordan A\. Reyes/);
 
     // Written to a page budget and fitted to it; the writer and the editor get concrete numbers and notes.
-    expect(app.generation.pageBudget).toBe(2);
+    expect(app.generation.pageBudget).toBe(3);
     const pages = app.generation.pages as { resume: number; coverLetter: number };
-    expect(pages.resume).toBeLessThanOrEqual(2);
+    expect(pages.resume).toBeLessThanOrEqual(3);
     expect(pages.coverLetter).toBe(1);
     expect(app.validation.checks.find((c) => c.id === 'layout')!.status).not.toBe('fail');
     expect(app.validation.checks.map((c) => c.id)).toEqual(expect.arrayContaining(['bullets', 'keywords', 'coverage']));
     expect(t.ai.calls.find((c) => c.task === 'suit.generate')!.prompt).toMatch(/LAYOUT BRIEF[\s\S]*Bullets per role: E1/);
     expect(t.ai.calls.find((c) => c.task === 'suit.audit')!.prompt).toContain('<editor_notes>');
+  });
+
+  it('has a blind reader judge the finished file, must-haves first', async () => {
+    const app = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
+    const report = app.validation.screening!;
+    expect(report.source).toBe('pdf');
+    expect(report.documentRevision).toBe(1);
+    // Kubernetes and Terraform are required and the file never shows them: never above a C, whatever else is true.
+    expect(report.mustHaves).toEqual({ total: 7, met: 5, partly: 0, notMet: 2 });
+    expect(report.grade).toBe('C');
+    expect(report.verdict).toBe('at_risk');
+    // Work authorisation belongs on the form, not on the page.
+    expect(report.formOnly.join(' ')).toMatch(/authori[sz]ed to work/i);
+    expect(report.requirements.map((r) => r.requirementId)).not.toContain('R8');
+    expect(report.requirements.find((r) => r.requirementId === 'R6')).toMatchObject({ verdict: 'not_shown', depth: 0, fix: 'answer' });
+    expect(report.checks.find((c) => c.id === 'parse')!.status).toBe('pass');
+    expect(report.checks.find((c) => c.id === 'hidden')!.status).toBe('pass');
+    // The file shows less than the whole profile does: that difference is what the panel exists to find.
+    expect(report.visibleGap).toBeGreaterThan(report.measuredGap);
+  });
+
+  it('gives the reader only the job and the file: no profile, no answers, no name', () => {
+    const reads = t.ai.calls.filter((c) => c.task === 'suit.screen');
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+    for (const read of reads) {
+      expect(read.prompt).toContain('<resume>');
+      expect(read.prompt).not.toContain('<profile>');
+      expect(read.prompt).not.toContain('Jordan');
+      expect(read.prompt).not.toContain('Reyes');
+      expect(read.prompt).not.toContain('US citizen');
+      expect(read.prompt).not.toMatch(/"id":"R8"/);
+    }
+    // The final read is of the exported file, after the audit.
+    const order = t.ai.calls.map((c) => c.task);
+    expect(order.lastIndexOf('suit.screen')).toBeGreaterThan(order.lastIndexOf('suit.audit'));
+    // The revision runs before the fact-check, so everything it wrote gets checked too.
+    expect(order.lastIndexOf('suit.strengthen')).toBeLessThan(order.lastIndexOf('suit.audit'));
   });
 
   it('never sends contact details to the model when matching or tailoring', () => {
@@ -158,12 +196,61 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(invalid.statusCode).toBe(400);
   });
 
+  it('runs the panel again on the edited resume, without touching the documents', async () => {
+    const before = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
+    expect(before.validation.screening!.documentRevision).toBe(1);
+    const res = await t.send('POST', `/api/applications/${appId}/screen`);
+    expect(res.statusCode).toBe(200);
+    expect((await settle(t, res.json().operation)).status).toBe('succeeded');
+    const after = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
+    expect(after.validation.screening!.documentRevision).toBe(2);
+    expect(after.documents.resume).toEqual(before.documents.resume);
+    expect(after.validation.checks).toEqual(before.validation.checks);
+  });
+
+  it('saves real numbers the person adds as evidence future suits can use', async () => {
+    const res = await t.send('POST', '/api/profile/proof', {
+      items: [{ key: 'proof-abc123', topic: 'Automated service deployment to AWS ECS', details: 'Run time fell from 42 minutes to 11 minutes across 30 pipelines.' }],
+    });
+    expect(res.statusCode).toBe(200);
+    const { profile } = res.json() as { profile: ProfileView };
+    const saved = profile.confirmations.find((c) => c.conceptKey === 'proof-abc123')!;
+    expect(saved).toMatchObject({ status: 'confirmed', details: 'Run time fell from 42 minutes to 11 minutes across 30 pipelines.' });
+    expect(saved.label).toMatch(/^Proof: Automated service/);
+    // It changes nothing about how any job was measured.
+    const view = (await t.get(`/api/fittings/${fittingId}`)).json() as FittingView;
+    expect(view.stale).toBe(false);
+    expect((await t.send('POST', '/api/profile/proof', { items: [] })).statusCode).toBe(400);
+  });
+
   it('regenerating makes a new suit and leaves the first one as it was', async () => {
     const op = await settle(t, (await t.send('POST', `/api/fittings/${fittingId}/generate`)).json().operation);
     expect(op.status).toBe('succeeded');
     const list = (await t.get('/api/applications')).json() as Array<{ id: string; edited: boolean }>;
     expect(list).toHaveLength(2);
     expect(list.find((a) => a.id === appId)!.edited).toBe(true);
+  });
+
+  it('tells the truth about must-haves before anything is tailored', async () => {
+    const f = (await t.get(`/api/fittings/${fittingId}`)).json() as FittingView;
+    const outlook = f.outlook!;
+    expect(outlook.total).toBe(7);
+    expect(outlook.formOnly.join(' ')).toMatch(/authori[sz]ed to work/i);
+    // Kubernetes is only listed and Terraform only implied, so an honest answer could still settle them.
+    expect(outlook.open.map((o) => o.requirementId).sort()).toEqual(['R5', 'R6']);
+    expect(outlook.blockers).toEqual([]);
+    expect(['A', 'B']).toContain(outlook.bestGrade);
+  });
+
+  it('keeps the suit when the panel cannot run, and says so by leaving it empty', async () => {
+    t.ai.fail('suit.screen', 'AI_OVERLOADED');
+    const op = await settle(t, (await t.send('POST', `/api/fittings/${fittingId}/generate`)).json().operation);
+    t.ai.clearFailure('suit.screen');
+    expect(op.status).toBe('succeeded');
+    const app = (await t.get(`/api/applications/${(op.result as { applicationId: string }).applicationId}`)).json() as ApplicationView;
+    expect(app.validation.passed).toBe(true);
+    expect(app.validation.screening).toBeNull();
+    expect(app.validation.warnings.join(' ')).toMatch(/first read could not run/);
   });
 
   it('marks a role out of stock above the limit and refuses to tailor it', async () => {
@@ -241,7 +328,7 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(files(t, 'documents')).toHaveLength(before - 4);
     expect((await t.get(`/api/applications/${appId}`)).statusCode).toBe(404);
     const cleared = await t.send('DELETE', '/api/applications', { confirm: 'CLEAR HISTORY' });
-    expect(cleared.json().deleted).toBe(1);
+    expect(cleared.json().deleted).toBe(2);
     expect(files(t, 'documents')).toHaveLength(0);
     expect((await t.get('/api/applications')).json()).toEqual([]);
   });

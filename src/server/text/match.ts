@@ -77,6 +77,16 @@ export function extractNumbers(text: string): NumberToken[] {
   return out;
 }
 
+const VERSION_NUMBER = /(?<!^)\b[A-Z][A-Za-z+#.-]*\s+\d+(?:\.\d+)?(?!\d|%|\+|,\d|\s?[kKmMbBxX]\b)/g;
+
+/**
+ * The quantities in a text that measure something: not a version ("RHEL 9",
+ * "PostgreSQL 17"), and not a calendar year ("since 2024").
+ */
+export function measures(text: string): NumberToken[] {
+  return extractNumbers(text.replace(VERSION_NUMBER, ' ')).filter((n) => !/^(?:19|20)\d{2}$/.test(n.core));
+}
+
 /** Citation ids are for the machine; the person reads plain prose. */
 export function stripRefs(text: string): string {
   return text

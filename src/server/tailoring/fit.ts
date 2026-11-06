@@ -1,26 +1,31 @@
 import type { ResumeDocument } from '../../shared/documents.ts';
 import { chooseLayout, textWidth } from '../documents/render-pdf.ts';
 import { MAX_DENSITY_LEVEL, PAPER, SOFT_DENSITY_LEVEL, type PaperSize, type TemplateSpec } from '../documents/templates.ts';
+import { measures } from '../text/match.ts';
 import { applyEdits, type Draft } from './assemble.ts';
 
 export type ResumeLength = 'auto' | 'one';
 
 /**
- * A fresh resume keeps a second page only when it is at least half full.
- * Career guidance agrees on that minimum: a page with less on it reads as
- * unfinished, and the advice is to cut back to one full page instead.
- * (The renderer's own SHORT_LAST_PAGE, for a few lines of spill-over, is
- * lower: it only tightens spacing and never removes anything.)
+ * Screeners read a file's text and care nothing for how a page looks, so
+ * nothing is ever cut to make a page look neater: the fitter once dropped a
+ * person's only quantified achievement to avoid a half-empty second page. The
+ * renderer pulls back a few stray lines by tightening the spacing, which loses
+ * nothing. A last page still this short gets a note instead of a cut.
  */
-export const MIN_SECOND_PAGE = 0.5;
+export const MIN_LAST_PAGE = 0.25;
 
 /**
- * The most pages a tailored resume may use. Within that, the content decides:
- * one full page when the material fits on one, two when it fills a second
- * page well (see `fitResume`).
+ * The most pages a tailored resume may use. Within that, the evidence decides:
+ * as few pages as hold everything worth saying (see `fitResume`).
  */
-export function pageBudget(setting: string | null | undefined): 1 | 2 {
-  return setting === 'one' ? 1 : 2;
+export function pageBudget(setting: string | null | undefined): 1 | 3 {
+  return setting === 'one' ? 1 : 3;
+}
+
+/** The lines that win a screen: a measured result, or direct evidence for a heavy requirement. */
+export function isProof(text: string, relevance: number): boolean {
+  return relevance >= 3 || measures(text).length > 0;
 }
 
 export interface FitOutcome {
@@ -40,6 +45,8 @@ interface Candidate {
   location: string;
   text: string;
   value: number;
+  relevance: number;
+  proof: boolean;
   addresses: string[];
 }
 
@@ -68,13 +75,11 @@ function fitHeadline(doc: ResumeDocument, templates: TemplateSpec[], paper: Pape
  *   1. light tightening of spacing and margins (type size untouched);
  *   2. leaving out the least important bullets — lowest relevance first, older
  *      roles before newer, later bullets before earlier — while every role
- *      keeps its floor (3 / 2 / 1) and no required, evidenced requirement
- *      loses its only supporting bullet;
+ *      keeps its floor (3 / 2 / 1) and no evidenced requirement loses its only
+ *      supporting bullet. Proof (a measured result, relevance 3) goes last;
  *   3. as a last resort, the denser settings that also ease type size.
- * With a two-page budget the content picks the length: one page when it fits
- * on one, two when the second page is well filled. A second page that would
- * be less than half full is folded back onto one page the same way,
- * as long as the material allows it.
+ * With a budget above one page the evidence picks the length: the fewest pages
+ * that hold everything. Nothing is cut for the shape of a page.
  * Runs only at generation time. A document the person edited is never trimmed.
  */
 export function fitResume(
@@ -119,69 +124,54 @@ export function fitResume(
           const soleEvidence = m.addresses.some((r) => opts.keepEvidenceFor.has(r) && (coverCount.get(r) ?? 0) <= 1);
           if (soleEvidence) return;
           // Relevance decides first; among equals, projects before roles, older roles before newer, later bullets before earlier.
-          out.push({ location, text, addresses: m.addresses, value: m.relevance * 1000 - (sectionId === 'projects' ? 500 : 0) - ei * 10 - bi });
+          out.push({ location, text, addresses: m.addresses, relevance: m.relevance, proof: isProof(text, m.relevance), value: m.relevance * 1000 - (sectionId === 'projects' ? 500 : 0) - ei * 10 - bi });
         });
       });
     }
     return out.sort((a, b) => a.value - b.value);
   };
 
-  /** Leave out the least important bullets until the resume fits `pages`; denser type only as a last resort. */
-  const trim = (d: Draft, pages: number): { cut: FitOutcome['removed']; fits: boolean } => {
-    const cut: FitOutcome['removed'] = [];
-    let fits = within(d, pages, SOFT_DENSITY_LEVEL);
-    while (!fits) {
-      const next = candidates(d)[0];
-      if (!next) break;
-      applyEdits(d, [{ location: next.location, replacement: null }]);
-      cut.push({ location: next.location, text: next.text });
-      fits = within(d, pages, SOFT_DENSITY_LEVEL);
-    }
-    if (!fits) fits = within(d, pages, MAX_DENSITY_LEVEL);
-    return { cut, fits };
-  };
+  /** Leave out the least important bullets until the resume fits `pages`, proof last; denser type only as a last resort. */
+  const removed: FitOutcome['removed'] = [];
+  let fits = within(draft, budget, SOFT_DENSITY_LEVEL);
+  while (!fits) {
+    const all = candidates(draft);
+    const next = all.find((c) => !c.proof) ?? all[0];
+    if (!next) break;
+    applyEdits(draft, [{ location: next.location, replacement: null }]);
+    removed.push({ location: next.location, text: next.text });
+    fits = within(draft, budget, SOFT_DENSITY_LEVEL);
+  }
+  if (!fits) fits = within(draft, budget, MAX_DENSITY_LEVEL);
 
-  const trimmed = trim(draft, budget);
-  const removed = trimmed.cut;
-  const fits = trimmed.fits;
   let target = budget;
-  let foldedSecondPage = false;
   if (budget > 1 && fits) {
-    if (within(draft, 1, SOFT_DENSITY_LEVEL)) target = 1;
-    else {
-      const two = chooseLayout(draft.resume, primary, paper, { maxPages: budget });
-      if (two.pages < 2 || two.lastPageFill < MIN_SECOND_PAGE) {
-        // A second page less than half full looks unfinished. Try one full page instead,
-        // on a copy, so the draft is untouched if the material will not allow it.
-        const trial = structuredClone(draft);
-        const one = trim(trial, 1);
-        if (one.fits) {
-          Object.assign(draft, trial);
-          removed.push(...one.cut);
-          target = 1;
-          foldedSecondPage = one.cut.length > 0;
-        }
+    for (let p = 1; p < budget; p++) {
+      if (within(draft, p, SOFT_DENSITY_LEVEL)) {
+        target = p;
+        break;
       }
+    }
+    const layout = chooseLayout(draft.resume, primary, paper, { maxPages: target });
+    if (layout.pages > 1 && layout.lastPageFill < MIN_LAST_PAGE) {
+      notes.push('Your last page holds only a few lines. They are kept because each one carries evidence; add proof to fill the page, or cut one with Edit if you prefer.');
     }
   }
 
   const pages: Record<string, number> = {};
   for (const t of templates) pages[t.id] = chooseLayout(draft.resume, t, paper, { maxPages: target }).pages;
-  const pageWord = (n: number): string => (n === 1 ? 'one page' : 'two pages');
+  const pageWord = (n: number): string => (n === 1 ? 'one page' : n === 2 ? 'two pages' : `${n} pages`);
   if (headline) notes.push(`The headline was shortened to fit on one line (it read “${headline.from}”).`);
   if (removed.length) {
     const list = `${removed.length} lower-priority bullet${removed.length > 1 ? 's were' : ' was'} left out: ${removed.map((r) => `“${r.text}”`).join(' ')}`;
-    const why = foldedSecondPage
-      ? 'A second page would have been less than half full, so your resume was kept to one full page'
-      : `To keep your resume to ${pageWord(target)}`;
-    notes.push(`${why}: ${list} You can add ${removed.length > 1 ? 'them' : 'it'} back with Edit.`);
+    notes.push(`To keep your resume to ${pageWord(target)}: ${list} You can add ${removed.length > 1 ? 'them' : 'it'} back with Edit.`);
   }
   const most = Math.max(...Object.values(pages));
   if (most > budget) {
     notes.push(
       budget === 1
-        ? `Your resume runs to ${most} pages, over the one page you chose in Settings. Consider shortening older roles in My Profile, or allow two pages.`
-        : `Your resume runs to ${most} pages, over the two pages a recruiter expects. Consider shortening older roles in My Profile.`,
+        ? `Your resume runs to ${most} pages, over the one page you chose in Settings. Consider shortening older roles in My Profile, or allow more pages.`
+        : `Your resume runs to ${most} pages, over the limit of ${budget}. Consider shortening older roles in My Profile.`,
     );
   }
   return { budget, target, pages, fits, removed, headline, notes };

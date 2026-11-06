@@ -165,7 +165,7 @@ export function OperationProgress({ op, title, note, onCancelled }: { op: Operat
           <button className="btn btn-sm" onClick={cancel} disabled={cancelling}>
             {cancelling ? 'Cancelling…' : 'Cancel'}
           </button>
-          <span className="xs faint">Claude is working through your own Claude Code; this usually takes under two minutes.</span>
+          <span className="xs faint">Claude is working through your own Claude Code; this usually takes a few minutes.</span>
         </div>
       )}
     </section>

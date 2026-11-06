@@ -1,4 +1,4 @@
-# The gap score — methodology (`gap-v2`)
+# The gap score — methodology (`gap-v3`)
 
 The gap score estimates **how much of a role’s weighted requirements your profile does not yet evidence**. It is a product policy tool, not a probability of being interviewed, and not a statement that you lack anything.
 
@@ -62,6 +62,7 @@ Rules applied in code. Each can only lower the model’s reading, never raise it
 - **No requirement outlasts your career.** If your whole career (+0.5) is below 85% of the years asked, every unanswered reading of that item — including *unknown* and *inferred* — has a shortfall of at least 1 − career/N.
 - **Your answers win.** An answer given for this job overrides a statement saved earlier, which overrides the AI’s assessment. Your own words become the evidence shown.
 - A saved **“yes” without years** can’t settle a years requirement in another job: the item stays open (at least *inferred*) and you are asked for the years. Saved answers about broad concepts (“experience”, “degree”, “technical skills”) are never carried to another job, because the same word means different things in different postings.
+- A saved **“no” about years** stays about those years (`gap-v3`). “No” to “2–4 years of DevOps” says nothing about “1+ year of DevOps”, or about DevOps itself, so it isn’t carried to them: the dates settle those. A “no” given for this very job still counts, and so does a plain saved “no” about a skill.
 - **Answers belong to the wording they answered.** Editing a requirement’s text, or removing it, discards its answer for this job; new requirements never reuse an old id.
 
 ## 4. The score
@@ -107,6 +108,10 @@ A senior backend role with 12 requirements, where the resume evidenced Go, Kafka
 - Before answers: **16%**, range 5–27%, coverage 75% → *ask first* (mandatory prerequisite unanswered).
 - After answering work authorisation *yes*, Terraform *some*, Kubernetes *some*: **13%**, range 9–17%, coverage 92% → **strong match, eligible**.
 
-## 8. Tests
+## 8. Read must-haves first
 
-`test/unit/gap-engine.test.ts` covers, for `gap-v2`: single rounding at the boundary (30.4985% → 30), years with no evidence, years capped by the cited roles’ span, years measured from cited roles with overlaps once, the whole-career limit on unknown items, uncited contradictions, work authorisation never read from a resume, correcting a contradicted prerequisite, unmentioned and listed-only technologies, both share caps, duplicate assessments, saved answers without years, broad concepts not carried between jobs, year recovery from quotes and prerequisite detection. `test/integration/workflow.test.ts` covers answers dropped when a requirement is reworded or removed, and ids never reused. From `gap-v1` it keeps the formula and weights, licence-vs-bonus weighting, unknown handling and ranges, confidence vs coverage, evidence downgrades, low-coverage clarification, the inclusive threshold, configured thresholds, band examples, rounding at the boundary (30.15% → 30 eligible; 30.77% → 31 out of stock), insufficient data, prerequisites (denied, contradicted, unanswered, skipped), de-duplication, overlap caps, years (shortfall, career cap, tolerance), saved confirmations and denials, decision-flipping clarifications, low-impact bonus items and determinism.
+This score is compensatory: strengths can offset a gap. Big-company screeners aren’t, so a low score can still mean a resume that can’t reach a good grade. A “3–5 years” you can’t meet costs a few points here, and it still stops a B. The fit report therefore also reads each job must-haves first (`mustHaveOutlook`, shown as “What a screener checks first”), using the published rule described in [SCREENING.md](SCREENING.md): the best grade a resume can reach, what wording can’t close, and what a true line from you could. It changes nothing above: tailoring is still gated on the score and on mandatory prerequisites.
+
+## 9. Tests
+
+`test/unit/gap-engine.test.ts` covers, for `gap-v3`: saved denials about years not carried to other years or to the skill itself. For `gap-v2`: single rounding at the boundary (30.4985% → 30), years with no evidence, years capped by the cited roles’ span, years measured from cited roles with overlaps once, the whole-career limit on unknown items, uncited contradictions, work authorisation never read from a resume, correcting a contradicted prerequisite, unmentioned and listed-only technologies, both share caps, duplicate assessments, saved answers without years, broad concepts not carried between jobs, year recovery from quotes and prerequisite detection. `test/integration/workflow.test.ts` covers answers dropped when a requirement is reworded or removed, and ids never reused. From `gap-v1` it keeps the formula and weights, licence-vs-bonus weighting, unknown handling and ranges, confidence vs coverage, evidence downgrades, low-coverage clarification, the inclusive threshold, configured thresholds, band examples, rounding at the boundary (30.15% → 30 eligible; 30.77% → 31 out of stock), insufficient data, prerequisites (denied, contradicted, unanswered, skipped), de-duplication, overlap caps, years (shortfall, career cap, tolerance), saved confirmations and denials, decision-flipping clarifications, low-impact bonus items and determinism.

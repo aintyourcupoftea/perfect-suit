@@ -14,6 +14,8 @@ const DEFAULTS: Partial<Record<AiTask, string>> = {
   'job.match': 'job-match',
   'suit.generate': 'suit-generate',
   'suit.audit': 'suit-audit',
+  'suit.screen': 'suit-screen',
+  'suit.strengthen': 'suit-strengthen',
 };
 
 /**
@@ -36,6 +38,11 @@ export class ScriptedAi implements AiProvider {
 
   fail(task: AiTask, code: AiErrorCode): this {
     this.failures.set(task, code);
+    return this;
+  }
+
+  clearFailure(task: AiTask): this {
+    this.failures.delete(task);
     return this;
   }
 
