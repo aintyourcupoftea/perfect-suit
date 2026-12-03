@@ -7,6 +7,7 @@ import { fence, UNTRUSTED_CONTENT_RULE } from '../ai/prompt-utils.ts';
 import { profileForPrompt } from '../jobs/prompts.ts';
 import type { ProfileSnapshot } from '../profile/service.ts';
 import { definedRefs } from '../profile/verify.ts';
+import { normalizeForMatch } from '../text/match.ts';
 import { applyEdits, listDraft, type Draft } from './assemble.ts';
 import type { UnusedNumber } from './checks.ts';
 
@@ -22,6 +23,10 @@ HOW TO CLOSE A HOLE
 - Rewrite the existing bullet whose evidence already covers it, naming the requirement in the posting's own words, when that keeps the bullet true and under the length limit. Otherwise add a new bullet to the role or project the evidence belongs to.
 - A skills list is not proof, and neither is a claim in the summary. Show the skill in use: what was done with it, at what scope, with the real number if the evidence has one.
 - Put quantified results the page has left out back on it. They are the strongest lines a resume has.
+
+LINES A SKEPTIC DOUBTED
+- The screener may also list lines it suspects are inflated. For each, rewrite that line so the evidence behind it is visible: the means (what was built or changed, with which tools), the real scope, and the real result if the evidence states one. If the evidence supports less than the line claims, narrow the line to exactly what it supports. A believable line beats a big one: recruiters and interviewers check.
+- Never answer a doubt by adding a number, a title or a scope the cited evidence doesn't state. If the evidence can't back the line, leave it for the fact-checker and record it in unresolved.
 - Keep what is already there: an edit must not lose a number, a tool or a requirement the old text carried. Never tell one achievement twice, and never open two bullets in a role with the same verb.
 - One idea per bullet, in plain, specific English a person would say aloud, in past tense for past work. No "I" or "my", no em dash or double hyphen, and no filler (leverage, utilize, seamless, robust, pivotal, delve).
 - Do not stuff: a term appears where it truthfully describes the work.
@@ -46,6 +51,7 @@ export function strengthenPrompt(
   gap: GapResult,
   profile: ProfileSnapshot,
   limits: { maxBulletChars: number },
+  doubts: ScreeningReport['doubts'] = [],
 ): string {
   const byId = new Map(gap.requirements.map((r) => [r.requirementId, r]));
   const open = holes.map((h) => ({
@@ -60,11 +66,16 @@ export function strengthenPrompt(
     .filter((i) => i.location.startsWith('resume.'))
     .map((l) => `${l.location}${l.refs.length ? ` [cites ${l.refs.join(', ')}]` : ''}: ${l.text}`)
     .join('\n');
+  const doubted = doubts.map((d) => {
+    const quote = normalizeForMatch(d.quote).slice(0, 40);
+    const line = quote.length >= 8 ? listDraft(draft).find((l) => l.location.startsWith('resume.') && normalizeForMatch(l.text).includes(quote)) : undefined;
+    return { location: line?.location ?? null, quote: d.quote, concern: d.concern };
+  });
   return `Close these holes in the resume for the role of ${job.title ?? 'this job'}.
 
 Holes the screener found, for things the person has:
 ${fence('answers', JSON.stringify(open))}
-
+${doubted.length ? `\nLines the screener suspects are inflated:\n${fence('answers', JSON.stringify(doubted))}\n` : ''}
 Quantified results in the profile that are not on the page:
 ${fence('fit', JSON.stringify(unused))}
 

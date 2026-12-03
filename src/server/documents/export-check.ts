@@ -9,15 +9,17 @@ export interface ExportCheck {
   problems: string[];
 }
 
-/** Text that must survive a round trip through the exported file. */
+/** Text that must survive a round trip through the exported file: what a parser needs to rebuild the resume. */
 function probes(doc: AnyDocument): string[] {
   const out = [displayName(doc.header.name)];
   if (doc.kind === 'resume') {
+    // Every section heading (parsers find sections by them), every role and project, and the line each one leads with.
     for (const s of doc.sections) {
-      if (s.type === 'entries' && s.entries[0]) {
-        out.push(s.entries[0].heading);
-        if (s.entries[0].bullets[0]) out.push(s.entries[0].bullets[0].slice(0, 60));
-        break;
+      out.push(s.title);
+      if (s.type !== 'entries') continue;
+      for (const e of s.entries) {
+        out.push(e.heading);
+        if (e.bullets[0]) out.push(e.bullets[0].slice(0, 60));
       }
     }
   } else if (doc.paragraphs[0]) {

@@ -3,9 +3,9 @@ import type { JobDetails, NormalizedRequirement } from '../../src/shared/job.ts'
 import type { ProfileFacts } from '../../src/shared/profile.ts';
 import { TailoringOutputSchema, type TailoringOutput } from '../../src/shared/tailoring.ts';
 import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets } from '../../src/server/tailoring/assemble.ts';
-import { enforce, findProblems, isAcronymOf, listedOnlyRequirements, missingKeywords, roleProofKey, splitSentences, titleCoreWords, unusedNumbers, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { enforce, enforceUntilClean, findProblems, guardAuditEdits, isAcronymOf, soleProofsLost, listedOnlyRequirements, missingKeywords, roleProofKey, splitSentences, titleCoreWords, unusedNumbers, type CheckContext } from '../../src/server/tailoring/checks.ts';
 import { editorNotes } from '../../src/server/tailoring/service.ts';
-import { applyStrengthening } from '../../src/server/tailoring/strengthen.ts';
+import { applyStrengthening, strengthenPrompt } from '../../src/server/tailoring/strengthen.ts';
 import { resumeBrief } from '../../src/server/tailoring/prompts.ts';
 import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import { RESUME_TEXT, JOB_TEXT } from '../fixtures/build.ts';
@@ -401,5 +401,122 @@ describe('shortlisting checks', () => {
     expect(notes.filter((n) => n.startsWith('Em dashes at'))).toHaveLength(1);
     expect(notes.filter((n) => n.startsWith('Machine-sounding wording'))).toHaveLength(1);
     expect(notes.length).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('evidence the pipeline has earned stays on the page', () => {
+  const evidenced = [
+    { id: 'R12', text: 'Mentoring junior engineers', conceptKey: 'mentoring', importance: 'required' as const, share: 8, refs: ['E1.4'] },
+    { id: 'R3', text: 'Kafka', conceptKey: 'kafka', importance: 'required' as const, share: 10, refs: ['E1.1', 'E1.2'] },
+  ];
+  const proofCtx: CheckContext = { ...ctx, evidenced };
+  const base = (): ReturnType<typeof assembleDraft> => assembleDraft(output(), facts, job, JOB_TEXT, opts);
+  const finding = (location: string, kind: string, replacement: string | null) => ({ location, kind, severity: 'should_fix', problem: 'x', replacement });
+
+  it('knows which line is the only described proof of a requirement', () => {
+    const draft = base();
+    expect(soleProofsLost(draft, proofCtx, 'resume.exp.E1.b5', null).map((r) => r.id)).toEqual(['R12']);
+    // Kafka is told in two bullets, so losing one loses nothing.
+    expect(soleProofsLost(draft, proofCtx, 'resume.exp.E1.b1', null)).toEqual([]);
+    // A rewrite that keeps the term loses nothing either.
+    expect(soleProofsLost(draft, proofCtx, 'resume.exp.E1.b5', 'Mentored 3 engineers; two were promoted within 18 months.')).toEqual([]);
+  });
+
+  it('refuses a wording edit that would drop a must-have’s only proof, but always applies a finding about truth', () => {
+    const draft = base();
+    const style = finding('resume.exp.E1.b5', 'weak_bullet', 'Coached 3 junior engineers; two were promoted within 18 months.');
+    const { kept, refused } = guardAuditEdits(draft, proofCtx, [style]);
+    expect(kept).toEqual([]);
+    expect(refused[0]!.protects).toEqual(['Mentoring junior engineers']);
+    const truth = finding('resume.exp.E1.b5', 'unsupported_claim', 'Mentored engineers.');
+    expect(guardAuditEdits(draft, proofCtx, [truth])).toMatchObject({ kept: [truth], refused: [] });
+  });
+
+  it('lets one of two lines carrying the same proof go, never both', () => {
+    const draft = base();
+    const both = [finding('resume.exp.E1.b1', 'weak_bullet', null), finding('resume.exp.E1.b2', 'generic_language', 'Moved the order system to Go microservices.')];
+    const { kept, refused } = guardAuditEdits(draft, proofCtx, both);
+    expect(kept).toHaveLength(1);
+    expect(refused.map((r) => r.protects)).toEqual([['Kafka']]);
+  });
+
+  it('turns a fact-check deletion of a sole proof into the person’s own cited words', () => {
+    const draft = base();
+    const at = listDraft(draft).find((i) => i.text.startsWith('Mentored'))!.location;
+    const { kept, restored } = guardAuditEdits(draft, proofCtx, [finding(at, 'unsupported_claim', null)]);
+    expect(restored).toEqual([at]);
+    expect(kept[0]!.replacement).toBe(facts.experience[0]!.highlights.find((h) => h.id === 'E1.4')!.text);
+    // A rewrite about truth is the auditor's to make, and is applied as written.
+    const rewrite = finding(at, 'embellishment', 'Supported three junior engineers.');
+    expect(guardAuditEdits(draft, proofCtx, [rewrite]).kept).toEqual([rewrite]);
+  });
+
+  it('does not take “good” or “goals” as proof of Go', () => {
+    const draft = base();
+    const goCtx: CheckContext = { ...ctx, evidenced: [{ id: 'R2', text: 'Go', conceptKey: 'go', importance: 'required', share: 10, refs: ['E1.1'] }] };
+    const goLines = listDraft(draft).filter((i) => /^resume\.(exp|proj)\./.test(i.location) && /\bGo\b/.test(i.text));
+    expect(goLines.length).toBe(2);
+    // Remove one Go line: the other still proves it. Then make the other one say "good goals" instead.
+    applyEdits(draft, [{ location: goLines[1]!.location, replacement: 'Set good goals for a library of route solvers.' }]);
+    expect(soleProofsLost(draft, goCtx, goLines[0]!.location, null).map((r) => r.id)).toEqual(['R2']);
+  });
+
+  it('puts the person’s own words back when a sole proof fails a check, instead of deleting it', () => {
+    const out = output();
+    const e1 = out.resume.experience.find((e) => e.ref === 'E1')!;
+    const mentoring = e1.bullets.find((b) => b.sourceRefs.includes('E1.4'))!;
+    mentoring.text = 'Mentored 11 junior engineers; all were promoted within 18 months.';
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const fixes = enforce(draft, proofCtx);
+    const text = listDraft(draft).map((i) => i.text);
+    expect(text).toContain(facts.experience[0]!.highlights.find((h) => h.id === 'E1.4')!.text);
+    expect(text.join(' ')).not.toContain('Mentored 11');
+    expect(fixes.find((f) => f.kind === 'unsupported_number')!.action).toBe('rewritten');
+    expect(findProblems(draft, proofCtx).filter((p) => p.severity === 'must_fix')).toEqual([]);
+  });
+
+  it('still deletes it when nothing depends on it, or its citations are not real', () => {
+    const out = output();
+    const e1 = out.resume.experience.find((e) => e.ref === 'E1')!;
+    e1.bullets.find((b) => b.sourceRefs.includes('E1.4'))!.text = 'Mentored 11 junior engineers.';
+    // Without a requirement resting on it, the line simply goes.
+    const plain = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    enforce(plain, ctx);
+    const work = (d: typeof plain): string => listDraft(d).filter((i) => /^resume\.exp\./.test(i.location)).map((i) => i.text).join(' ');
+    expect(work(plain)).not.toMatch(/Mentored/);
+    // Citing ids that don't exist is never rescued.
+    e1.bullets.find((b) => b.text.startsWith('Mentored'))!.sourceRefs = ['E9.9'];
+    const bogus = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    enforce(bogus, proofCtx);
+    expect(work(bogus)).not.toMatch(/Mentored/);
+  });
+
+  it('keeps enforcing until nothing must-fix is left, through renumbering', () => {
+    const out = output();
+    const e1 = out.resume.experience.find((e) => e.ref === 'E1')!;
+    e1.bullets.push({ text: 'Saved $4M in annual vendor costs.', sourceRefs: ['E1.1'], addresses: [], relevance: 2 });
+    e1.bullets.unshift({ text: 'Grew revenue 250% for [Company Name].', sourceRefs: ['E1.2'], addresses: [], relevance: 2 });
+    out.resume.skillGroups[0]!.skills.push('Haskell');
+    const draft = assembleDraft(out, facts, job, JOB_TEXT, opts);
+    const { fixes, stuck } = enforceUntilClean(draft, proofCtx);
+    expect(stuck).toEqual([]);
+    expect(fixes.length).toBeGreaterThanOrEqual(3);
+    const text = listDraft(draft).map((i) => i.text).join('\n');
+    expect(text).not.toMatch(/\$4M|250%|Haskell|Company Name/);
+    // Kafka and mentoring are still shown in described work.
+    expect(text).toMatch(/Kafka/);
+    expect(text).toMatch(/Mentored 3/);
+  });
+
+  it('asks the revision pass to back up, or narrow, the lines a skeptic doubted', () => {
+    const draft = base();
+    const gap = { requirements: [] } as unknown as Parameters<typeof strengthenPrompt>[4];
+    const profile = { facts, confirmations: [], computed: { totalYearsExperience: 9.8 } } as unknown as Parameters<typeof strengthenPrompt>[5];
+    const doubts = [{ quote: 'Partnered with product and operations stakeholders', concern: 'No sign of what was built.', serious: true }];
+    const prompt = strengthenPrompt(draft, [], [], job, gap, profile, { maxBulletChars: 200 }, doubts);
+    expect(prompt).toContain('suspects are inflated');
+    expect(prompt).toContain('"location":"resume.exp.E1.b4"');
+    expect(prompt).not.toContain('suspects are inflated:\n<answers>\n[]');
+    expect(strengthenPrompt(draft, [], [], job, gap, profile, { maxBulletChars: 200 })).not.toContain('suspects are inflated');
   });
 });

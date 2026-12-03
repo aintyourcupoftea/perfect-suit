@@ -9,6 +9,7 @@ import { renderDocx } from '../../src/server/documents/render-docx.ts';
 import { chooseLayout, layoutDocument, renderPdf, SHORT_LAST_PAGE } from '../../src/server/documents/render-pdf.ts';
 import { TEMPLATES } from '../../src/server/documents/templates.ts';
 import type { Draft } from '../../src/server/tailoring/assemble.ts';
+import { listDraft } from '../../src/server/tailoring/assemble.ts';
 import { fitResume, pageBudget } from '../../src/server/tailoring/fit.ts';
 import { extractPdfText } from '../../src/server/resume/extract-pdf.ts';
 import { normalizeForMatch } from '../../src/server/text/match.ts';
@@ -89,6 +90,16 @@ describe('document export', () => {
       expect(words).toContain('Mar 2021 – Present');
     });
   }
+
+  it('checks every role and section heading, not only the first', async () => {
+    const pdf = await renderPdf(sampleResume, TEMPLATES.savile, 'letter');
+    const docx = await renderDocx(sampleResume, TEMPLATES.savile, 'letter');
+    const changed: ResumeDocument = structuredClone(sampleResume);
+    const exp = changed.sections.find((s) => s.type === 'entries');
+    if (exp?.type !== 'entries' || exp.entries.length < 2) throw new Error('fixture');
+    exp.entries[exp.entries.length - 1]!.heading = 'Principal Quantum Plumber';
+    expect((await verifyExport(changed, pdf.buffer, docx)).problems.length).toBeGreaterThan(0);
+  });
 
   it('verifies a long heading that wraps beside its date, but still catches lost text', async () => {
     const long: ResumeDocument = structuredClone(sampleResume);
@@ -254,6 +265,24 @@ describe('document export', () => {
     expect(out.fits).toBe(true);
     expect(out.removed.length).toBeGreaterThan(0);
     expect(out.removed.map((r) => r.text).join(' ')).not.toContain('$70K');
+  });
+
+  it('under a hard page limit, never cuts a line it is told is the only proof of a requirement', () => {
+    const resume = wordy(longResume(2, 8));
+    const exp = resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('fixture');
+    exp.entries[1]!.bullets[7] = 'Mentored two new engineers through their first on-call rotations.';
+    const draft = draftOf(resume, () => 1);
+    const out = fitResume(draft, {
+      templates: [TEMPLATES.savile],
+      paper: 'letter',
+      budget: 1,
+      keepEvidenceFor: new Set(),
+      soleProof: (d, loc) => listDraft(d).find((i) => i.location === loc)?.text.startsWith('Mentored') ?? false,
+    });
+    expect(out.removed.length).toBeGreaterThan(0);
+    expect(out.removed.map((r) => r.text).join(' ')).not.toContain('Mentored');
+    expect(JSON.stringify(draft.resume)).toContain('Mentored two new engineers');
   });
 
   it('runs every page but the last down to the bottom margin, even when the next entry had to move on whole', async () => {

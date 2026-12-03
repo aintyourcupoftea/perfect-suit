@@ -92,6 +92,8 @@ export function fitResume(
     budget: number;
     /** Requirement ids that must keep at least one supporting bullet. */
     keepEvidenceFor: Set<string>;
+    /** True when a line is the only described proof of a requirement, whatever the writer tagged it with. */
+    soleProof?: (d: Draft, location: string) => boolean;
   },
 ): FitOutcome {
   const { templates, paper, budget } = opts;
@@ -122,7 +124,7 @@ export function fitResume(
           const location = `resume.${prefix}.${e.id}.b${bi + 1}`;
           const m = d.meta[location] ?? { relevance: 2, addresses: [] };
           const soleEvidence = m.addresses.some((r) => opts.keepEvidenceFor.has(r) && (coverCount.get(r) ?? 0) <= 1);
-          if (soleEvidence) return;
+          if (soleEvidence || opts.soleProof?.(d, location)) return;
           // Relevance decides first; among equals, projects before roles, older roles before newer, later bullets before earlier.
           out.push({ location, text, addresses: m.addresses, relevance: m.relevance, proof: isProof(text, m.relevance), value: m.relevance * 1000 - (sectionId === 'projects' ? 500 : 0) - ei * 10 - bi });
         });

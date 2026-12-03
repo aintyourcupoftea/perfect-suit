@@ -20,7 +20,7 @@ import type { SettingsService } from '../services/settings.ts';
 import { toJson, type Database } from '../storage/db.ts';
 import { newStoredName, removeStoredFile, sha256, writeStoredFile } from '../storage/files.ts';
 import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets, type Draft } from './assemble.ts';
-import { enforce, findProblems, listedOnlyRequirements, missingKeywords, unaddressedRequirements, unusedNumbers, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
+import { enforceUntilClean, findProblems, guardAuditEdits, soleProofsLost, listedOnlyRequirements, missingKeywords, unaddressedRequirements, unusedNumbers, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
 import { fitResume, pageBudget, type FitOutcome } from './fit.ts';
 import { AUDIT_SYSTEM, TAILOR_SYSTEM, auditPrompt, resumeBrief, tailorPrompt } from './prompts.ts';
 import { STRENGTHEN_SYSTEM, applyStrengthening, holesToClose, strengthenPrompt } from './strengthen.ts';
@@ -202,11 +202,12 @@ export class TailoringService {
         firstRead = { grade: read.grade, met: read.mustHaves.met, total: read.mustHaves.total };
         const holes = holesToClose(read);
         const unused = unusedNumbers(draft, ctx);
-        if (holes.length || unused.length) {
+        const doubts = read.doubts.filter((d) => d.serious);
+        if (holes.length || unused.length || doubts.length) {
           const revised = await this.d.ai.generate({
             task: 'suit.strengthen',
             system: STRENGTHEN_SYSTEM,
-            prompt: strengthenPrompt(draft, holes, unused, job, gap, profile, { maxBulletChars: brief.maxBulletChars }),
+            prompt: strengthenPrompt(draft, holes, unused, job, gap, profile, { maxBulletChars: brief.maxBulletChars }, doubts),
             schema: StrengthenOutputSchema,
             model: settings.model,
             effort: settings.effort,
@@ -215,7 +216,9 @@ export class TailoringService {
             operationId: op.id,
           });
           calls.push({ task: 'suit.strengthen', ...revised.meta });
-          const applied = applyStrengthening(draft, revised.data, profile.facts, profile.confirmations);
+          // A rewrite may not trade one requirement's only proof for another's.
+          const safe = guardAuditEdits(draft, ctx, revised.data.edits.map((e) => ({ ...e, kind: 'rewrite', severity: 'should_fix' }))).kept;
+          const applied = applyStrengthening(draft, { ...revised.data, edits: safe }, profile.facts, profile.confirmations);
           strengthened = applied.edited + applied.added > 0;
         }
       } catch (err) {
@@ -238,14 +241,21 @@ export class TailoringService {
       });
       calls.push({ task: 'suit.audit', ...audit.meta });
       const known = new Set(listDraft(draft).map((i) => i.location));
-      const auditEdits = audit.data.findings.filter((f) => known.has(f.location)).map((f) => ({ location: f.location, replacement: f.replacement }));
-      const { applied } = applyEdits(draft, auditEdits);
-      const auditFixes: FixRecord[] = audit.data.findings
+      // Wording edits may not take a requirement's only proof off the page; findings about truth always apply.
+      const guarded = guardAuditEdits(draft, ctx, audit.data.findings.filter((f) => known.has(f.location)));
+      const { applied } = applyEdits(draft, guarded.kept.map((f) => ({ location: f.location, replacement: f.replacement })));
+      const protectedReqs = [...new Set(guarded.refused.flatMap((r) => r.protects))];
+      if (protectedReqs.length) {
+        draft.assemblyNotes.push(
+          `${guarded.refused.length === 1 ? 'One wording suggestion was' : `${guarded.refused.length} wording suggestions were`} left out because ${guarded.refused.length === 1 ? 'it' : 'they'} would have removed the only described proof of: ${protectedReqs.join('; ')}.`,
+        );
+      }
+      const auditFixes: FixRecord[] = guarded.kept
         .filter((f) => applied.some((a) => a.location === f.location))
         .map((f) => ({ location: f.location, kind: f.kind, problem: f.problem, action: f.replacement ? 'rewritten' : 'removed' }));
 
       op.stage('finish');
-      const enforced = enforce(draft, ctx);
+      const { fixes: enforced, stuck } = enforceUntilClean(draft, ctx);
       const finished = finishDraft(draft);
       orderBullets(draft);
       // Fit the page budget in every template, so switching template later never spills a page.
@@ -255,13 +265,16 @@ export class TailoringService {
         paper,
         budget,
         keepEvidenceFor: new Set(evidenced.filter((r) => r.importance !== 'bonus').map((r) => r.id)),
+        soleProof: (d, location) => soleProofsLost(d, ctx, location, null).length > 0,
       });
       draft.assemblyNotes.push(...fit.notes);
       const remaining = findProblems(draft, ctx);
-      if (remaining.some((p) => p.severity === 'must_fix')) {
+      const unfixable = [...stuck, ...remaining.filter((p) => p.severity === 'must_fix' && !stuck.some((s) => s.location === p.location && s.kind === p.kind))];
+      if (unfixable.length) {
         throw new AppError('VALIDATION_FAILED', 'The documents did not pass validation, so they were not saved.', {
           status: 422,
           action: 'Try generating again. If it keeps failing, check your profile for unusual content.',
+          details: { problems: unfixable.slice(0, 8).map((p) => `${p.location}: ${p.message}`) },
           retryable: true,
         });
       }

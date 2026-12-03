@@ -6,7 +6,7 @@ import { citableTexts, definedRefs } from '../profile/verify.ts';
 import { sha256 } from '../storage/files.ts';
 import { mentions, normalizeConceptKey, termIndex } from '../text/concepts.ts';
 import { extractNumbers, measures, normalizeForMatch, SourceIndex } from '../text/match.ts';
-import { applyEdits, listDraft, type Draft, type Edit } from './assemble.ts';
+import { applyEdits, listDraft, type Draft, type Edit, type ListingItem } from './assemble.ts';
 
 export interface CheckContext {
   facts: ProfileFacts;
@@ -478,6 +478,62 @@ export function splitSentences(text: string): string[] {
   return out.filter((s) => s.length > 0);
 }
 
+const WORK_LINE = /^resume\.(exp|proj)\.[A-Z]\d+\.b\d+$/;
+
+/**
+ * Requirements the person has that this one line is the only described-work proof of, and
+ * that replacing it with `next` (null: removing it) would take off the page. Screeners judge
+ * each must-have against the file and look for it in described work, so losing that line
+ * costs a requirement however much better the new wording reads.
+ */
+export function soleProofsLost(draft: Draft, ctx: CheckContext, location: string, next: string | null): EvidencedRequirement[] {
+  return lostFrom(workLines(draft), ctx, location, next);
+}
+
+function workLines(draft: Draft): Map<string, string> {
+  return new Map(listDraft(draft).filter((i) => WORK_LINE.test(i.location)).map((i) => [i.location, i.text]));
+}
+
+function lostFrom(lines: Map<string, string>, ctx: CheckContext, location: string, next: string | null): EvidencedRequirement[] {
+  const current = lines.get(location);
+  if (current === undefined || !ctx.evidenced?.length) return [];
+  const before = termIndex([current]);
+  const after = termIndex([next ?? '']);
+  const elsewhere = termIndex([...lines].filter(([loc]) => loc !== location).map(([, text]) => text));
+  return ctx.evidenced.filter((r) => r.importance !== 'bonus' && names(before, r.conceptKey) && !names(after, r.conceptKey) && !names(elsewhere, r.conceptKey));
+}
+
+/** Whether a text names a concept. A key of a few letters ("go", "c", "r") must be a whole word: "good" is not Go. */
+function names(index: ReturnType<typeof termIndex>, key: string): boolean {
+  const k = normalizeConceptKey(key);
+  return k.replace(/-/g, '').length <= 3 ? index.phrases.has(k) : mentions(index, k);
+}
+
+/**
+ * The person's own words for a line that has to go: the cited highlight or contribution that
+ * still proves what the line alone proved, when it passes every must-fix check by itself and
+ * isn't already on the page. Null when there is none.
+ */
+function ownWordsFor(draft: Draft, ctx: CheckContext, item: ListingItem, lost: EvidencedRequirement[]): string | null {
+  if (!lost.length) return null;
+  const texts = citableTexts(ctx.facts, ctx.confirmations);
+  const onPage = listDraft(draft).filter((i) => WORK_LINE.test(i.location) && i.location !== item.location).map((i) => bigrams(i.text));
+  const candidates = item.refs
+    // Only a highlight or contribution is a bullet's worth of the person's words; a role line or an answer is not.
+    .filter((r) => /^[EP]\d+\.\d+$/.test(r))
+    .map((r) => texts.get(r))
+    .filter((t): t is string => !!t && t.trim().length >= 12)
+    .map((t) => ({ text: t.trim(), covers: lost.filter((r) => names(termIndex([t]), r.conceptKey)).length }))
+    .filter((c) => c.covers > 0 && !onPage.some((g) => overlap(g, bigrams(c.text)) >= 0.6))
+    .sort((a, b) => b.covers - a.covers);
+  for (const c of candidates) {
+    const trial = structuredClone(draft);
+    applyEdits(trial, [{ location: item.location, replacement: c.text }]);
+    if (!findProblems(trial, ctx).some((p) => p.severity === 'must_fix' && p.location === item.location)) return c.text;
+  }
+  return null;
+}
+
 function stripSentences(text: string, predicate: (sentence: string) => boolean): string {
   return splitSentences(text)
     .filter((s) => !predicate(s))
@@ -500,6 +556,8 @@ export function enforce(draft: Draft, ctx: CheckContext): FixRecord[] {
   const byLocation = new Map<string, Problem[]>();
   for (const p of problems) byLocation.set(p.location, [...(byLocation.get(p.location) ?? []), p]);
   const items = new Map(listDraft(draft).map((i) => [i.location, i]));
+  // Lines as they will read after this pass, so two removals can't each count on the other for proof.
+  const pending = workLines(draft);
 
   for (const [location, list] of byLocation) {
     const item = items.get(location);
@@ -526,10 +584,74 @@ export function enforce(draft: Draft, ctx: CheckContext): FixRecord[] {
       edits.push({ location, replacement });
       for (const p of list) fixes.push({ location, kind: p.kind, problem: p.message, action: replacement ? 'rewritten' : 'removed' });
     } else {
-      edits.push({ location, replacement: null });
-      for (const p of list) fixes.push({ location, kind: p.kind, problem: p.message, action: 'removed' });
+      // A line that was the only proof of a requirement goes back to the person's own words, not off the page.
+      const own = list.some((p) => p.kind === 'bad_ref') ? null : ownWordsFor(draft, ctx, item, lostFrom(pending, ctx, location, null));
+      if (pending.has(location)) pending.set(location, own ?? '');
+      edits.push({ location, replacement: own });
+      for (const p of list) fixes.push({ location, kind: p.kind, problem: p.message, action: own ? 'rewritten' : 'removed' });
     }
   }
   applyEdits(draft, edits);
   return fixes;
+}
+
+/**
+ * Enforce until nothing must-fix is left. Removing a line can renumber the ones after it and
+ * a stripped paragraph can still fall short, so one pass is not always the end of it. Stops
+ * when a pass changes nothing; what is still wrong then is returned rather than thrown here.
+ */
+export function enforceUntilClean(draft: Draft, ctx: CheckContext, maxRounds = 4): { fixes: FixRecord[]; stuck: Problem[] } {
+  const fixes: FixRecord[] = [];
+  for (let round = 0; round < maxRounds; round++) {
+    const before = JSON.stringify([draft.resume, draft.cover]);
+    const done = enforce(draft, ctx);
+    fixes.push(...done);
+    if (!done.length || JSON.stringify([draft.resume, draft.cover]) === before) break;
+  }
+  return { fixes, stuck: findProblems(draft, ctx).filter((p) => p.severity === 'must_fix') };
+}
+
+/** Audit findings about truth always apply; the rest are about wording. */
+const TRUTH_KINDS = new Set(['unsupported_claim', 'embellishment', 'company_claim', 'inconsistency', 'placeholder']);
+const isTruth = (f: { kind: string; severity: string }): boolean => TRUTH_KINDS.has(f.kind) || (f.kind === 'other' && f.severity === 'must_fix');
+
+/**
+ * Keep the fact-checker's wording edits from taking a requirement's only proof off the page.
+ * A finding about truth always applies: an unsupported line is never kept for the sake of a
+ * keyword. When it deletes the only proof of something the person really has, the line becomes
+ * the person's own cited words instead, if those pass every check. Edits are judged in turn
+ * against the lines as the earlier ones leave them.
+ */
+export function guardAuditEdits<T extends { location: string; kind: string; severity: string; replacement: string | null }>(
+  draft: Draft,
+  ctx: CheckContext,
+  findings: T[],
+): { kept: T[]; refused: Array<{ finding: T; protects: string[] }>; restored: string[] } {
+  const accepted = new Map<T, T>();
+  const refused: Array<{ finding: T; protects: string[] }> = [];
+  const restored: string[] = [];
+  // The lines as they will read once the kept edits land, so two edits can't each count on the other's line.
+  const lines = workLines(draft);
+  const items = new Map(listDraft(draft).map((i) => [i.location, i]));
+  const truthFirst = [...findings].sort((a, b) => Number(isTruth(b)) - Number(isTruth(a)));
+  for (const f of truthFirst) {
+    const lost = lostFrom(lines, ctx, f.location, f.replacement);
+    if (lost.length && !isTruth(f)) {
+      refused.push({ finding: f, protects: lost.map((r) => r.text) });
+      continue;
+    }
+    let final = f;
+    // A line struck as untrue that was the only proof of something real goes back to the person's own words.
+    const item = items.get(f.location);
+    if (lost.length && f.replacement === null && item) {
+      const own = ownWordsFor(draft, ctx, item, lost);
+      if (own) {
+        final = { ...f, replacement: own };
+        restored.push(f.location);
+      }
+    }
+    accepted.set(f, final);
+    if (lines.has(f.location)) lines.set(f.location, final.replacement ?? '');
+  }
+  return { kept: findings.flatMap((f) => (accepted.has(f) ? [accepted.get(f)!] : [])), refused, restored };
 }

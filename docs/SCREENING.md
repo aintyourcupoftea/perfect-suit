@@ -57,7 +57,17 @@ A recruiter read of "hold" lowers Elite and Strong one step. It leaves At risk a
 
 Tailoring runs: write → blind read of the draft → revision → fact-check → checks and fitting → render → blind read of the PDF.
 
-The revision pass (`tailoring/strengthen.ts`) gets only what the person genuinely has and the file failed to show, plus any measured results that never reached the page. It can rewrite a line or add one, citing evidence, and it can't delete. It runs before the fact-check, so everything it wrote is checked like the rest. A hole the evidence can't close stays open. If a blind read can't run (a usage limit, say), the suit is still made and fact-checked, and the Screening tab offers to run it later.
+The revision pass (`tailoring/strengthen.ts`) gets only what the person genuinely has and the file failed to show, plus any measured results that never reached the page. It can rewrite a line or add one, citing evidence, and it can't delete. It also gets the lines the skeptic suspected were inflated, and backs each with the means, scope and result its evidence states, or narrows it to what the evidence supports. It never answers a doubt with a new number. It runs before the fact-check, so everything it wrote is checked like the rest. A hole the evidence can't close stays open.
+
+### Proof the pipeline has earned stays on the page
+
+Each later step could quietly undo an earlier one, so these guards are enforced in code (`tailoring/checks.ts`):
+
+- **A wording edit never removes a requirement's only proof.** If the fact-checker's or revision pass's rewrite or deletion is about style (weak bullet, generic language, stuffing), it is refused when it would remove the last line of described work showing a requirement the person has. Edits are judged together, so two edits can't each count on the other's line. A finding about truth (unsupported, embellished, about the employer, inconsistent, a placeholder) always applies. If it deletes the only proof of something the person really has, the line becomes the highlight it cites, in the person's own words. The suit's notes say when an edit was refused. A concept of three letters or fewer must appear as a whole word, so "good" is never taken as proof of Go.
+- **The page-fitter never cuts a sole proof** under a hard page limit, even a line the writer didn't tag with the requirement.
+- **A failing line goes back to the person's own words.** When a bullet fails a must-fix check (a number not in the record, say) and it was the only proof of a requirement, it is replaced with the highlight or contribution it cites, checked again, rather than deleted. A line citing ids that don't exist is still deleted.
+- **The last line of defence repeats until it's clean.** Enforcement runs again until nothing must-fix remains or a pass changes nothing. If something is still stuck, the error names it instead of saying only that validation failed.
+- **The export check reads back every section heading, every role and project, and the first line of each,** not only the first one. If a blind read can't run (a usage limit, say), the suit is still made and fact-checked, and the Screening tab offers to run it later.
 
 Length follows the evidence, from one to three pages. Nothing is cut to make a page look neater. Under a hard limit ("Always one page"), measured results go last.
 
@@ -69,4 +79,4 @@ Length follows the evidence, from one to three pages. Nothing is cut to make a p
 
 ## Tests
 
-`test/unit/screening.test.ts` covers the grade rule, the must-have outlook, locating quotes, what the reader is given, measured results versus versions, depth, floor and ceiling, how each hole is classified, the elite bar, and the file checks. `test/integration/workflow.test.ts` covers the whole pipeline over HTTP: a blind reader seeing no profile, no answers and no name; the order of the steps; re-reading an edited resume without touching it; saving proof; and a suit surviving a panel that can't run. `test/unit/documents.test.ts` covers section headings reading back as whole words, and evidence never being cut for a page's shape.
+`test/unit/screening.test.ts` covers the grade rule, the must-have outlook, locating quotes, what the reader is given, measured results versus versions, depth, floor and ceiling, how each hole is classified, the elite bar, and the file checks. `test/integration/workflow.test.ts` covers the whole pipeline over HTTP: a blind reader seeing no profile, no answers and no name; the order of the steps; re-reading an edited resume without touching it; saving proof; and a suit surviving a panel that can't run. `test/unit/documents.test.ts` covers section headings reading back as whole words, and evidence never being cut for a page's shape. The guards are covered in `test/unit/tailoring.test.ts` ("evidence the pipeline has earned stays on the page") and end to end in `workflow.test.ts`.

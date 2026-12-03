@@ -253,6 +253,32 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(app.validation.warnings.join(' ')).toMatch(/first read could not run/);
   });
 
+  it('sends doubted lines to the revision pass, and never lets a wording edit take a must-have’s only proof', async () => {
+    const screen = structuredClone(aiFixture('suit-screen')) as { doubts: unknown[] };
+    screen.doubts = [{ quote: 'Partnered with product and operations stakeholders', concern: 'Nothing says what you built.', serious: true }];
+    t.ai.respond('suit.screen', screen);
+    // A fact-checker "tidying" the only line that shows mentoring, which the posting requires.
+    t.ai.respond('suit.audit', (req: { prompt: string }) => {
+      const location = /(resume\.exp\.E1\.b\d+)[^\n]*Mentored/.exec(req.prompt)?.[1] ?? 'resume.exp.E1.b5';
+      return { findings: [{ location, kind: 'weak_bullet', severity: 'should_fix', problem: 'Reads as filler.', replacement: null }], overall: 'Fine.' };
+    });
+    const before = t.ai.calls.length;
+    const op = await settle(t, (await t.send('POST', `/api/fittings/${fittingId}/generate`)).json().operation);
+    t.ai.respond('suit.screen', aiFixture('suit-screen'));
+    t.ai.respond('suit.audit', aiFixture('suit-audit'));
+    expect(op.status).toBe('succeeded');
+    const strengthen = t.ai.calls.slice(before).find((c) => c.task === 'suit.strengthen')!;
+    expect(strengthen.prompt).toContain('suspects are inflated');
+    expect(strengthen.prompt).toContain('Nothing says what you built.');
+    const appId = (op.result as { applicationId: string }).applicationId;
+    const app = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
+    expect(app.validation.warnings.join(' ')).toMatch(/only described proof of: .*mentor/i);
+    const txt = await t.get(`/api/applications/${appId}/documents/resume/file?format=txt`);
+    expect(txt.body).toMatch(/Mentored 3 junior engineers/);
+    // Leave the history as the later steps expect it.
+    expect((await t.send('DELETE', `/api/applications/${appId}`)).statusCode).toBe(200);
+  });
+
   it('marks a role out of stock above the limit and refuses to tailor it', async () => {
     const match = structuredClone(aiFixture('job-match')) as MatchResult;
     match.assessments = match.assessments.map((a, i) => (i % 3 === 0 ? a : { ...a, status: 'contradicted', evidenceRefs: ['E1'], clarifyingQuestion: null }));
