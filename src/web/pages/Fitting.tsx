@@ -115,8 +115,8 @@ function CompositionBar({ reqs, linked, setLinked }: { reqs: RequirementScore[];
           role="listitem"
           aria-label={`${r.text}: ${r.contribution} points`}
           title={`${r.text} — ${r.contribution} pts`}
-          className={linked === r.requirementId ? 'is-linked' : ''}
-          style={{ width: `${r.contribution}%`, background: r.status === 'user_denied' || r.status === 'contradicted' ? (linked === r.requirementId ? undefined : 'rgba(229,72,77,0.65)') : undefined }}
+          className={[linked === r.requirementId ? 'is-linked' : '', r.status === 'user_denied' || r.status === 'contradicted' ? 'is-denied' : ''].join(' ').trim()}
+          style={{ width: `${r.contribution}%` }}
           onMouseEnter={() => setLinked(r.requirementId)}
           onMouseLeave={() => setLinked(null)}
         />
@@ -275,7 +275,7 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
               </td>
               <td className="r hide-sm faint">{r.share.toFixed(1)}%</td>
               <td className="hide-sm" style={{ maxWidth: 420 }}>
-                <div style={{ fontWeight: 600, color: r.status === 'demonstrated' || r.status === 'user_confirmed' ? 'var(--sage)' : r.status === 'contradicted' || r.status === 'user_denied' ? '#f19a9d' : 'var(--ink)' }}>
+                <div style={{ fontWeight: 600, color: r.status === 'demonstrated' || r.status === 'user_confirmed' ? 'var(--ok)' : r.status === 'contradicted' || r.status === 'user_denied' ? 'var(--bad)' : 'var(--ink)' }}>
                   {STATUS_LABEL[r.status]}
                   {r.candidateYears !== null && r.yearsRequired ? <span className="faint" style={{ fontWeight: 400 }}> · about {r.candidateYears} yrs evidenced</span> : null}
                 </div>
@@ -290,7 +290,7 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
         </tbody>
       </table>
       <p className="xs faint" style={{ marginTop: 'var(--s-3)' }}>
-        Mark size shows each requirement’s weight. A chalk ring means you answered it yourself. Gap is in percentage points of the total.
+        Mark size shows each requirement’s weight. A blue ring means you answered it yourself. Gap is in percentage points of the total.
       </p>
     </section>
   );
@@ -320,7 +320,7 @@ function GrowthPlan({ f, gap }: { f: FittingView; gap: GapResult }) {
                     <span className="tnum faint" style={{ fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
                     <div>
                       <div style={{ fontWeight: 650 }}>{req?.text ?? rec.requirementId}</div>
-                      {settled(rec.requirementId) && <div className="xs" style={{ color: 'var(--sage)' }}>Confirmed by you — make sure your documents show it</div>}
+                      {settled(rec.requirementId) && <div className="xs" style={{ color: 'var(--ok)' }}>Confirmed by you — make sure your documents show it</div>}
                       <div className="xs faint">
                         {req ? `${IMPORTANCE_LABEL[req.importance]} · ${STATUS_LABEL[req.status]}` : ''} · effort: {rec.effort}
                       </div>
@@ -668,7 +668,7 @@ function Fitting({ id }: { id: string }) {
           <div className="grid" style={{ alignItems: 'start' }}>
             <div className="c-5 stack">
               <div>
-                <h1 style={{ fontSize: 24, letterSpacing: '-0.015em' }}>{title}</h1>
+                <h1 style={{ fontSize: 28, letterSpacing: '-0.02em' }}>{title}</h1>
                 <p className="muted">{[f.job?.company, f.job?.location].filter(Boolean).join(' · ')}</p>
                 {lastSuit && (
                   <p className="small muted" style={{ marginTop: 6 }}>
@@ -708,12 +708,16 @@ function Fitting({ id }: { id: string }) {
                 </div>
               )}
             </div>
-            <div className="c-12">
+            <div className="c-12 terrain">
+              <div className="terrain-head">
+                <span>The gap as terrain: 0 is a perfect fit, higher ground is further from this role.</span>
+                <span>Plausible range {gap.range.min}–{gap.range.max}%</span>
+              </div>
               <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} animate />
               <CompositionBar reqs={reqs} linked={linked} setLinked={setLinked} />
               <div className="strip-caption">
-                <span>What the {gap.score}% is made of — hover a segment or a requirement below to link them.</span>
-                <span>The bracket shows how far open questions could still move it.</span>
+                <span>What the {gap.score}% is made of: hover a segment or a requirement below to link them.</span>
+                <span>The bracket shows how far open questions could still move it{gap.score > gap.threshold ? '; the dashed line is the way back to your limit' : ''}.</span>
               </div>
             </div>
             <div className="c-12">

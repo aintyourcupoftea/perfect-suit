@@ -452,7 +452,7 @@ function Insights({ view }: { view: ProfileView }) {
                     <div className="req-meta">{i.area}</div>
                   </td>
                   <td className="hide-sm muted">{i.suggestion}</td>
-                  <td className="r small" style={{ color: i.severity === 'high' ? 'var(--chalk)' : 'var(--ink-2)' }}>
+                  <td className="r small" style={{ color: i.severity === 'high' ? 'var(--warn)' : 'var(--ink-2)' }}>
                     {i.severity}
                   </td>
                 </tr>

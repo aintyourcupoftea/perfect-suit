@@ -149,7 +149,7 @@ export function Settings() {
             value={lim}
             aria-label="Gap limit"
             aria-valuetext={`${lim} percent`}
-            style={{ flex: 1, accentColor: 'var(--chalk)' }}
+            style={{ flex: 1, accentColor: 'var(--accent)' }}
             onChange={(e) => setLimit(Number(e.target.value))}
           />
           <span className="tnum" style={{ fontSize: 'var(--t-2xl)', fontWeight: 800, width: 90, textAlign: 'right' }}>
@@ -159,7 +159,7 @@ export function Settings() {
         {scored.length > 0 && (
           <div className="grid" style={{ rowGap: 'var(--s-3)' }}>
             <div className="c-6">
-              <div className="label" style={{ color: 'var(--sage)' }}>Within your limit · {within.length}</div>
+              <div className="label" style={{ color: 'var(--ok)' }}>Within your limit · {within.length}</div>
               <ul className="list-plain small" style={{ marginTop: 6 }}>
                 {within.map((f) => (
                   <li key={f.id} className="row-between reveal" style={{ padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
@@ -170,7 +170,7 @@ export function Settings() {
               </ul>
             </div>
             <div className="c-6">
-              <div className="label" style={{ color: '#f19a9d' }}>Out of stock · {outside.length}</div>
+              <div className="label" style={{ color: 'var(--bad)' }}>Out of stock · {outside.length}</div>
               <ul className="list-plain small" style={{ marginTop: 6 }}>
                 {outside.map((f) => (
                   <li key={f.id} className="row-between reveal" style={{ padding: '6px 0', borderBottom: '1px solid var(--rule)' }}>
@@ -331,7 +331,7 @@ export function Settings() {
                       <td className="faint">{fmtDateTime(c.created_at)}</td>
                       <td>{c.task}</td>
                       <td className="hide-sm faint">{c.model ?? '—'}</td>
-                      <td style={{ color: c.status === 'ok' ? 'var(--sage)' : '#f19a9d' }}>{c.status === 'ok' ? 'ok' : c.error_code}</td>
+                      <td style={{ color: c.status === 'ok' ? 'var(--ok)' : 'var(--bad)' }}>{c.status === 'ok' ? 'ok' : c.error_code}</td>
                       <td className="r faint">{(c.duration_ms / 1000).toFixed(1)}s</td>
                     </tr>
                   ))}

@@ -1,7 +1,8 @@
-import { Archive, ChevronsUpDown, LayoutGrid, Menu, Scissors, Settings2, UserRound, UsersRound, X } from 'lucide-react';
+import { Archive, ChevronsUpDown, LayoutGrid, Menu, Monitor, Moon, Scissors, Settings2, Sun, UserRound, UsersRound, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useStatus } from '../lib/hooks.ts';
+import { useTheme, type ThemeChoice } from '../lib/theme.ts';
 import { ActivityNotices, ActivityTray, useActivityFeed } from './Activity.tsx';
 import { BrandMark } from './marks.tsx';
 
@@ -46,6 +47,26 @@ function AiStatusLine() {
   );
 }
 
+const THEMES: Array<{ value: ThemeChoice; label: string; icon: typeof Sun }> = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'Match this computer', icon: Monitor },
+];
+
+/** Day sheet, night sheet, or follow the computer. */
+function ThemeSwitch() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <div className="theme-switch" role="group" aria-label="Appearance">
+      {THEMES.map(({ value, label, icon: Icon }) => (
+        <button key={value} type="button" aria-pressed={theme === value} aria-label={label} title={label} onClick={() => setTheme(value)}>
+          <Icon className="icon-sm" aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -85,6 +106,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="sidebar-foot">
           <AiStatusLine />
           <span>Runs on this computer. Your data stays local.</span>
+          <div className="foot-row">
+            <span>Appearance</span>
+            <ThemeSwitch />
+          </div>
         </div>
       </aside>
       <main className="main" id="main">

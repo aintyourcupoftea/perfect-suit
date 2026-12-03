@@ -250,7 +250,7 @@ export function ScreeningTab({ app }: { app: ApplicationView }) {
                     <div className="req-meta">{IMPORTANCE_LABEL[r.importance]}{r.screenable ? '' : ' · a page can’t really prove this'}</div>
                   </td>
                   <td className="small" style={{ whiteSpace: 'nowrap' }}>
-                    <div style={{ fontWeight: 600, color: r.verdict === 'met' ? 'var(--sage)' : r.verdict === 'not_met' ? '#f19a9d' : 'var(--ink)' }}>{READING_LABEL[r.verdict]}</div>
+                    <div style={{ fontWeight: 600, color: r.verdict === 'met' ? 'var(--ok)' : r.verdict === 'not_met' ? 'var(--bad)' : 'var(--ink)' }}>{READING_LABEL[r.verdict]}</div>
                     <div className="xs faint">{DEPTH_LABEL[r.depth]}{r.where ? ` · ${r.where}` : ''}</div>
                   </td>
                   <td className="hide-sm small muted" style={{ maxWidth: 460 }}>{r.quote ? `“${r.quote}”` : r.reason}</td>

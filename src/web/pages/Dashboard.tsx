@@ -1,11 +1,14 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { JobIntake } from '../components/JobIntake.tsx';
-import { MeasureStrip } from '../components/marks.tsx';
-import { LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
+import { MeasureStrip, TerrainMap } from '../components/marks.tsx';
+import { ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
+import { api } from '../lib/api.ts';
 import { displayName } from '../../shared/names.ts';
 import { DECISION_LABEL, firstName, fmtDate, greeting, suitNumber } from '../lib/format.ts';
-import { useApplications, useFittings, useProfile, useSettings, useStatus } from '../lib/hooks.ts';
+import { qk, useApplications, useFittings, useProfile, useSettings, useStatus } from '../lib/hooks.ts';
 
 export function Dashboard() {
   const status = useStatus();
@@ -15,9 +18,25 @@ export function Dashboard() {
   const settings = useSettings();
   const profile = profileQ.data?.profile;
   const name = firstName(profile?.facts?.contact.fullName);
-  const threshold = settings.data?.gapThreshold ?? 30;
+  const saved = settings.data?.gapThreshold ?? 30;
+  // Dragging the limit previews it on every job at once; saving makes it yours.
+  const [preview, setPreview] = useState<number | null>(null);
+  const threshold = preview ?? saved;
+  const [active, setActive] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const saveLimit = useMutation({
+    mutationFn: (gapThreshold: number) => api('PATCH', '/api/settings', { gapThreshold }),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.settings, next);
+      void qc.invalidateQueries({ queryKey: qk.status });
+      void qc.invalidateQueries({ queryKey: qk.fittings });
+      setPreview(null);
+    },
+  });
   const ready = Boolean(profile?.facts) && Boolean(status.data?.ai.ready);
-  const open = (fittings.data ?? []).filter((f) => f.applicationCount === 0).slice(0, 5);
+  const waiting = (fittings.data ?? []).filter((f) => f.applicationCount === 0);
+  const open = waiting.slice(0, 5);
+  const mapped = waiting.filter((f) => f.score !== null).slice(0, 12);
   const suits = apps.data ?? [];
 
   return (
@@ -33,7 +52,7 @@ export function Dashboard() {
       )}
 
       <div className="grid">
-        <section className="c-8" aria-labelledby="tailor-h">
+        <section className="c-8 panel" aria-labelledby="tailor-h">
           <h2 id="tailor-h" className="sr-only">
             Tailor a suit
           </h2>
@@ -44,12 +63,12 @@ export function Dashboard() {
           )}
         </section>
 
-        <aside className="c-4" aria-labelledby="you-h">
+        <aside className="c-4 profile-card" aria-labelledby="you-h">
           {!profileQ.data ? (
             <LoadingBlock />
           ) : profile?.facts ? (
             <div className="stack">
-              <div style={{ borderTop: '1px solid var(--rule-strong)', paddingTop: 'var(--s-4)' }}>
+              <div>
                 <h2 id="you-h" style={{ fontSize: 'var(--t-lg)' }}>
                   {displayName(profile.facts.contact.fullName ?? '')}
                 </h2>
@@ -95,6 +114,51 @@ export function Dashboard() {
         ) : open.length === 0 ? (
           <p className="muted">Nothing waiting. Jobs you measure appear here until you tailor them.</p>
         ) : (
+          <div className="stack">
+          {mapped.length > 0 && (
+            <div className="terrain">
+              <div className="terrain-head">
+                <span>
+                  Every job you’re weighing, on one slope. {mapped.filter((f) => (f.score ?? 0) <= threshold).length} of {mapped.length} sit within {preview !== null ? 'this' : 'your'} limit.
+                </span>
+                <span>Hover a point to find its row</span>
+              </div>
+              <TerrainMap
+                threshold={threshold}
+                active={active}
+                onActive={setActive}
+                points={mapped.map((f) => ({ id: f.id, score: f.score ?? 0, label: f.title ?? 'Untitled role', href: `/tailor/${f.id}` }))}
+              />
+              <div className="limit-control">
+                <label htmlFor="dash-limit" className="label">
+                  Your limit
+                </label>
+                <input
+                  id="dash-limit"
+                  type="range"
+                  min={10}
+                  max={50}
+                  step={1}
+                  value={threshold}
+                  aria-valuetext={`${threshold} percent`}
+                  onChange={(e) => setPreview(Number(e.target.value) === saved ? null : Number(e.target.value))}
+                />
+                <span className="limit-value tnum">{threshold}%</span>
+              </div>
+              {preview !== null && (
+                <div className="row reveal" style={{ marginTop: 'var(--s-3)' }}>
+                  <button className="btn btn-primary btn-sm" onClick={() => saveLimit.mutate(preview)} disabled={saveLimit.isPending}>
+                    Save {preview}% as my limit
+                  </button>
+                  <button className="btn btn-quiet btn-sm" onClick={() => setPreview(null)}>
+                    Back to {saved}%
+                  </button>
+                  <span className="xs faint">Only a preview until you save. Mandatory requirements can still block a role on their own.</span>
+                </div>
+              )}
+              {saveLimit.error && <ErrorNotice error={saveLimit.error} />}
+            </div>
+          )}
           <table className="ledger">
             <thead>
               <tr>
@@ -109,7 +173,7 @@ export function Dashboard() {
             </thead>
             <tbody>
               {open.map((f) => (
-                <tr key={f.id}>
+                <tr key={f.id} className={active === f.id ? 'is-linked' : ''} onMouseEnter={() => setActive(f.id)} onMouseLeave={() => setActive(null)}>
                   <td>
                     <Link className="row-link" to={`/tailor/${f.id}`}>
                       <div className="req-text">{f.title ?? 'Reading the posting…'}</div>
@@ -133,6 +197,9 @@ export function Dashboard() {
                   </td>
                   <td className="small">
                     {f.generating ? 'Tailoring…' : f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
+                    {preview !== null && f.score !== null && (f.score <= saved) !== (f.score <= preview) && (
+                      <div className="preview-note">{f.score <= preview ? `Within at ${preview}%` : `Out of stock at ${preview}%`}</div>
+                    )}
                     {!f.analyzing && !f.generating && f.bestGrade && (f.decision === 'eligible' || f.decision === 'needs_clarification') && (
                       <div className="xs faint" title="The best grade a resume can reach on a must-have-first screener, if every open question is answered yes.">
                         {f.bestGrade === 'A' ? 'Can reach an A' : `${f.bestGrade} at best`}
@@ -148,6 +215,7 @@ export function Dashboard() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
