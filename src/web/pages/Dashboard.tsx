@@ -201,7 +201,7 @@ export function Dashboard() {
                       <span className="faint">—</span>
                     )}
                   </td>
-                  <td className="small">
+                  <td className="small status-cell">
                     {f.generating ? 'Tailoring…' : f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
                     {preview !== null && f.score !== null && (f.score <= saved) !== (f.score <= preview) && (
                       <div className="preview-note">{f.score <= preview ? `Within at ${preview}%` : `Out of stock at ${preview}%`}</div>

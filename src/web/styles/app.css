@@ -417,6 +417,7 @@ details > summary::marker { color: var(--ink-3); }
   .ledger .hide-sm { display: none; }
   .ledger .show-sm { display: block; }
   .ledger .show-sm.mini-row { display: grid; }
+  .ledger .status-cell { min-width: 13ch; width: 13ch; text-wrap: balance; }
   .terrain { padding: var(--s-3) var(--s-3) var(--s-2); }
   .terrain-head span + span { display: none; }
 }
