@@ -139,7 +139,7 @@ function entry(c: Ctx, e: DocEntry): Paragraph[] {
   const datesW = e.dates ? textWidth(spec, spec.size.meta, e.dates) : 0;
   // Same rule as the PDF: a heading too long to share its line hands the dates to the employer line.
   const datesOnSub =
-    Boolean(e.dates && sub) && textWidth(spec, spec.size.entry, e.heading, 'semibold') > width - datesW - 14 && textWidth(spec, spec.size.meta, sub, 'italic') + 14 + datesW <= width;
+    Boolean(e.dates && sub) && textWidth(spec, spec.size.entry, e.heading, 'semibold') > width - datesW - 14 && textWidth(spec, spec.size.meta, sub) + 14 + datesW <= width;
   const datesRun = (): TextRun => new TextRun({ children: [new Tab(), e.dates!], size: hp(spec.size.meta), color: hex(spec.color.muted), font: spec.docxFont, italics: false });
   const tabStops = [{ type: TabStopType.RIGHT, position: c.contentWidth }];
   const hasBullets = e.bullets.length > 0;
@@ -159,7 +159,12 @@ function entry(c: Ctx, e: DocEntry): Paragraph[] {
         keepLines: true,
         spacing: { after: tw(spec.space.afterEntryHead), ...pitch(c, spec.size.meta) },
         tabStops,
-        children: [bodyRun(c, sub, { italics: true, color: spec.color.muted, size: spec.size.meta }), ...(datesOnSub ? [datesRun()] : [])],
+        // Same as the PDF: the employer upright in the body colour, the place quieter.
+        children: [
+          ...(e.subheading ? [bodyRun(c, e.subheading, { size: spec.size.meta })] : []),
+          ...(e.location ? [bodyRun(c, e.subheading ? `  ·  ${e.location}` : e.location, { color: spec.color.muted, size: spec.size.meta })] : []),
+          ...(datesOnSub ? [datesRun()] : []),
+        ],
       }),
     );
   }

@@ -80,7 +80,12 @@ function Entry({ t, e }: { t: TemplateTokens; e: DocEntry }) {
         <span style={{ fontSize: t.size.entry * PX, fontWeight: 600 }}>{e.heading}</span>
         {e.dates && <span style={{ fontSize: t.size.meta * PX, color: t.color.muted, whiteSpace: 'nowrap' }}>{e.dates}</span>}
       </div>
-      {sub && <div style={{ fontSize: t.size.meta * PX, color: t.color.muted, fontStyle: 'italic', marginBottom: t.space.afterEntryHead * PX }}>{sub}</div>}
+      {sub && (
+        <div style={{ fontSize: t.size.meta * PX, marginBottom: t.space.afterEntryHead * PX }}>
+          {e.subheading}
+          {e.location && <span style={{ color: t.color.muted }}>{e.subheading ? `  ·  ${e.location}` : e.location}</span>}
+        </div>
+      )}
       {e.bullets.length > 0 && <Bullets t={t} items={e.bullets} />}
     </div>
   );

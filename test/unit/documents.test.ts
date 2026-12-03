@@ -1,7 +1,8 @@
 import mammoth from 'mammoth';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import yauzl from 'yauzl';
-import { describe, expect, it } from 'vitest';
+import PDFDocument from 'pdfkit';
+import { describe, expect, it, vi } from 'vitest';
 import type { ResumeDocument } from '../../src/shared/documents.ts';
 import { verifyExport } from '../../src/server/documents/export-check.ts';
 import { contactLink, displayContact, displayName, downloadName, renderText } from '../../src/server/documents/format.ts';
@@ -23,6 +24,39 @@ async function pageTexts(pdf: Buffer): Promise<string[]> {
   for (let p = 1; p <= doc.numPages; p++) {
     const content = await (await doc.getPage(p)).getTextContent();
     out.push(normalizeForMatch(content.items.map((i) => ('str' in i ? i.str : '')).join(' ')));
+  }
+  await task.destroy();
+  return out;
+}
+
+interface Tagged {
+  role: string;
+  text: string;
+}
+
+/** The tagged structure of each page, as a tag-aware reader sees it: every element with the text it marks. */
+async function structure(pdf: Buffer): Promise<Tagged[][]> {
+  const task = getDocument({ data: new Uint8Array(pdf), disableFontFace: true, verbosity: 0 });
+  const doc = await task.promise;
+  const out: Tagged[][] = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const marked = new Map<string, string>();
+    let open: string | null = null;
+    for (const item of (await page.getTextContent({ includeMarkedContent: true })).items as Array<{ type?: string; id?: string; str?: string; hasEOL?: boolean }>) {
+      if (item.type === 'beginMarkedContentProps' && item.id) open = item.id;
+      else if (item.type === 'endMarkedContent') open = null;
+      else if (open && typeof item.str === 'string') marked.set(open, (marked.get(open) ?? '') + item.str + (item.hasEOL ? ' ' : ''));
+    }
+    const elements: Tagged[] = [];
+    type Node = { role?: string; type?: string; id?: string; children?: Node[] };
+    const textOf = (n: Node): string => (n.type === 'content' && n.id ? (marked.get(n.id) ?? '') : (n.children ?? []).map(textOf).join(''));
+    const walk = (n: Node): void => {
+      if (n.role && n.role !== 'Root') elements.push({ role: n.role, text: textOf(n).replace(/\s+/g, ' ').trim() });
+      for (const child of n.children ?? []) walk(child);
+    };
+    walk((await page.getStructTree()) as Node);
+    out.push(elements);
   }
   await task.destroy();
   return out;
@@ -134,6 +168,57 @@ describe('document export', () => {
     for (const word of ['Software', 'Defined', 'first', 'Certified']) expect(text).toContain(word);
     // Ligature glyphs would appear as a single fi/ff/ft code point in the content stream.
     expect(pdf.buffer.includes(Buffer.from('ﬁ'))).toBe(false);
+  });
+
+  it('tags the PDF so screen readers and AI agents read headings, roles and bullets as such, in order and in whole words', async () => {
+    for (const id of ['savile', 'bespoke'] as const) {
+      const pdf = await renderPdf(sampleResume, TEMPLATES[id], 'letter');
+      expect(pdf.buffer.toString('latin1')).toMatch(/\/StructTreeRoot/);
+      const all = (await structure(pdf.buffer)).flat();
+      const roles = (role: string): string[] => all.filter((e) => e.role === role).map((e) => e.text);
+      expect(roles('H1')).toEqual(['Jordan A. Reyes']);
+      expect(roles('H2').map((t) => t.toLowerCase())).toEqual(sampleResume.sections.map((s) => s.title.toLowerCase()));
+      // A role reads as one heading with its dates, the two kept apart.
+      expect(roles('H3')).toContain('Senior Software Engineer Mar 2021 – Present');
+      // Every bullet is one list item, word for word: wrapped lines keep the space they broke at.
+      const bullets = sampleResume.sections.flatMap((s) => (s.type === 'entries' ? s.entries.flatMap((e) => e.bullets) : s.type === 'list' ? s.items : []));
+      expect(roles('LBody')).toEqual(bullets);
+      const lists = sampleResume.sections.reduce((n, s) => n + (s.type === 'entries' ? s.entries.filter((e) => e.bullets.length).length : s.type === 'list' ? 1 : 0), 0);
+      expect(roles('L').length).toBe(lists);
+      // The employer line is its own paragraph, right under the role.
+      expect(roles('P')).toContain('Cascade Freight Technologies · Portland, OR');
+    }
+  });
+
+  it('draws the space a line broke at, and keeps dates apart from the role, so text joined without gaps still reads in whole words', async () => {
+    for (const id of ['savile', 'bespoke'] as const) {
+      const spy = vi.spyOn(PDFDocument.prototype, 'text');
+      try {
+        await renderPdf(sampleResume, TEMPLATES[id], 'letter');
+        // Exactly what a reader that concatenates the drawn strings (as tag-following extractors do) would get.
+        const drawn = spy.mock.calls.map((call) => String(call[0])).join('');
+        const bullets = sampleResume.sections.flatMap((s) => (s.type === 'entries' ? s.entries.flatMap((e) => e.bullets) : s.type === 'list' ? s.items : []));
+        expect(bullets.some((b) => b.length > 110)).toBe(true);
+        for (const b of bullets) expect(drawn).toContain(b);
+        expect(drawn).toContain('Senior Software Engineer Mar 2021 – Present');
+        const summary = sampleResume.sections.find((s) => s.type === 'paragraph');
+        if (summary?.type !== 'paragraph') throw new Error('fixture');
+        expect(drawn).toContain(summary.text);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  });
+
+  it('marks running heads and "continued" labels as decoration, so the role is read once', async () => {
+    for (const id of ['savile', 'bespoke'] as const) {
+      const pdf = await renderPdf(longResume(3, 7), TEMPLATES[id], 'letter', { maxPages: 2 });
+      expect(pdf.pages).toBe(2);
+      const text = (await structure(pdf.buffer)).flat().map((e) => e.text).join('\n');
+      expect(text).not.toMatch(/continued|Page \d of/);
+      // The plain text layer still has them, for the eye.
+      expect((await pageTexts(pdf.buffer))[1]).toMatch(/page 2 of 2/);
+    }
   });
 
   it('writes only recruiter-appropriate metadata', async () => {

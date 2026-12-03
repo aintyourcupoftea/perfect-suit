@@ -79,6 +79,15 @@ A recruiter's first pass takes about seven seconds and goes mostly to names, tit
 
 Only requirements a page can prove steer this ordering. Legal status belongs on the application form, and working style (soft skills) can't be shown by a list, so neither moves a line or a skills group up. They're still protected like any other proof.
 
+### The page itself
+
+The same skim drives the look. The file is built for people, for AI tools that read the PDF, and for parsing code.
+
+- **The employer is set upright in the body colour**, with only the place in grey, in the PDF, Word and the preview. A recruiter looks at the company before almost anything else, so it no longer sits in faint italics.
+- **The PDF is tagged** (`render-pdf.ts`). The name is a level-1 heading, section titles level 2, and each role level 3, with its dates. The employer line and summary are paragraphs, and each bullet is a list item, all in reading order. Screen readers and the PDF tools and AI tools that read tags get the structure instead of guessing it from positions. Many parsers still read by position and ignore tags; for them, the plain text layer reads the same as before, in the same order. The Word file already used real heading styles and lists.
+- **Decoration is marked as such.** Rules, bullet dots, the running head on later pages and "… (continued)" labels are artifacts, so the role and the name are read once.
+- **No run-together words.** A wrapped line keeps the space it broke at, the dates are kept apart from the role title, and each contact row and address line stays separate. A reader that joins lines gets "microservices over Kafka", never "microservicesover".
+
 ### Role families: testing and DevOps
 
 Testing and DevOps screens lean on long lists of named tools, test types and acronyms, so these postings get extra handling (`tailoring/roles.ts`). A posting is placed in a family from its title, or from its requirements when the title is vague and they clearly lean one way; security and penetration testing are left out. Only a placed posting carries the extra text: about 1.4k characters in the writer's and revision prompts for testing roles, 1.0k for DevOps, and one line in each screener read.
