@@ -304,6 +304,19 @@ dialog.dialog h2 { font-size: var(--t-xl); margin-bottom: var(--s-3); }
 .limit-control input[type='range'] { width: 100%; }
 .limit-value { font-size: var(--t-xl); font-weight: 780; font-stretch: 80%; color: var(--accent-text); min-width: 3.2ch; text-align: right; }
 .preview-note { font-size: var(--t-xs); color: var(--accent-text); font-weight: 600; }
+.waypoint { position: absolute; display: grid; place-items: center; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--ground-1); border: 1.5px solid var(--accent); color: var(--accent-text); font-size: 10.5px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+.waypoint-inline { position: static; margin: 0; flex: none; width: 24px; height: 24px; font-size: 12px; transform: translateY(-2px); }
+.waypoint-inline.is-quiet { border-color: var(--rule-strong); color: var(--ink-3); }
+.sheet-data { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--rule); font-size: var(--t-sm); font-weight: 560; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.proof { margin-top: 6px; line-height: 1.45; }
+.proof strong { font-weight: 600; color: var(--ink); }
+.tag-buff { background: var(--warn-wash); color: var(--warn); }
+.mini-row { display: grid; grid-template-columns: 3.2ch minmax(0, 1fr); align-items: center; gap: var(--s-3); margin-top: var(--s-2); font-weight: 700; font-size: var(--t-sm); }
+.show-sm, .show-sm.mini-row { display: none; }
+@media (min-width: 901px) {
+  .ledger .col-req { width: 34%; }
+  .ledger .col-evidence { width: 44%; }
+}
 .mini-terrain { display: block; width: 100%; height: 18px; border-radius: 3px; overflow: hidden; }
 .comp-bar { display: flex; height: 10px; gap: 2px; margin-top: var(--s-3); border-radius: 3px; overflow: hidden; }
 .comp-bar > span { display: block; height: 100%; background: var(--rule-strong); cursor: default; transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease); }
@@ -402,6 +415,8 @@ details > summary::marker { color: var(--ink-3); }
   .c-12, .c-8, .c-7, .c-6, .c-5, .c-4, .c-3 { grid-column: 1 / -1; }
   h1 { font-size: 32px; }
   .ledger .hide-sm { display: none; }
+  .ledger .show-sm { display: block; }
+  .ledger .show-sm.mini-row { display: grid; }
   .terrain { padding: var(--s-3) var(--s-3) var(--s-2); }
   .terrain-head span + span { display: none; }
 }

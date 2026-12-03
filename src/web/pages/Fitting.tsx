@@ -17,6 +17,43 @@ const REASON_LABEL: Record<ClarificationPrompt['reason'], string> = {
   high_impact: 'Moves the score noticeably',
 };
 
+/** How strongly each evidence state reads, as a tinted pill. */
+function evidenceTone(status: RequirementScore['status']): string {
+  if (status === 'demonstrated' || status === 'user_confirmed') return 'tag-sage';
+  if (status === 'contradicted' || status === 'user_denied') return 'tag-red';
+  if (status === 'unknown') return 'tag-water';
+  return 'tag-buff';
+}
+
+/** The first sentence of the evidence, the line that proves it; the rest follows quietly. */
+function splitProof(text: string): [string, string] {
+  const m = /^(.+?[.!?])\s+(.*)$/s.exec(text.trim());
+  return m ? [m[1]!, m[2]!] : [text, ''];
+}
+
+/** The growth plan in order, open gaps first, each with the points it would win back. */
+function planSteps(f: FittingView, gap: GapResult) {
+  const byId = new Map(gap.requirements.map((r) => [r.requirementId, r]));
+  const settled = (id: string): boolean => ['demonstrated', 'user_confirmed'].includes(byId.get(id)?.status ?? '');
+  return [...(f.match?.recommendations ?? [])]
+    .sort((a, b) => Number(settled(a.requirementId)) - Number(settled(b.requirementId)))
+    .map((rec, i) => {
+      const req = byId.get(rec.requirementId);
+      return { rec, req, n: i + 1, settled: settled(rec.requirementId), recover: settled(rec.requirementId) ? 0 : (req?.contribution ?? 0) };
+    });
+}
+
+/** Waypoints down the terrain: the gap after each step that wins points back. */
+function routeOf(f: FittingView, gap: GapResult): Array<{ at: number; n: number }> {
+  let at = gap.score;
+  return planSteps(f, gap)
+    .filter((s) => s.recover > 0.05)
+    .map((s) => {
+      at -= s.recover;
+      return { at: Math.round(at * 10) / 10, n: s.n };
+    });
+}
+
 function GapFigure({ gap }: { gap: GapResult }) {
   return (
     <div className="reveal">
@@ -245,9 +282,9 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
         <thead>
           <tr>
             <th style={{ width: 30 }} aria-label="Evidence" />
-            <th>Requirement</th>
+            <th className="col-req">Requirement</th>
             <th className="r hide-sm">Weight</th>
-            <th className="hide-sm">Your evidence</th>
+            <th className="hide-sm col-evidence">Your evidence</th>
             <th className="r">Gap</th>
           </tr>
         </thead>
@@ -272,14 +309,26 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
                   {r.yearsRequired ? ` · ${r.yearsRequired}+ years` : ''}
                   {r.hardPrerequisite && <span className="tag tag-chalk" style={{ marginLeft: 8, height: 18 }}>Mandatory</span>}
                 </div>
+                <div className="show-sm stack-sm" style={{ marginTop: 'var(--s-2)' }}>
+                  <span className={`tag ${evidenceTone(r.status)}`}>{STATUS_LABEL[r.status]}</span>
+                  <div className="small muted">{r.evidenceSummary}</div>
+                </div>
               </td>
               <td className="r hide-sm faint">{r.share.toFixed(1)}%</td>
-              <td className="hide-sm" style={{ maxWidth: 420 }}>
-                <div style={{ fontWeight: 600, color: r.status === 'demonstrated' || r.status === 'user_confirmed' ? 'var(--ok)' : r.status === 'contradicted' || r.status === 'user_denied' ? 'var(--bad)' : 'var(--ink)' }}>
-                  {STATUS_LABEL[r.status]}
-                  {r.candidateYears !== null && r.yearsRequired ? <span className="faint" style={{ fontWeight: 400 }}> · about {r.candidateYears} yrs evidenced</span> : null}
+              <td className="hide-sm">
+                <div className="row" style={{ gap: 'var(--s-2)' }}>
+                  <span className={`tag ${evidenceTone(r.status)}`}>{STATUS_LABEL[r.status]}</span>
+                  {r.candidateYears !== null && r.yearsRequired ? <span className="xs faint">about {r.candidateYears} yrs evidenced</span> : null}
                 </div>
-                <div className="muted">{r.evidenceSummary}</div>
+                {(() => {
+                  const [lead, rest] = splitProof(r.evidenceSummary);
+                  return (
+                    <p className="proof">
+                      <strong>{lead}</strong>
+                      {rest && <span className="muted"> {rest}</span>}
+                    </p>
+                  );
+                })()}
                 {r.notes.length > 0 && <div className="xs faint" style={{ marginTop: 4 }}>{r.notes.join(' ')}</div>}
               </td>
               <td className="r" style={{ fontWeight: 650 }}>
@@ -297,30 +346,30 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
 }
 
 function GrowthPlan({ f, gap }: { f: FittingView; gap: GapResult }) {
-  const byId = new Map(gap.requirements.map((r) => [r.requirementId, r]));
-  // Still-open gaps first; items you have since confirmed move to the end.
-  const settled = (id: string): boolean => ['demonstrated', 'user_confirmed'].includes(byId.get(id)?.status ?? '');
-  const recs = [...(f.match?.recommendations ?? [])].sort((a, b) => Number(settled(a.requirementId)) - Number(settled(b.requirementId)));
+  // Still-open gaps first; items you have since confirmed move to the end. Each open step is a waypoint on the terrain above.
+  const steps = planSteps(f, gap);
   return (
     <section className="section" id="plan" aria-labelledby="plan-h">
       <div className="section-head">
         <h2 id="plan-h">Your growth plan</h2>
         <p>What would strengthen your case, most important first. These are next steps, not current qualifications.</p>
       </div>
-      {recs.length === 0 ? (
+      {steps.length === 0 ? (
         <p className="muted">Nothing to close — every requirement is evidenced.</p>
       ) : (
         <ol className="list-plain stack-lg">
-          {recs.map((rec, i) => {
-            const req = byId.get(rec.requirementId);
+          {steps.map(({ rec, req, n, settled, recover }) => {
             return (
               <li key={rec.requirementId} className="grid" style={{ rowGap: 'var(--s-3)', borderTop: '1px solid var(--rule)', paddingTop: 'var(--s-4)' }}>
                 <div className="c-4">
                   <div className="row" style={{ alignItems: 'baseline', flexWrap: 'nowrap' }}>
-                    <span className="tnum faint" style={{ fontWeight: 700 }}>{String(i + 1).padStart(2, '0')}</span>
+                    <span className={`waypoint waypoint-inline ${recover > 0.05 ? '' : 'is-quiet'}`} aria-label={`Step ${n}`}>
+                      {n}
+                    </span>
                     <div>
                       <div style={{ fontWeight: 650 }}>{req?.text ?? rec.requirementId}</div>
-                      {settled(rec.requirementId) && <div className="xs" style={{ color: 'var(--ok)' }}>Confirmed by you — make sure your documents show it</div>}
+                      {settled && <div className="xs" style={{ color: 'var(--ok)' }}>Confirmed by you — make sure your documents show it</div>}
+                      {recover > 0.05 && <div className="xs" style={{ color: 'var(--accent-text)', fontWeight: 650 }}>Wins back about {recover.toFixed(1)} points</div>}
                       <div className="xs faint">
                         {req ? `${IMPORTANCE_LABEL[req.importance]} · ${STATUS_LABEL[req.status]}` : ''} · effort: {rec.effort}
                       </div>
@@ -713,40 +762,24 @@ function Fitting({ id }: { id: string }) {
                 <span>The gap as terrain: 0 is a perfect fit, higher ground is further from this role.</span>
                 <span>Plausible range {gap.range.min}–{gap.range.max}%</span>
               </div>
-              <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} animate />
+              <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} route={routeOf(f, gap)} animate />
               <CompositionBar reqs={reqs} linked={linked} setLinked={setLinked} />
               <div className="strip-caption">
                 <span>What the {gap.score}% is made of: hover a segment or a requirement below to link them.</span>
-                <span>The bracket shows how far open questions could still move it{gap.score > gap.threshold ? '; the dashed line is the way back to your limit' : ''}.</span>
+                <span>The bracket shows how far open questions could still move it; numbered waypoints follow your growth plan below.</span>
               </div>
-            </div>
-            <div className="c-12">
-              <div className="facts">
-                <div className="fact">
-                  <div className="fact-value">{gap.coverage}%</div>
-                  <div className="fact-label">evidence coverage · {gap.confidence} confidence</div>
-                </div>
-                <div className="fact">
-                  <div className="fact-value">{gap.buckets.strengths.length}</div>
-                  <div className="fact-label">demonstrated</div>
-                </div>
-                <div className="fact">
-                  <div className="fact-value">{gap.buckets.partial.length}</div>
-                  <div className="fact-label">partly evidenced</div>
-                </div>
-                <div className="fact">
-                  <div className="fact-value">{gap.buckets.unverified.length}</div>
-                  <div className="fact-label">not yet verified</div>
-                </div>
-                <div className="fact">
-                  <div className="fact-value">{gap.buckets.confirmedGaps.length}</div>
-                  <div className="fact-label">confirmed gaps</div>
-                </div>
-                <div className="fact">
-                  <div className="fact-value">{gap.buckets.prerequisites.length}</div>
-                  <div className="fact-label">mandatory requirements</div>
-                </div>
-              </div>
+              <p className="sheet-data">
+                {[
+                  `${gap.coverage}% evidence coverage · ${gap.confidence} confidence`,
+                  `${gap.buckets.strengths.length} demonstrated`,
+                  gap.buckets.partial.length ? `${gap.buckets.partial.length} partly evidenced` : null,
+                  gap.buckets.unverified.length ? `${gap.buckets.unverified.length} not yet verified` : null,
+                  gap.buckets.confirmedGaps.length ? `${gap.buckets.confirmedGaps.length} confirmed ${gap.buckets.confirmedGaps.length === 1 ? 'gap' : 'gaps'}` : null,
+                  gap.buckets.prerequisites.length ? `${gap.buckets.prerequisites.length} mandatory` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             </div>
             {f.match?.fitNarrative && (
               <div className="c-8">

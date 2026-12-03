@@ -49,12 +49,15 @@ export function MeasureStrip({
   band,
   size = 'full',
   animate = false,
+  route,
 }: {
   score: number;
   range?: { min: number; max: number };
   threshold: number;
   band: Band;
   size?: 'full' | 'mini';
+  /** The growth plan as waypoints: the gap after each step, in plan order. */
+  route?: Array<{ at: number; n: number }>;
   /** Let the trig point settle onto the slope once. Its position is always the true value. */
   animate?: boolean;
 }) {
@@ -95,11 +98,16 @@ export function MeasureStrip({
   }
   const PAD = 22; // room above the strip for the limit label
   const sy = y(score);
-  const route = outside
-    ? `M${Array.from({ length: 21 }, (_, i) => threshold + ((score - threshold) * i) / 20)
-        .map((v) => `${x(v).toFixed(1)} ${(y(v) - 7).toFixed(2)}`)
-        .join(' L')}`
-    : null;
+  // The way down: through each growth-plan waypoint, or straight back to the limit when there is no plan to follow.
+  const stops = route && route.length > 0 ? route.map((w) => Math.max(0, Math.min(score, w.at))) : outside ? [threshold] : [];
+  const end = stops.length > 0 ? Math.min(...stops) : score;
+  const path =
+    stops.length > 0 && end < score
+      ? `M${Array.from({ length: 31 }, (_, i) => score - ((score - end) * i) / 30)
+          .map((v) => `${x(v).toFixed(1)} ${(y(v) - 7).toFixed(2)}`)
+          .join(' L')}`
+      : null;
+  const waypoints = route && route.length > 0 ? stops : [];
   const strip = (
     <svg className="measure-strip" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label} style={{ height: H }}>
       <defs>
@@ -123,7 +131,7 @@ export function MeasureStrip({
         </g>
       )}
       {/* the route back down to the limit, when the role sits above it */}
-      {route && <path d={route} fill="none" stroke="var(--bad)" strokeWidth="1.6" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+      {path && <path d={path} fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
       {/* the limit: a bold index contour, full height */}
       <line x1={x(threshold)} x2={x(threshold)} y1={-PAD + 14} y2={H} stroke="var(--accent)" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
     </svg>
@@ -145,6 +153,11 @@ export function MeasureStrip({
         <path d="M11 1.5 20.5 18.5H1.5Z" fill="currentColor" stroke="var(--ground-1)" strokeWidth="1.5" strokeLinejoin="round" />
         <circle cx="11" cy="12.4" r="2.2" fill="var(--ground-1)" />
       </svg>
+      {waypoints.map((v, i) => (
+        <span key={i} className="waypoint" aria-hidden="true" style={{ left: `${v}%`, top: PAD + y(v) - 7 }}>
+          {route![i]!.n}
+        </span>
+      ))}
       <div className="measure-ticks" aria-hidden="true">
         {SCALE_TICKS.map((t) => (
           <span key={t} style={{ left: `${t}%`, transform: t === 0 ? 'none' : t === 100 ? 'translateX(-100%)' : 'translateX(-50%)' }}>

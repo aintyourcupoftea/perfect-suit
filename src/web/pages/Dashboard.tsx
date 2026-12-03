@@ -179,6 +179,12 @@ export function Dashboard() {
                       <div className="req-text">{f.title ?? 'Reading the posting…'}</div>
                       <div className="req-meta">{f.company ?? ''}</div>
                     </Link>
+                    {f.score !== null && (
+                      <div className="show-sm mini-row">
+                        <span className="tnum">{f.score}%</span>
+                        <MeasureStrip score={f.score} threshold={threshold} band={f.score > threshold ? 'outside' : 'stretch'} size="mini" />
+                      </div>
+                    )}
                   </td>
                   <td className="hide-sm faint tnum">{fmtDate(f.updatedAt)}</td>
                   <td className="hide-sm">
@@ -241,6 +247,10 @@ export function Dashboard() {
                       <div className="req-text">{a.title ?? 'Untitled role'}</div>
                       <div className="req-meta">{a.company ?? ''}</div>
                     </Link>
+                    <div className="show-sm mini-row">
+                      <span className="tnum">{a.score}%</span>
+                      <MeasureStrip score={a.score} threshold={a.threshold} band={a.band} size="mini" />
+                    </div>
                   </td>
                   <td className="hide-sm faint tnum">{fmtDate(a.createdAt)}</td>
                   <td className="hide-sm" style={{ width: '24%' }}>
