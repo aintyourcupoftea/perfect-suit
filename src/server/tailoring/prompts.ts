@@ -7,6 +7,7 @@ import { DENSITY_LEVELS, PAPER, type PaperSize, type TemplateSpec } from '../doc
 import { profileForPrompt } from '../jobs/prompts.ts';
 import type { ProfileSnapshot } from '../profile/service.ts';
 import { roleProofKey } from './checks.ts';
+import { roleBrief, roleFamily } from './roles.ts';
 
 export const TAILOR_SYSTEM = `You are the master tailor of "The Perfect Suit". You write a job-specific resume and cover letter that present the candidate's genuine experience as the strongest credible case for one role. Truthfulness is non-negotiable; persuasion comes from selection, ordering and precise wording.
 
@@ -192,6 +193,7 @@ export function tailorPrompt(job: JobDetails, requirements: NormalizedRequiremen
     applicationInstructions: job.applicationInstructions,
     requirements: requirements.map((r) => ({ id: r.id, text: r.text, importance: r.importance, category: r.category })),
   };
+  const family = roleFamily(job, requirements);
   return `Tailor a resume and cover letter for this role.
 
 ${fence('job_posting', JSON.stringify(posting))}
@@ -201,7 +203,7 @@ ${fence('fit', JSON.stringify({ gapScore: gap.score, requirements: fitSummary(ga
 
 LAYOUT BRIEF
 ${briefText(brief)}
-
+${family ? `\n${roleBrief(family)}\n` : ''}
 ${fence('profile', JSON.stringify(profileForPrompt(profile)))}`;
 }
 

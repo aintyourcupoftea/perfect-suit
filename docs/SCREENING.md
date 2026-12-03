@@ -59,6 +59,35 @@ Tailoring runs: write → blind read of the draft → revision → fact-check �
 
 The revision pass (`tailoring/strengthen.ts`) gets only what the person genuinely has and the file failed to show, plus any measured results that never reached the page. It can rewrite a line or add one, citing evidence, and it can't delete. It also gets the lines the skeptic suspected were inflated, and backs each with the means, scope and result its evidence states, or narrows it to what the evidence supports. It never answers a doubt with a new number. It runs before the fact-check, so everything it wrote is checked like the rest. A hole the evidence can't close stays open.
 
+### False flags: true, but in other words
+
+The commonest way a qualified person is screened out is vocabulary mismatch: the resume says "Amazon EKS" and a filter looks for "Kubernetes". In a 2026 simulation, keyword screening produced far more false negatives than semantic matching for identical qualifications ([arXiv 2602.04087](https://arxiv.org/html/2602.04087v1)). AI readers are also sensitive to wording that doesn't change competence ([arXiv 2609.16517](https://arxiv.org/pdf/2609.16517)). Perfect Suit closes this in code, with no extra AI call:
+
+- **Is-a rules** (`text/implies.ts`): a specific kind proves the general skill, in that direction only and one step. Amazon EKS is Kubernetes, CloudFormation is infrastructure as code, Jenkins is CI/CD. Never sideways (ECS is not Kubernetes, CloudFormation is not Terraform, Jenkins is not Harness) and never backwards. The skills check accepts a general term on that basis. The specific tool must be in the person's skills, or written as its name is written, as a whole word, in their own record: "safe rollouts" is not SAFe and "in flux" is not Flux. Tool names that are also everyday words (Harness, Chef, Flux, Lambda…) count only from the skills list.
+- **A keyword screen** (`screening/keywords.ts`) runs beside the AI reader. It takes the posting's own words for each tool or credential from its quote and looks for them, whole-word, in the resume text ("Go" is not in "good", "C" is not in "C++"). Soft skills, years and legal status aren't screened this way.
+- **Before the fact-check,** each requirement the person has but the page words differently becomes an editor note naming the line that already shows it ("resume.exp.E2.b1 shows Amazon EKS, which is Kubernetes").
+- **Before enforcement,** a posting term still missing goes into the skills list, beside its specific kind, if the skills check accepts it and the person's own record (not a saved answer alone) shows it or a kind of it. Nothing the person lacks is ever added, whatever the posting wants.
+- **The final report** says how many of the posting's tools and credentials a word-matching filter would find, and which it wouldn't.
+
+### The seven-second skim
+
+A recruiter's first pass takes about seven seconds and goes mostly to names, titles, employers, dates and education, then a quick scan for the role's keywords ([Ladders eye-tracking study, 2018](https://www.bu.edu/com/files/2018/10/TheLadders-EyeTracking-StudyC2.pdf)). Titles, employers and dates are copied from the profile. What's left is putting the must-haves where that scan lands, and that's done in code:
+
+- **Bullets:** within each role, the writer's relevance rating decides first. Among lines it rated alike, the one carrying more of the posting's weight comes first (a nice-to-have counts half), then one with a number. Since the page-fitter cuts later bullets first, heavy lines are also the last to go.
+- **Skills:** each group leads with what the posting weighs most, and the group holding the most of it comes first. Nothing is added or removed.
+- **Top of the page:** if the headline and summary never name the three heaviest must-haves the person has, the fact-checker gets a note to name them there, where they're true.
+
+Only requirements a page can prove steer this ordering. Legal status belongs on the application form, and working style (soft skills) can't be shown by a list, so neither moves a line or a skills group up. They're still protected like any other proof.
+
+### Role families: testing and DevOps
+
+Testing and DevOps screens lean on long lists of named tools, test types and acronyms, so these postings get extra handling (`tailoring/roles.ts`). A posting is placed in a family from its title, or from its requirements when the title is vague and they clearly lean one way; security and penetration testing are left out. Only a placed posting carries the extra text: about 1.4k characters in the writer's and revision prompts for testing roles, 1.0k for DevOps, and one line in each screener read.
+
+- **The writer is told what these screeners look for.** For testing roles: test types, artefacts, tools, process and domain, with numbers like test cases, defects, suite size and releases signed off. A manual or functional role leads with test design and defect finding, never automation the record doesn't show. For DevOps: each layer by name (cloud services, CI/CD, IaC, orchestration, monitoring, scripting, networking), with numbers like deployment frequency, release time, uptime, MTTR, cost and fleet size. Every number still comes only from the record.
+- **The screener asks the right number questions** for the family.
+- **Is-a rules cover the tools of both trades.** TestRail and Zephyr are test management, Postman and REST Assured are API testing, JMeter and k6 are performance testing, Shared VPC and Cloud NAT are cloud networking, Vault is secrets management. Jira is issue tracking, not proof of a defect process or test management.
+- **Acronym pairs** (UAT, SIT, STLC, RTM, ISTQB, SRE, IaC, IAM, VPC, MTTR, CKA, GKE…). A skill on the page in one form is written in both ("User Acceptance Testing (UAT)"), so a filter searching for either finds it. The skills check treats the two forms as one skill.
+
 ### Proof the pipeline has earned stays on the page
 
 Each later step could quietly undo an earlier one, so these guards are enforced in code (`tailoring/checks.ts`):

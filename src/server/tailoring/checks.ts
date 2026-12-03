@@ -1,10 +1,14 @@
 import type { Importance, JobDetails, NormalizedRequirement } from '../../shared/job.ts';
 import type { Confirmation, ProfileFacts } from '../../shared/profile.ts';
+import { SOFT_CATEGORIES } from '../../shared/screening.ts';
 import { hasEmDash } from '../documents/dashes.ts';
+import { isPersonalGate } from '../gap/normalize.ts';
 import { renderText } from '../documents/format.ts';
 import { citableTexts, definedRefs } from '../profile/verify.ts';
 import { sha256 } from '../storage/files.ts';
 import { mentions, normalizeConceptKey, termIndex } from '../text/concepts.ts';
+import { isEverydayWord, isShortForm, kindsOf, partnerOf } from '../text/implies.ts';
+import { keywordScreen, literalIn, type KeywordHit } from '../screening/keywords.ts';
 import { extractNumbers, measures, normalizeForMatch, SourceIndex } from '../text/match.ts';
 import { applyEdits, listDraft, type Draft, type Edit, type ListingItem } from './assemble.ts';
 
@@ -192,11 +196,40 @@ export function isAcronymOf(acronym: string, full: string): boolean {
   return initials === letters;
 }
 
+/** A skill is supported if the record shows it, or shows a specific kind of it (Amazon EKS is Kubernetes). One step only. */
 function skillSupported(item: string, ctx: CheckContext, index: SourceIndex, lines: string[][]): boolean {
+  if (directSkill(item, ctx, index, lines) || kindsOf(item).some((kind) => kindShown(kind, ctx, true))) return true;
+  // "UAT" and "User Acceptance Testing" are one skill written two ways.
+  const partner = partnerOf(item);
+  return partner !== null && directSkill(partner, ctx, index, lines);
+}
+
+/**
+ * Whether the person's own record names this tool, as a tool: in their skills, or written as the
+ * tool's name is written ("Flux", "SAFe", "Chef"), whole-word; a phrase in any case. Ordinary words never count, so
+ * "kept in flux", "safe rollouts" and "harnessed the data" prove nothing. A miss ("Github Actions")
+ * is the safe direction. Saved answers count only when `answers` is set.
+ */
+function kindShown(kind: string, ctx: CheckContext, answers: boolean): boolean {
+  const key = normalizeConceptKey(kind);
+  if (ctx.facts.skills.some((s) => s.conceptKey === key || normalizeConceptKey(s.name) === key)) return true;
+  // Case matters for a single word ("Flux" the tool, "flux" the word); a phrase is unambiguous either way.
+  const exactCase = !/\s/.test(kind.trim());
+  if (!isEverydayWord(kind) && [ctx.sourceText, ...citableTexts(ctx.facts).values()].some((t) => literalIn(t, kind, exactCase))) return true;
+  return answers && ctx.confirmations.some((c) => c.status !== 'denied' && (c.conceptKey === key || normalizeConceptKey(c.label) === key));
+}
+
+/** The same test the skills check uses, for one term, built fresh. */
+export function skillAllowed(item: string, ctx: CheckContext): boolean {
+  const index = new SourceIndex([ctx.sourceText, ...citableTexts(ctx.facts, ctx.confirmations).values()].join('\n'));
+  return skillSupported(item, ctx, index, sourceLines(ctx));
+}
+
+function directSkill(item: string, ctx: CheckContext, index: SourceIndex, lines: string[][]): boolean {
   // "Site Reliability Engineering (SRE)" names one skill twice: either form being supported is enough.
   const paired = /^(.+?)\s*\(([^()]+)\)$/.exec(item.trim());
   if (paired && (isAcronymOf(paired[2]!, paired[1]!) || isAcronymOf(paired[1]!, paired[2]!))) {
-    return skillSupported(paired[1]!, ctx, index, lines) || skillSupported(paired[2]!, ctx, index, lines);
+    return directSkill(paired[1]!, ctx, index, lines) || directSkill(paired[2]!, ctx, index, lines);
   }
   const key = normalizeConceptKey(item);
   if (ctx.facts.skills.some((s) => s.conceptKey === key || normalizeConceptKey(s.name) === key)) return true;
@@ -204,7 +237,7 @@ function skillSupported(item: string, ctx: CheckContext, index: SourceIndex, lin
   if (index.containsPhrase(item) || index.containsPhrase(item.replace(/\s*\(.*\)\s*/, ''))) return true;
   // "AWS (ECS, Lambda)" style items: every listed part must be supported.
   const inner = /\((.*)\)/.exec(item)?.[1];
-  if (inner && skillSupported(item.replace(/\s*\(.*\)\s*/, ''), ctx, index, lines)) {
+  if (inner && directSkill(item.replace(/\s*\(.*\)\s*/, ''), ctx, index, lines)) {
     return inner.split(',').every((p) => index.containsPhrase(p.trim()) || wordsOnOneLine(p, lines));
   }
   return !inner && wordsOnOneLine(item, lines);
@@ -654,4 +687,116 @@ export function guardAuditEdits<T extends { location: string; kind: string; seve
     if (lines.has(f.location)) lines.set(f.location, final.replacement ?? '');
   }
   return { kept: findings.flatMap((f) => (accepted.has(f) ? [accepted.get(f)!] : [])), refused, restored };
+}
+
+/* ------------------------------------------------------------------------- */
+/* The posting's own words, where the person's record supports them.          */
+/* ------------------------------------------------------------------------- */
+
+export interface WordingGap extends KeywordHit {
+  /** A work line that already shows it under another name, and that name ("Amazon EKS" for Kubernetes). */
+  shownAs: { location: string; kind: string } | null;
+}
+
+/**
+ * Requirements the person has (the fit analysis found evidence) whose exact posting words a keyword
+ * filter would not find on the page. These are false flags waiting to happen: true, and invisible.
+ */
+export function wordingGaps(draft: Draft, ctx: CheckContext): WordingGap[] {
+  const evidenced = new Set((ctx.evidenced ?? []).filter((r) => r.importance !== 'bonus').map((r) => r.id));
+  if (!evidenced.size) return [];
+  const hits = keywordScreen(ctx.requirements, renderText(draft.resume)).filter((h) => !h.found && evidenced.has(h.requirementId));
+  const items = listDraft(draft).filter((i) => i.location.startsWith('resume.'));
+  const work = items.filter((i) => WORK_LINE.test(i.location));
+  return hits.map((h) => {
+    let shownAs: WordingGap['shownAs'] = null;
+    // The same thing in its other form ("user acceptance testing" for "UAT"): already claimed, just not in these words.
+    const partner = partnerOf(h.term);
+    const pairLine = partner ? (work.find((w) => literalIn(w.text, partner)) ?? items.find((w) => literalIn(w.text, partner))) : undefined;
+    if (partner && pairLine) return { ...h, shownAs: { location: pairLine.location, kind: partner } };
+    for (const kind of kindsOf(h.term)) {
+      if (!kindShown(kind, ctx, false)) continue;
+      const line = work.find((w) => literalIn(w.text, kind, true));
+      if (line) {
+        shownAs = { location: line.location, kind };
+        break;
+      }
+    }
+    return { ...h, shownAs };
+  });
+}
+
+/**
+ * Put the posting's own word for a skill the person has into the skills list, when the skills check
+ * itself accepts it, so a keyword filter finds it. It goes in the group that holds its specific kind
+ * (Kubernetes beside Amazon EKS), or the first group. Runs before enforcement, so anything the check
+ * would refuse is removed rather than failing the suit. Returns what was added and why.
+ */
+export function addPostingTerms(draft: Draft, ctx: CheckContext): Array<{ term: string; via: string | null }> {
+  const skills = draft.resume.sections.find((s) => s.id === 'skills');
+  if (skills?.type !== 'groups' || !skills.groups.length) return [];
+  const added: Array<{ term: string; via: string | null }> = [];
+  for (const gap of wordingGaps(draft, ctx)) {
+    const r = ctx.requirements.find((x) => x.id === gap.requirementId);
+    if (r?.category !== 'technical_skill') continue;
+    // Both forms of an acronym in one item, so a filter finds either: "User Acceptance Testing (UAT)".
+    const partner = partnerOf(gap.term);
+    const [short, full] = partner ? (isShortForm(gap.term) ? [gap.term, partner] : [partner, gap.term]) : [gap.term, gap.term];
+    const paired = partner && isAcronymOf(short, full) ? `${full} (${short})` : gap.term;
+    const listedAs = partner ? skills.groups.flatMap((g) => g.items.map((item, i) => ({ g, i, item }))).find((x) => normalizeConceptKey(x.item) === normalizeConceptKey(partner)) : undefined;
+    if (listedAs && paired !== gap.term) {
+      listedAs.g.items[listedAs.i] = paired;
+      added.push({ term: gap.term, via: partner });
+      continue;
+    }
+    if (!skillAllowed(gap.term, ctx)) continue;
+    // Nobody reads this addition in context, so a saved answer alone never supports it: the person's own record must.
+    const own = kindShown(gap.term, ctx, false);
+    const via = own ? null : partner !== null && kindShown(partner, ctx, false) ? partner : (kindsOf(gap.term).find((k) => kindShown(k, ctx, false)) ?? null);
+    if (!own && !via) continue;
+    const kinds = kindsOf(gap.term).map((k) => normalizeConceptKey(k));
+    const group = skills.groups.find((g) => g.items.some((i) => kinds.includes(normalizeConceptKey(i)))) ?? skills.groups[0]!;
+    if (group.items.some((i) => literalIn(i, gap.term))) continue;
+    group.items.push(paired);
+    added.push({ term: gap.term, via });
+  }
+  return added;
+}
+
+/**
+ * What a skim of the page should meet: requirements the person has that a page can prove, the
+ * panel's own definition. Legal status belongs on the application form, and working style can't
+ * be shown by a list, so neither steers what leads the page.
+ */
+function skimmable(ctx: CheckContext): EvidencedRequirement[] {
+  const byId = new Map(ctx.requirements.map((r) => [r.id, r]));
+  return (ctx.evidenced ?? []).filter((e) => {
+    const r = byId.get(e.id);
+    return !r || (!isPersonalGate(r) && !SOFT_CATEGORIES.has(r.category));
+  });
+}
+
+/**
+ * How much of what the posting asks for a line carries: the weight share of each requirement the
+ * person has that it names, a nice-to-have counting half. Used to put the heaviest lines where a
+ * skim lands first. Zero for a line that names none.
+ */
+export function mustHaveWeight(ctx: CheckContext): (text: string) => number {
+  const reqs = skimmable(ctx).filter((r) => r.importance !== 'bonus');
+  return (text) => {
+    const index = termIndex([text]);
+    return reqs.reduce((n, r) => (names(index, r.conceptKey) ? n + r.share * (r.importance === 'required' ? 1 : 0.5) : n), 0);
+  };
+}
+
+/**
+ * The heaviest must-haves the person has that the headline and summary never name. A recruiter's
+ * first seconds go to the top of the page; these are what that skim should meet first.
+ */
+export function topThirdGaps(draft: Draft, ctx: CheckContext, top = 3): EvidencedRequirement[] {
+  const summary = listDraft(draft).find((i) => i.location === 'resume.summary')?.text ?? '';
+  if (!summary) return [];
+  const index = termIndex([draft.resume.header.headline ?? '', summary]);
+  const heaviest = skimmable(ctx).filter((r) => r.importance === 'required').sort((a, b) => b.share - a.share).slice(0, top);
+  return heaviest.filter((r) => !names(index, r.conceptKey));
 }

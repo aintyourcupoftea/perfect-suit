@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { JobDetails, NormalizedRequirement } from '../../src/shared/job.ts';
 import type { ProfileFacts } from '../../src/shared/profile.ts';
 import { TailoringOutputSchema, type TailoringOutput } from '../../src/shared/tailoring.ts';
-import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets } from '../../src/server/tailoring/assemble.ts';
-import { enforce, enforceUntilClean, findProblems, guardAuditEdits, isAcronymOf, soleProofsLost, listedOnlyRequirements, missingKeywords, roleProofKey, splitSentences, titleCoreWords, unusedNumbers, type CheckContext } from '../../src/server/tailoring/checks.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets, orderSkills } from '../../src/server/tailoring/assemble.ts';
+import { enforce, enforceUntilClean, findProblems, guardAuditEdits, isAcronymOf, mustHaveWeight, soleProofsLost, topThirdGaps, listedOnlyRequirements, missingKeywords, roleProofKey, splitSentences, titleCoreWords, unusedNumbers, type CheckContext } from '../../src/server/tailoring/checks.ts';
 import { editorNotes } from '../../src/server/tailoring/service.ts';
 import { applyStrengthening, strengthenPrompt } from '../../src/server/tailoring/strengthen.ts';
 import { resumeBrief } from '../../src/server/tailoring/prompts.ts';
@@ -518,5 +518,65 @@ describe('evidence the pipeline has earned stays on the page', () => {
     expect(prompt).toContain('"location":"resume.exp.E1.b4"');
     expect(prompt).not.toContain('suspects are inflated:\n<answers>\n[]');
     expect(strengthenPrompt(draft, [], [], job, gap, profile, { maxBulletChars: 200 })).not.toContain('suspects are inflated');
+  });
+});
+
+describe('the seven-second skim', () => {
+  const evidenced = [
+    // Working style and legal status are real requirements, but a skim of the page should meet tools first.
+    { id: 'R12', text: 'Mentor engineers', conceptKey: 'mentoring', importance: 'required' as const, share: 30, refs: ['E1.4'] },
+    { id: 'R8', text: 'Authorized to work in the United States', conceptKey: 'us-work-authorization', importance: 'required' as const, share: 40, refs: ['U1'] },
+    { id: 'R7', text: 'Observability tooling', conceptKey: 'opentelemetry', importance: 'required' as const, share: 20, refs: ['E1.3'] },
+    { id: 'R3', text: 'Kafka', conceptKey: 'kafka', importance: 'required' as const, share: 10, refs: ['E1.1'] },
+  ];
+  const skimCtx: CheckContext = { ...ctx, evidenced };
+  const base = (): ReturnType<typeof assembleDraft> => assembleDraft(output(), facts, job, JOB_TEXT, opts);
+  const entry = (draft: ReturnType<typeof base>, id: string) => {
+    const exp = draft.resume.sections.find((s) => s.id === 'experience');
+    if (exp?.type !== 'entries') throw new Error('fixture');
+    return exp.entries.find((e) => e.id === id)!;
+  };
+  const flat = (draft: ReturnType<typeof base>) => {
+    for (const k of Object.keys(draft.meta)) draft.meta[k]!.relevance = 2;
+    return draft;
+  };
+
+  it('puts the line carrying the heaviest must-have tool first among lines the writer rated alike', () => {
+    const draft = flat(base());
+    const tracing = entry(draft, 'E1').bullets.find((b) => b.includes('OpenTelemetry'))!;
+    orderBullets(draft, mustHaveWeight(skimCtx));
+    expect(entry(draft, 'E1').bullets[0]).toBe(tracing);
+    // Mentoring weighs more in the posting, but it is not what the skim should meet first.
+    expect(entry(draft, 'E1').bullets[0]).not.toMatch(/^Mentored/);
+    // The writer's own rating still comes first.
+    const again = flat(base());
+    again.meta['resume.exp.E1.b4']!.relevance = 3;
+    const rated = entry(again, 'E1').bullets[3]!;
+    orderBullets(again, mustHaveWeight(skimCtx));
+    expect(entry(again, 'E1').bullets[0]).toBe(rated);
+  });
+
+  it('leads the skills list with the heaviest tools, adding and dropping nothing', () => {
+    const draft = base();
+    const before = draft.resume.sections.find((s) => s.id === 'skills');
+    if (before?.type !== 'groups') throw new Error('fixture');
+    const all = before.groups.flatMap((g) => g.items).sort();
+    orderSkills(draft, mustHaveWeight(skimCtx));
+    const after = draft.resume.sections.find((s) => s.id === 'skills');
+    if (after?.type !== 'groups') throw new Error('fixture');
+    expect(after.groups[0]!.items[0]).toBe('OpenTelemetry');
+    expect(after.groups.at(-1)!.items).toContain('Mentoring');
+    expect(after.groups.flatMap((g) => g.items).sort()).toEqual(all);
+  });
+
+  it('asks for the heaviest must-have tools at the top of the page, never legal status', () => {
+    const draft = base();
+    draft.resume.header.headline = 'Senior Backend Engineer';
+    applyEdits(draft, [{ location: 'resume.summary', replacement: 'Backend engineer who ships reliable services for logistics teams.' }]);
+    expect(topThirdGaps(draft, skimCtx).map((r) => r.id)).toEqual(['R7', 'R3']);
+    expect(editorNotes(draft, skimCtx).join('\n')).toMatch(/Top of the page: .*“Observability tooling”/);
+    expect(editorNotes(draft, skimCtx).join('\n')).not.toMatch(/Top of the page: .*Authorized/);
+    applyEdits(draft, [{ location: 'resume.summary', replacement: 'Backend engineer who runs Kafka pipelines traced with OpenTelemetry.' }]);
+    expect(topThirdGaps(draft, skimCtx)).toEqual([]);
   });
 });

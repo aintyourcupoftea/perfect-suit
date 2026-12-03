@@ -149,6 +149,10 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
     expect(report.requirements.find((r) => r.requirementId === 'R6')).toMatchObject({ verdict: 'not_shown', depth: 0, fix: 'answer' });
     expect(report.checks.find((c) => c.id === 'parse')!.status).toBe('pass');
     expect(report.checks.find((c) => c.id === 'hidden')!.status).toBe('pass');
+    // The posting asks for Terraform by name and the file never says it: a word-matching filter would miss it.
+    const keywords = report.checks.find((c) => c.id === 'keywords')!;
+    expect(keywords.status).toBe('warning');
+    expect(keywords.detail).toContain('“Terraform”');
     // The file shows less than the whole profile does: that difference is what the panel exists to find.
     expect(report.visibleGap).toBeGreaterThan(report.measuredGap);
   });

@@ -19,8 +19,8 @@ import type { OperationRunner, OperationView } from '../services/operations.ts';
 import type { SettingsService } from '../services/settings.ts';
 import { toJson, type Database } from '../storage/db.ts';
 import { newStoredName, removeStoredFile, sha256, writeStoredFile } from '../storage/files.ts';
-import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets, type Draft } from './assemble.ts';
-import { enforceUntilClean, findProblems, guardAuditEdits, soleProofsLost, listedOnlyRequirements, missingKeywords, unaddressedRequirements, unusedNumbers, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
+import { applyEdits, assembleDraft, finishDraft, listDraft, orderBullets, orderSkills, type Draft } from './assemble.ts';
+import { addPostingTerms, enforceUntilClean, findProblems, guardAuditEdits, mustHaveWeight, soleProofsLost, topThirdGaps, wordingGaps, listedOnlyRequirements, missingKeywords, unaddressedRequirements, unusedNumbers, type CheckContext, type EvidencedRequirement, type FixRecord } from './checks.ts';
 import { fitResume, pageBudget, type FitOutcome } from './fit.ts';
 import { AUDIT_SYSTEM, TAILOR_SYSTEM, auditPrompt, resumeBrief, tailorPrompt } from './prompts.ts';
 import { STRENGTHEN_SYSTEM, applyStrengthening, holesToClose, strengthenPrompt } from './strengthen.ts';
@@ -91,15 +91,35 @@ export function editorNotes(draft: Draft, ctx: CheckContext): string[] {
     Object.entries(draft.provenance)
       .filter(([loc, refs]) => loc.startsWith('resume.') && refs.some((r) => r === ref || r.startsWith(`${ref}.`) || ref.startsWith(`${r}.`)))
       .map(([loc]) => loc);
-  for (const m of missingKeywords(draft, ctx)) {
+  // A skill already on the page under a specific name gets the precise note below instead.
+  const wording = wordingGaps(draft, ctx);
+  const shownElsewhere = new Set(wording.filter((w) => w.shownAs).map((w) => w.requirementId));
+  for (const m of missingKeywords(draft, ctx).filter((x) => !shownElsewhere.has(x.id))) {
     const where = [...new Set(m.refs.flatMap(bulletsCiting))].slice(0, 3);
     notes.push(
       `Missing keyword: the posting asks for “${m.text}” (${m.importance}, ${m.share}% of the weight) and the profile supports it (${m.refs.join(', ') || 'your answers'}), but the resume never names it.${where.length ? ` Bullets citing that evidence: ${where.join(', ')}.` : ''}`,
     );
   }
+  const topGaps = topThirdGaps(draft, ctx);
+  if (topGaps.length) {
+    notes.push(
+      `Top of the page: a recruiter's first seconds go to the headline and summary, and they never name ${topGaps.map((r) => `“${r.text}”`).join(', ')}, the heaviest must-haves the profile supports. Name them in the summary where they truly describe the person, in the posting's words.`,
+    );
+  }
   for (const m of listedOnlyRequirements(draft, ctx)) {
     const where = [...new Set(m.refs.flatMap(bulletsCiting))].slice(0, 3);
     notes.push(`Only listed: the posting requires “${m.text}” (${m.share}% of the weight) and the resume names it only in Skills. Show it in use.${where.length ? ` Bullets citing its evidence: ${where.join(', ')}.` : ''}`);
+  }
+  // Vocabulary mismatch is how keyword filters reject people who qualify: say it in the posting's words.
+  const missingIds = new Set(missingKeywords(draft, ctx).map((m) => m.id));
+  const evidence = new Map((ctx.evidenced ?? []).map((r) => [r.id, r.refs]));
+  for (const w of wording.filter((g) => g.shownAs || !missingIds.has(g.requirementId)).slice(0, 6)) {
+    if (w.shownAs) {
+      notes.push(`Exact words: the posting says “${w.term}”. ${w.shownAs.location} shows ${w.shownAs.kind}, which is ${w.term}; name “${w.term}” there (for example “${w.shownAs.kind} (${w.term})”) so a keyword filter finds it.`);
+    } else {
+      const where = [...new Set((evidence.get(w.requirementId) ?? []).flatMap(bulletsCiting))].slice(0, 3);
+      notes.push(`Exact words: the posting says “${w.term}” and the profile supports it, but the resume words it differently. Use “${w.term}” where it truly describes the work${where.length ? ` (bullets citing its evidence: ${where.join(', ')})` : ''}.`);
+    }
   }
   for (const [kind, list] of grouped) {
     const locations = [...new Set(list.map((p) => p.location))].slice(0, 12).join(', ');
@@ -255,9 +275,19 @@ export class TailoringService {
         .map((f) => ({ location: f.location, kind: f.kind, problem: f.problem, action: f.replacement ? 'rewritten' : 'removed' }));
 
       op.stage('finish');
+      // Last word on wording: a skill the person has goes on the page in the posting's own words, checked like any other.
+      const named = addPostingTerms(draft, ctx);
+      if (named.length) {
+        draft.assemblyNotes.push(
+          `Added the posting’s own words to your skills so keyword filters find them: ${named.map((n) => (n.via ? `${n.term} (you have ${n.via})` : n.term)).join(', ')}.`,
+        );
+      }
       const { fixes: enforced, stuck } = enforceUntilClean(draft, ctx);
       const finished = finishDraft(draft);
-      orderBullets(draft);
+      // The order a seven-second skim needs: each role and each skills group leads with what the posting asks for most.
+      const weight = mustHaveWeight(ctx);
+      orderBullets(draft, weight);
+      orderSkills(draft, weight);
       // Fit the page budget in every template, so switching template later never spills a page.
       const fit = fitResume(draft, {
         templates: TEMPLATE_IDS.map(getTemplate),

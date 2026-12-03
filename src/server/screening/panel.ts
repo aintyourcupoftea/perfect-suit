@@ -35,6 +35,8 @@ import { extractPdfText } from '../resume/extract-pdf.ts';
 import type { SettingsService } from '../services/settings.ts';
 import { sha256 } from '../storage/files.ts';
 import { namesTitle, roleProofKey, titleCoreWords } from '../tailoring/checks.ts';
+import { keywordScreen } from './keywords.ts';
+import { numberHint, roleFamily } from '../tailoring/roles.ts';
 import { mentions, normalizeConceptKey, termIndex } from '../text/concepts.ts';
 import { measures, normalizeForMatch, SourceIndex, tokens } from '../text/match.ts';
 
@@ -69,7 +71,8 @@ export function screenPrompt(job: JobDetails, requirements: NormalizedRequiremen
     seniority: job.seniority,
     requirements: requirements.map((r) => ({ id: r.id, text: r.text, importance: r.importance, yearsRequired: r.yearsRequired })),
   };
-  return `Screen this resume for this job.
+  const hint = numberHint(roleFamily(job, requirements));
+  return `Screen this resume for this job.${hint ? `\n${hint}` : ''}
 
 ${fence('job_posting', JSON.stringify(posting))}
 
@@ -311,6 +314,21 @@ function deterministicChecks(input: PanelInput, rows: ScreenedRequirement[], req
     status: core.length && !namesTitle(top, core) ? 'warning' : 'pass',
     detail: core.length && !namesTitle(top, core) ? `The headline and summary never say “${core.join(' ')}”.` : 'The headline or summary uses the posting’s title words.',
   });
+
+  // The oldest kind of filter, still common: the posting's exact words, and nothing else.
+  const keywords = keywordScreen(requirements, text);
+  if (keywords.length) {
+    const absent = keywords.filter((k) => !k.found);
+    const mustAbsent = absent.filter((k) => k.importance === 'required');
+    checks.push({
+      id: 'keywords',
+      label: 'A keyword filter finds the posting’s own words',
+      status: mustAbsent.length ? 'warning' : 'pass',
+      detail: absent.length
+        ? `Found ${keywords.length - absent.length} of ${keywords.length} as the posting writes them. Not on the page in those words: ${absent.map((k) => `“${k.term}”`).join(', ')}. Where you have one under another name, use the posting’s word too.`
+        : `All ${keywords.length} tools and credentials the posting asks for appear in its own words, so a word-matching filter finds them.`,
+    });
+  }
 
   const undated = entries.filter((e) => !e.dates || !/\d{4}/.test(e.dates));
   checks.push({

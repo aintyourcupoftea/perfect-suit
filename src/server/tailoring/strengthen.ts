@@ -8,6 +8,7 @@ import { profileForPrompt } from '../jobs/prompts.ts';
 import type { ProfileSnapshot } from '../profile/service.ts';
 import { definedRefs } from '../profile/verify.ts';
 import { normalizeForMatch } from '../text/match.ts';
+import { roleBrief, roleFamily } from './roles.ts';
 import { applyEdits, listDraft, type Draft } from './assemble.ts';
 import type { UnusedNumber } from './checks.ts';
 
@@ -71,6 +72,7 @@ export function strengthenPrompt(
     const line = quote.length >= 8 ? listDraft(draft).find((l) => l.location.startsWith('resume.') && normalizeForMatch(l.text).includes(quote)) : undefined;
     return { location: line?.location ?? null, quote: d.quote, concern: d.concern };
   });
+  const family = roleFamily(job);
   return `Close these holes in the resume for the role of ${job.title ?? 'this job'}.
 
 Holes the screener found, for things the person has:
@@ -79,11 +81,29 @@ ${doubted.length ? `\nLines the screener suspects are inflated:\n${fence('answer
 Quantified results in the profile that are not on the page:
 ${fence('fit', JSON.stringify(unused))}
 
-Keep every bullet under ${limits.maxBulletChars} characters. The length of the resume is not a concern: one to three pages.
+${family ? `${roleBrief(family)}\n\n` : ''}Keep every bullet under ${limits.maxBulletChars} characters. The length of the resume is not a concern: one to three pages.
 
 ${fence('documents', documents)}
 
-${fence('profile', JSON.stringify(profileForPrompt(profile)))}`;
+${fence('profile', JSON.stringify(evidenceForPrompt(profile)))}`;
+}
+
+/**
+ * The part of the profile a revision can cite: roles, projects, credentials and the person's answers.
+ * The summary, skills list, insights and the rest are already reflected in the draft, and leaving them
+ * out keeps this call small.
+ */
+export function evidenceForPrompt(profile: ProfileSnapshot): Record<string, unknown> {
+  const full = profileForPrompt(profile);
+  return {
+    totalYearsExperience: full.totalYearsExperience,
+    experience: full.experience,
+    projects: full.projects,
+    education: full.education,
+    certifications: full.certifications,
+    awards: full.awards,
+    confirmations: full.confirmations,
+  };
 }
 
 /** Apply the revision. It can only rewrite and add: removing evidence is never part of this step. */

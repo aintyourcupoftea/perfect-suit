@@ -5,7 +5,7 @@ import type { ProfileFacts } from '../../shared/profile.ts';
 import type { TailoringOutput } from '../../shared/tailoring.ts';
 import { countEmDashes, withoutEmDashes } from '../documents/dashes.ts';
 import { displayName } from '../documents/format.ts';
-import { SourceIndex } from '../text/match.ts';
+import { measures, SourceIndex } from '../text/match.ts';
 
 export interface Draft {
   resume: ResumeDocument;
@@ -247,16 +247,28 @@ export function finishDraft(d: Draft): { emDashes: number } {
 
 /**
  * Within each role, the strongest lines first: the first bullet is what gets
- * read. The order is otherwise the writer's. Citations move with their bullets.
+ * read. The writer's relevance decides first; among equals, the line carrying
+ * more of the posting's must-haves (by `weight`), then one with a number. The
+ * order is otherwise the writer's. Citations move with their bullets.
  */
-export function orderBullets(d: Draft): void {
+export function orderBullets(d: Draft, weight: (text: string) => number = () => 0): void {
   for (const [sectionId, prefix] of [['experience', 'exp'], ['projects', 'proj']] as const) {
     const sec = d.resume.sections.find((s) => s.id === sectionId);
     if (sec?.type !== 'entries') continue;
     for (const e of sec.entries) {
       const key = (i: number): string => `resume.${prefix}.${e.id}.b${i + 1}`;
-      const rows = e.bullets.map((text, i) => ({ text, provenance: d.provenance[key(i)], meta: d.meta[key(i)], relevance: d.meta[key(i)]?.relevance ?? 2 }));
-      const sorted = rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.relevance - a.r.relevance || a.i - b.i).map((x) => x.r);
+      const rows = e.bullets.map((text, i) => ({
+        text,
+        provenance: d.provenance[key(i)],
+        meta: d.meta[key(i)],
+        relevance: d.meta[key(i)]?.relevance ?? 2,
+        weight: weight(text),
+        measured: measures(text).length > 0 ? 1 : 0,
+      }));
+      const sorted = rows
+        .map((r, i) => ({ r, i }))
+        .sort((a, b) => b.r.relevance - a.r.relevance || b.r.weight - a.r.weight || b.r.measured - a.r.measured || a.i - b.i)
+        .map((x) => x.r);
       e.bullets = sorted.map((r) => r.text);
       sorted.forEach((r, i) => {
         if (r.provenance) d.provenance[key(i)] = r.provenance;
@@ -412,4 +424,21 @@ export function applyEdits(d: Draft, edits: Edit[]): { applied: Edit[]; skipped:
     if (projects.entries.length === 0) d.resume.sections = d.resume.sections.filter((s) => s !== projects);
   }
   return { applied, skipped };
+}
+
+/**
+ * Skills in the order a skim needs them: in each group, what the posting asks for most first; and
+ * the group holding the most of it first. Nothing is added or removed. Groups and items that weigh
+ * nothing keep the writer's order.
+ */
+export function orderSkills(d: Draft, weight: (text: string) => number): void {
+  const sec = section(d.resume, 'skills', 'groups');
+  if (!sec) return;
+  for (const g of sec.groups) {
+    g.items = g.items.map((item, i) => ({ item, i, w: weight(item) })).sort((a, b) => b.w - a.w || a.i - b.i).map((x) => x.item);
+  }
+  sec.groups = sec.groups
+    .map((g, i) => ({ g, i, w: g.items.reduce((n, item) => n + weight(item), 0) }))
+    .sort((a, b) => b.w - a.w || a.i - b.i)
+    .map((x) => x.g);
 }
