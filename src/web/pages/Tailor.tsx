@@ -74,7 +74,7 @@ export function Tailor() {
                     {f.score !== null ? `${f.score}%` : '—'}
                   </td>
                   <td className="small">
-                    {f.analyzing ? 'Measuring…' : f.applicationCount > 0 ? `Tailored${f.applicationCount > 1 ? ` ×${f.applicationCount}` : ''}` : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
+                    {f.generating ? 'Tailoring…' : f.analyzing ? 'Measuring…' : f.applicationCount > 0 ? `Tailored${f.applicationCount > 1 ? ` ×${f.applicationCount}` : ''}` : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
                   </td>
                   <td className="hide-sm faint">{fmtDateTime(f.updatedAt)}</td>
                 </tr>

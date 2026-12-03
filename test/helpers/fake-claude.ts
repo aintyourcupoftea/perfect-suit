@@ -31,6 +31,16 @@ const finish = () => {
       process.stdout.write(envelope({ structured_output: out, result: JSON.stringify(out) }));
       return;
     }
+    case 'slow': {
+      // Takes a while, and says when it began and ended so a test can see which calls overlapped.
+      const out = { status: 'ready', note: 'took a moment' };
+      if (record) fs.appendFileSync(record, JSON.stringify({ mark: 'began', pid: process.pid, at: Date.now() }) + '\n');
+      setTimeout(() => {
+        if (record) fs.appendFileSync(record, JSON.stringify({ mark: 'ended', pid: process.pid, at: Date.now() }) + '\n');
+        process.stdout.write(envelope({ structured_output: out }));
+      }, Number(process.env.FAKE_CLAUDE_DELAY || 400));
+      return;
+    }
     case 'not-logged-in':
       process.stdout.write(envelope({ is_error: true, terminal_reason: 'api_error', result: 'Not logged in · Please run /login' }));
       process.exitCode = 1;

@@ -319,8 +319,13 @@ function ChecksTab({ app }: { app: ApplicationView }) {
   );
 }
 
+/** One suit's page. Going straight from one suit to another starts it afresh, so an edit in progress can never land in the wrong suit. */
 export function ApplicationPage() {
   const { id = '' } = useParams();
+  return <Application key={id} id={id} />;
+}
+
+function Application({ id }: { id: string }) {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -337,7 +342,11 @@ export function ApplicationPage() {
   });
   const regenerate = useMutation({
     mutationFn: (fittingId: string) => api<{ operation: OperationView }>('POST', `/api/fittings/${fittingId}/generate`),
-    onSuccess: (_r, fittingId) => nav(`/tailor/${fittingId}`),
+    onSuccess: (_r, fittingId) => {
+      // The job's page must show the run that just started, not what it showed a moment ago.
+      void qc.invalidateQueries({ queryKey: qk.fitting(fittingId) });
+      nav(`/tailor/${fittingId}`);
+    },
   });
   if (q.isError) return <div className="page"><ErrorNotice error={q.error} actions={<Link className="btn btn-sm" to="/suits">Back to history</Link>} /></div>;
   const app = q.data;

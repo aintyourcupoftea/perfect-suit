@@ -20,6 +20,7 @@ const SUBSCRIPTION_AUTH = new Set(['claude.ai', 'oauth_token']);
 export interface ClaudeCliOptions {
   binaryPath: string | null;
   sandboxDir: string;
+  /** How many Claude Code processes may run at once; further calls wait their turn. Default 1. */
   maxConcurrent?: number;
   /** Whether the user explicitly allowed per-token (API/Console/cloud) billing. */
   allowPaidUsage: () => boolean;
@@ -155,6 +156,7 @@ export class ClaudeCliProvider implements AiProvider {
   private readonly semaphore: Semaphore;
   private readonly active = new Set<ChildProcess>();
   private cached: { value: ProviderStatus; at: number } | null = null;
+  private probing: Promise<ProviderStatus> | null = null;
   private shuttingDown = false;
 
   constructor(opts: ClaudeCliOptions) {
@@ -259,6 +261,15 @@ export class ClaudeCliProvider implements AiProvider {
     if (!opts.refresh && this.cached && Date.now() - this.cached.at < STATUS_TTL_MS) {
       return this.withPaidPolicy(this.cached.value);
     }
+    // Calls that start together share one check, instead of each launching Claude Code to ask the same thing.
+    this.probing ??= this.probe().finally(() => {
+      this.probing = null;
+    });
+    return this.withPaidPolicy(await this.probing);
+  }
+
+  /** Ask the installed Claude Code for its version and sign-in state, and remember the answer. */
+  private async probe(): Promise<ProviderStatus> {
     const binary = this.opts.binaryPath;
     const base: ProviderStatus = {
       provider: this.id,
@@ -319,7 +330,7 @@ export class ClaudeCliProvider implements AiProvider {
       if (!base.loggedIn) base.problems.push(problemFrom(new AiError('AI_NOT_AUTHENTICATED')));
     }
     this.cached = { value: base, at: Date.now() };
-    return this.withPaidPolicy(base);
+    return base;
   }
 
   /** Apply the (live) paid-usage policy on top of a cached probe result. */

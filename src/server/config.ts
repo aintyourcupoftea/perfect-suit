@@ -4,6 +4,9 @@ import { join } from 'node:path';
 export const APP_NAME = 'Perfect Suit';
 export const APP_VERSION = '1.0.0';
 export const DEFAULT_PORT = 7848; // S-U-I-T on a phone keypad
+/** How many pieces of AI work (analyses, tailoring runs, panel reads) run side by side; the rest wait their turn. */
+export const DEFAULT_MAX_PARALLEL = 4;
+export const MAX_PARALLEL_LIMIT = 8;
 
 export interface AppConfig {
   host: string;
@@ -14,6 +17,8 @@ export interface AppConfig {
   /** Directory with the built frontend (served statically when present). */
   webDistDir: string | null;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'silent';
+  /** How much AI work runs at once (each piece is one Claude Code process). Defaults to DEFAULT_MAX_PARALLEL. */
+  maxParallel?: number;
 }
 
 /**
@@ -37,6 +42,15 @@ function parsePort(value: string | undefined): number {
   return n;
 }
 
+function parseParallel(value: string | undefined): number {
+  if (!value) return DEFAULT_MAX_PARALLEL;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_PARALLEL_LIMIT) {
+    throw new Error(`PERFECT_SUIT_MAX_PARALLEL must be a whole number from 1 to ${MAX_PARALLEL_LIMIT} (got "${value}")`);
+  }
+  return n;
+}
+
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -56,6 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     claudePath: env.PERFECT_SUIT_CLAUDE_PATH && env.PERFECT_SUIT_CLAUDE_PATH.length > 0 ? env.PERFECT_SUIT_CLAUDE_PATH : null,
     webDistDir: null,
     logLevel: level ?? 'info',
+    maxParallel: parseParallel(env.PERFECT_SUIT_MAX_PARALLEL),
   };
 }
 

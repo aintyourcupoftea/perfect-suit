@@ -62,7 +62,7 @@ claude --safe-mode --restricted --setting-sources "" --print
 - **Billing guard**: `claude auth status` is checked (cached 60 s). Any auth method other than a subscription (`api_key`, `api_key_helper`, `third_party`, non-first-party provider) makes the provider *not ready* unless the user enables per-token billing in Settings.
 - **Validation**: the CLI validates against the JSON Schema; the result is validated again with Zod. One retry with the validation errors appended; then a clear error.
 - **Errors** are classified from observed outputs: not installed, not signed in, paid auth blocked, usage limit (with reset text), rate limited, overloaded, model unavailable, input too large, timeout, cancelled, bad output.
-- **Lifecycle**: per-call timeout; cancellation and timeout send SIGINT, then SIGTERM, then SIGKILL (Windows has no signals: every kill there ends the process at once); stdout capped at 8 MB; one Claude process at a time (semaphore); all children are stopped on shutdown, including on fatal errors.
+- **Lifecycle**: per-call timeout; cancellation and timeout send SIGINT, then SIGTERM, then SIGKILL (Windows has no signals: every kill there ends the process at once); stdout capped at 8 MB; a bounded number of Claude processes at once (a semaphore, one more than the operation limit below so the connection test in Settings never queues); calls that start together share one sign-in check; all children are stopped on shutdown, including on fatal errors.
 - **Provider interface** (`AiProvider`): `status()`, `generate(request)`, `shutdown()`. Nothing else in the app knows about the CLI.
 
 ## 2. Modules
@@ -78,7 +78,7 @@ claude --safe-mode --restricted --setting-sources "" --print
 | `screening/` | The blind panel: one AI read of a resume's text against a job's requirements, with every number, grade and verdict computed in code. See [SCREENING.md](SCREENING.md). |
 | `documents/` | Renderer-neutral document model; PDF (pdfkit, embedded TTF, ligatures disabled for ATS extraction, keep-with-next, auto-fit) and DOCX (docx, real heading styles, native bullet numbering, right tab stops); shared template tokens. |
 | `applications/` | History: immutable originals, edit revisions, downloads in any template, deletion including files. |
-| `services/` | Background operations (persistent, named stages, cancellable, interrupted-on-restart) and settings. |
+| `services/` | Background operations (persistent, named stages, cancellable, interrupted-on-restart, several at once), the activity list built from them, and settings. |
 | `storage/` | SQLite with migrations, WAL and `secure_delete`; app-named files (UUIDs) written atomically with owner-only permissions. |
 | `workspaces.ts` | Profiles in the UI (a *workspace* in code, since "profile" is the resume profile): one folder, database and file set each, listed in `workspaces.json`. The first lives in the data folder itself, so pre-profile installs need no migration; others in `workspaces/<uuid>/`. Routes read a forwarding object that always resolves to the active workspace’s context. All workspaces share one Claude Code provider and fetcher. Switching is refused while operations run. |
 | `http/` | Fastify app, request guards, routes, validation. |
@@ -108,8 +108,22 @@ All JSON; validated with Zod; errors are `{ error: { code, message, action } }` 
 | `POST /api/fittings/:id/answers` · `…/rematch` · `…/retry` · `…/generate` | Clarify, re-measure, tailor |
 | `GET /api/applications[/:id]` · `DELETE /api/applications[/:id]` · `PUT …/documents/:kind` · `GET …/documents/:kind/file` | History, edits, downloads |
 | `GET /api/operations[/:id]` · `POST /api/operations/:id/cancel` | Background work |
+| `GET /api/activity` | Work in progress and what finished in the last day, each named after its job, suit or resume |
 
 Long work (resume analysis, job analysis, tailoring) returns an operation id; the UI polls `GET /api/operations/:id` and shows the named stages.
+
+### Running several operations at once
+
+Every operation is a chain of dependent Claude calls (read the posting, then match it; write, read blind, strengthen, fact-check, read the PDF), so there is nothing to parallelise *inside* one. What runs side by side is whole operations (`services/operations.ts`):
+
+- Up to `PERFECT_SUIT_MAX_PARALLEL` (default 4) run at once; the rest are `queued` and start oldest first as slots free up. Each running operation holds one `claude -p` process at a time.
+- **Two operations about the same subject never overlap** (a subject is one job analysis, one suit or one resume version): re-measuring a job waits for that job's tailoring run, and the other way round. Resume analyses share one lane whichever version they read, because each ends by putting its version in use and the newest upload should be the one that stays. Otherwise, operations about different subjects never wait for each other.
+- Operations capture what they need when they start (the profile snapshot, the measured gap), so a profile edit or a new resume analysis alongside them cannot change a document halfway. A job measured against a profile that has since changed is marked stale, as before.
+- SQLite access is synchronous on one connection, so interleaved operations cannot tear a write; multi-statement writes are transactions.
+- Cancelling a queued operation ends it at once. Discarding a job cancels whatever is running for it, a tailoring run included, and a suit whose job analysis was deleted meanwhile is still saved with its own copy of the job.
+- Switching profiles and *Delete all my data* are refused while anything is queued or running.
+
+The interface follows from that: `GET /api/activity` feeds a list in the sidebar (work under way, then unopened results), pages refresh when work they show finishes elsewhere, and a job page reports a tailoring run that stopped even if nobody was watching (`generationFailure`).
 
 The UI sends `X-Perfect-Suit-Profile` with the profile it is showing. A request for a profile that is no longer active (switched in another window) gets `409 PROFILE_CHANGED`, and that window reloads.
 

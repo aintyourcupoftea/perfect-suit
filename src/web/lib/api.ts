@@ -1,6 +1,7 @@
 export type { ProviderStatus } from '../../server/ai/types.ts';
 export type { AppSettings } from '../../server/services/settings.ts';
 export type { OperationView, StageView } from '../../server/services/operations.ts';
+export type { ActivityItem } from '../../server/services/activity.ts';
 export type { ProfileView, ProfileVersionView } from '../../server/profile/service.ts';
 export type { FittingView, FittingSummary, StoredMatch } from '../../server/jobs/fittings.ts';
 export type { RetrievalResult } from '../../server/jobs/retrieval/service.ts';

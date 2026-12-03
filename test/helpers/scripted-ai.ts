@@ -30,6 +30,9 @@ export class ScriptedAi implements AiProvider {
   private overrides = new Map<AiTask, unknown | ((req: StructuredRequest<unknown>) => unknown)>();
   private failures = new Map<AiTask, AiErrorCode>();
   delayMs = 0;
+  /** Calls being answered right now, and the most there have been at once. */
+  inFlight = 0;
+  peak = 0;
 
   respond(task: AiTask, value: unknown | ((req: StructuredRequest<unknown>) => unknown)): this {
     this.overrides.set(task, value);
@@ -66,13 +69,18 @@ export class ScriptedAi implements AiProvider {
   async generate<T>(req: StructuredRequest<T>): Promise<StructuredResponse<T>> {
     this.calls.push({ task: req.task, prompt: req.prompt, system: req.system });
     if (this.delayMs) {
-      await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(resolve, this.delayMs);
-        req.signal?.addEventListener('abort', () => {
-          clearTimeout(t);
-          reject(new AiError('AI_CANCELLED'));
+      this.peak = Math.max(this.peak, ++this.inFlight);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const t = setTimeout(resolve, this.delayMs);
+          req.signal?.addEventListener('abort', () => {
+            clearTimeout(t);
+            reject(new AiError('AI_CANCELLED'));
+          });
         });
-      });
+      } finally {
+        this.inFlight--;
+      }
     }
     const failure = this.failures.get(req.task);
     if (failure) throw new AiError(failure);

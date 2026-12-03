@@ -6,6 +6,7 @@ import {
   currentProfile,
   rememberProfile,
   switchedProfile,
+  type ActivityItem,
   type AppSettings,
   type ApplicationSummary,
   type ApplicationView,
@@ -27,6 +28,7 @@ export const qk = {
   applications: ['applications'] as const,
   application: (id: string) => ['application', id] as const,
   operation: (id: string) => ['operation', id] as const,
+  activity: ['activity'] as const,
   diagnostics: ['diagnostics'] as const,
   workspaces: ['workspaces'] as const,
 };
@@ -83,7 +85,7 @@ export function useFittings() {
   return useQuery({
     queryKey: qk.fittings,
     queryFn: () => api<FittingSummary[]>('GET', '/api/fittings'),
-    refetchInterval: (q) => (q.state.data?.some((f) => f.analyzing) ? 3000 : false),
+    refetchInterval: (q) => (q.state.data?.some((f) => f.analyzing || f.generating) ? 3000 : false),
   });
 }
 
@@ -117,6 +119,15 @@ export function useOperation(id: string | null) {
 }
 
 export const isActive = (op: OperationView | null | undefined): boolean => op?.status === 'queued' || op?.status === 'running';
+
+/** Everything under way and what finished lately. Checked often while something is running, now and then otherwise. */
+export function useActivity() {
+  return useQuery({
+    queryKey: qk.activity,
+    queryFn: () => api<ActivityItem[]>('GET', '/api/activity'),
+    refetchInterval: (q) => (q.state.data?.some(isActive) ? 2000 : 20_000),
+  });
+}
 
 /** Invalidate everything that depends on profile or fitting state. */
 export function useRefreshAll() {

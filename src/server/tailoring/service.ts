@@ -367,12 +367,14 @@ export class TailoringService {
         const provenanceFor = (prefix: string): Record<string, string[]> =>
           Object.fromEntries(Object.entries(draft.provenance).filter(([k]) => k.startsWith(prefix)));
         this.d.db.transaction(() => {
+          // Other work runs alongside this, so the job analysis may have been removed meanwhile; the suit carries its own copy.
+          const analysisKept = this.d.db.get<{ id: string }>('SELECT id FROM fittings WHERE id = ?', fittingId) !== undefined;
           this.d.db.run(
             `INSERT INTO applications (id, fitting_id, company, title, job_url, job_snapshot, profile_version_id, profile_version_no,
                profile_revision_id, profile_revision_no, profile_snapshot, gap, recommendations, validation, generation_meta, template, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             applicationId,
-            fittingId,
+            analysisKept ? fittingId : null,
             job.company,
             job.title,
             jobUrl,

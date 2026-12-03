@@ -132,8 +132,8 @@ export function Dashboard() {
                     )}
                   </td>
                   <td className="small">
-                    {f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
-                    {!f.analyzing && f.bestGrade && (f.decision === 'eligible' || f.decision === 'needs_clarification') && (
+                    {f.generating ? 'Tailoring…' : f.analyzing ? 'Measuring…' : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}
+                    {!f.analyzing && !f.generating && f.bestGrade && (f.decision === 'eligible' || f.decision === 'needs_clarification') && (
                       <div className="xs faint" title="The best grade a resume can reach on a must-have-first screener, if every open question is answered yes.">
                         {f.bestGrade === 'A' ? 'Can reach an A' : `${f.bestGrade} at best`}
                       </div>

@@ -2,6 +2,7 @@ import { Archive, ChevronsUpDown, LayoutGrid, Menu, Scissors, Settings2, UserRou
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useStatus } from '../lib/hooks.ts';
+import { ActivityNotices, ActivityTray, useActivityFeed } from './Activity.tsx';
 import { BrandMark } from './marks.tsx';
 
 const NAV = [
@@ -48,6 +49,8 @@ function AiStatusLine() {
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const feed = useActivityFeed();
+  const underWay = feed.active.length + feed.finished.length;
   useEffect(() => setOpen(false), [location.pathname]);
   return (
     <div className="app">
@@ -56,7 +59,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <BrandMark />
           <span className="brand-name">Perfect Suit</span>
         </NavLink>
-        <button className="btn btn-quiet" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button className="btn btn-quiet" aria-label={`${open ? 'Close menu' : 'Open menu'}${underWay ? ` (${underWay} in progress or just finished)` : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {underWay > 0 && !open && <span className="count-mark">{underWay}</span>}
           {open ? <X className="icon" /> : <Menu className="icon" />}
         </button>
       </header>
@@ -77,6 +81,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
+        <ActivityTray feed={feed} />
         <div className="sidebar-foot">
           <AiStatusLine />
           <span>Runs on this computer. Your data stays local.</span>
@@ -85,6 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main className="main" id="main">
         {children}
       </main>
+      <ActivityNotices feed={feed} />
     </div>
   );
 }

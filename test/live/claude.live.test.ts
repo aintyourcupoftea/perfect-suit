@@ -46,6 +46,33 @@ describe.skipIf(!live)('live Claude Code integration', () => {
     expect(res.meta.model).toMatch(/claude/);
   }, 150_000);
 
+  it('answers several calls at the same time', async () => {
+    const several = new ClaudeCliProvider({
+      binaryPath: locateClaude(process.env.PERFECT_SUIT_CLAUDE_PATH ?? null),
+      sandboxDir: mkdtempSync(join(tmpdir(), 'ps-live-')),
+      maxConcurrent: 3,
+      allowPaidUsage: () => false,
+    });
+    const started = Date.now();
+    const results = await Promise.all(
+      ['tailoring', 'measuring', 'pressing'].map((word) =>
+        several.generate({
+          task: 'self-test',
+          system: 'You are a connectivity check. Answer only through the structured output.',
+          prompt: `Return status "ready" and a five-word note about ${word}.`,
+          schema: z.object({ status: z.literal('ready'), note: z.string().min(1) }),
+          model: 'haiku',
+          effort: 'low',
+          timeoutMs: 120_000,
+        }),
+      ),
+    );
+    const wall = Date.now() - started;
+    expect(results.map((r) => r.data.status)).toEqual(['ready', 'ready', 'ready']);
+    // Side by side, the three together take far less than the three added up.
+    expect(wall).toBeLessThan(results.reduce((sum, r) => sum + r.meta.durationMs, 0) * 0.75);
+  }, 150_000);
+
   it('extracts requirements from a real posting with the production prompt', async () => {
     const res = await provider.generate({
       task: 'job.extract',

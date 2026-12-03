@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
+import { DEFAULT_MAX_PARALLEL } from '../config.ts';
 import { AppError, toStoredError, type StoredError } from '../errors.ts';
 import { fromJson, fromJsonOrNull, toJson, type Database } from '../storage/db.ts';
 
@@ -42,6 +43,8 @@ export interface OperationContext {
 
 interface Job {
   id: string;
+  /** What the work is about (one job posting, one suit, the resume). Two jobs about the same thing never overlap. */
+  subject: string | null;
   controller: AbortController;
   work: (op: OperationContext) => Promise<unknown>;
   onSettled?: (outcome: { ok: boolean; error: unknown }) => void;
@@ -64,22 +67,27 @@ interface OpRow {
 const ACTIVE = "('queued', 'running')";
 
 /**
- * Persistent, single-lane background operations. Work runs one at a time
- * (Claude calls are serialized anyway), progress is reported as named stages
- * rather than invented percentages, and state survives restarts: anything
- * left running when the process died is marked "interrupted" on startup.
+ * Persistent background operations that run side by side. Up to `maxParallel`
+ * run at once and the rest wait their turn, oldest first. Two operations about
+ * the same subject (re-measuring a job while its suit is being tailored, say)
+ * never overlap, so each one sees the other's finished result rather than a
+ * half-written one. Progress is reported as named stages rather than invented
+ * percentages, and state survives restarts: anything left running when the
+ * process died is marked "interrupted" on startup.
  */
 export class OperationRunner {
   private readonly db: Database;
   private readonly log: FastifyBaseLogger | Console;
+  private readonly maxParallel: number;
   private readonly queue: Job[] = [];
+  private readonly running = new Map<string, Job>();
   private readonly controllers = new Map<string, AbortController>();
-  private running = false;
   private idleWaiters: Array<() => void> = [];
 
-  constructor(db: Database, log: FastifyBaseLogger | Console = console) {
+  constructor(db: Database, log: FastifyBaseLogger | Console = console, maxParallel: number = DEFAULT_MAX_PARALLEL) {
     this.db = db;
     this.log = log;
+    this.maxParallel = Math.max(1, Math.floor(maxParallel));
   }
 
   recoverInterrupted(): number {
@@ -123,29 +131,55 @@ export class OperationRunner {
     );
     const controller = new AbortController();
     this.controllers.set(id, controller);
-    this.queue.push({ id, controller, work, onSettled });
-    void this.pump();
+    this.queue.push({ id, subject: laneOf(kind, subjectId), controller, work, onSettled });
+    this.pump();
     return this.get(id)!;
   }
 
-  private async pump(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
-    try {
-      for (let job = this.queue.shift(); job; job = this.queue.shift()) {
-        await this.execute(job);
+  /** Start every waiting job that has a free slot and whose subject nothing else is working on. */
+  private pump(): void {
+    for (let i = 0; i < this.queue.length && this.running.size < this.maxParallel; ) {
+      const job = this.queue[i]!;
+      if (job.subject !== null && this.isBusy(job.subject)) {
+        i++;
+        continue;
       }
-    } finally {
-      this.running = false;
+      this.queue.splice(i, 1);
+      this.running.set(job.id, job);
+      void this.execute(job)
+        .catch((err: unknown) => this.log.error({ err, operation: job.id }, 'operation could not be recorded'))
+        .finally(() => {
+          this.running.delete(job.id);
+          this.pump();
+        });
+      // Starting a job can change the queue (work may start more work), so look again from the front.
+      i = 0;
+    }
+    if (this.running.size === 0 && this.queue.length === 0) {
       for (const w of this.idleWaiters.splice(0)) w();
+    }
+  }
+
+  private isBusy(subject: string): boolean {
+    for (const job of this.running.values()) if (job.subject === subject) return true;
+    return false;
+  }
+
+  /** End a job that never started: there is nothing to stop, only the record to close. */
+  private settleUnstarted(job: Job): void {
+    this.controllers.delete(job.id);
+    this.finish(job.id, 'cancelled', null, null);
+    try {
+      job.onSettled?.({ ok: false, error: new AppError('CANCELLED', 'Cancelled.') });
+    } catch (hookErr) {
+      this.log.error({ err: hookErr, operation: job.id }, 'operation cleanup failed');
     }
   }
 
   private async execute(job: Job): Promise<void> {
     const { id, controller } = job;
     if (controller.signal.aborted) {
-      this.finish(id, 'cancelled', null, null);
-      job.onSettled?.({ ok: false, error: new AppError('CANCELLED', 'Cancelled.') });
+      this.settleUnstarted(job);
       return;
     }
     this.update(id, { status: 'running' });
@@ -247,7 +281,7 @@ export class OperationRunner {
   }
 
   listActive(): OperationView[] {
-    return this.db.all<OpRow>(`SELECT * FROM operations WHERE status IN ${ACTIVE} ORDER BY created_at`).map(toView);
+    return this.db.all<OpRow>(`SELECT * FROM operations WHERE status IN ${ACTIVE} ORDER BY created_at, rowid`).map(toView);
   }
 
   findActive(kind: OperationKind, subjectId: string): OperationView | null {
@@ -255,26 +289,51 @@ export class OperationRunner {
     return row ? toView(row) : null;
   }
 
-  latestFor(subjectId: string): OperationView | null {
-    const row = this.db.get<OpRow>('SELECT * FROM operations WHERE subject_id = ? ORDER BY created_at DESC LIMIT 1', subjectId);
+  /** The most recent operation of one kind about one subject, whatever became of it. */
+  latestOf(kind: OperationKind, subjectId: string): OperationView | null {
+    const row = this.db.get<OpRow>('SELECT * FROM operations WHERE kind = ? AND subject_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', kind, subjectId);
     return row ? toView(row) : null;
+  }
+
+  /** Everything in progress (oldest first), then what has finished since `since` (newest first). */
+  listRecent(since: Date, limit = 30): OperationView[] {
+    const finished = this.db.all<OpRow>(
+      `SELECT * FROM operations WHERE status NOT IN ${ACTIVE} AND finished_at >= ? ORDER BY finished_at DESC, rowid DESC LIMIT ?`,
+      since.toISOString(),
+      limit,
+    );
+    return [...this.listActive(), ...finished.map(toView)];
   }
 
   cancel(id: string): OperationView {
     const op = this.get(id);
     if (!op) throw new AppError('NOT_FOUND', 'Operation not found.', { status: 404 });
     if (op.status !== 'queued' && op.status !== 'running') return op;
-    this.controllers.get(id)?.abort();
+    const waiting = this.queue.findIndex((j) => j.id === id);
+    if (waiting >= 0) {
+      // Still waiting for its turn: it ends now, not whenever a slot would have come up.
+      const [job] = this.queue.splice(waiting, 1);
+      job!.controller.abort();
+      this.settleUnstarted(job!);
+      this.pump();
+    } else {
+      this.controllers.get(id)?.abort();
+    }
     return this.get(id)!;
   }
 
   /** Resolve when no work is queued or running (used by tests and shutdown). */
   idle(): Promise<void> {
-    if (!this.running && this.queue.length === 0) return Promise.resolve();
+    if (this.running.size === 0 && this.queue.length === 0) return Promise.resolve();
     return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
   shutdown(): void {
+    // Waiting work is closed while the database is still open; running work is told to stop.
+    for (const job of this.queue.splice(0)) {
+      job.controller.abort();
+      this.settleUnstarted(job);
+    }
     for (const controller of this.controllers.values()) controller.abort();
   }
 
@@ -283,6 +342,15 @@ export class OperationRunner {
     const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
     this.db.run(`DELETE FROM operations WHERE status NOT IN ${ACTIVE} AND updated_at < ?`, cutoff);
   }
+}
+
+/**
+ * Work in the same lane runs one after another. A lane is usually the subject itself. Resume reads
+ * all share one, whichever version they are for: each ends by putting its version in use, so they
+ * finish in the order they were started and the newest upload is the one that stays.
+ */
+function laneOf(kind: OperationKind, subjectId: string | null): string | null {
+  return kind === 'profile.analyze' ? 'profile' : subjectId;
 }
 
 function toView(row: OpRow): OperationView {

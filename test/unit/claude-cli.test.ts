@@ -9,13 +9,14 @@ import { createFakeClaude } from '../helpers/fake-claude.ts';
 
 const Schema = z.object({ status: z.literal('ready'), note: z.string() });
 
-function provider(scenario: string, fake: ReturnType<typeof createFakeClaude>, opts: { allowPaid?: boolean; extra?: Record<string, string> } = {}) {
+function provider(scenario: string, fake: ReturnType<typeof createFakeClaude>, opts: { allowPaid?: boolean; extra?: Record<string, string>; maxConcurrent?: number } = {}) {
   const sandbox = mkdtempSync(join(tmpdir(), 'sandbox-'));
   return {
     sandbox,
     p: new ClaudeCliProvider({
       binaryPath: fake.binary,
       sandboxDir: sandbox,
+      maxConcurrent: opts.maxConcurrent,
       allowPaidUsage: () => opts.allowPaid ?? false,
       extraEnv: { FAKE_CLAUDE_SCENARIO: scenario, FAKE_CLAUDE_RECORD: fake.record, ...(opts.extra ?? {}) },
     }),
@@ -44,7 +45,7 @@ async function expectAiError(promise: Promise<unknown>, code: string): Promise<A
   throw new Error(`expected ${code}`);
 }
 
-function records(fake: ReturnType<typeof createFakeClaude>): Array<{ args?: string[]; env?: Record<string, string>; cwd?: string; stdinHead?: string; signal?: string }> {
+function records(fake: ReturnType<typeof createFakeClaude>): Array<{ args?: string[]; env?: Record<string, string>; cwd?: string; stdinHead?: string; signal?: string; mark?: 'began' | 'ended'; pid?: number; at?: number }> {
   return existsSync(fake.record) ? readFileSync(fake.record, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : [];
 }
 
@@ -142,6 +143,43 @@ describe('ClaudeCliProvider (against a fake claude binary)', () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 300);
     await expectAiError(p.generate(request({ signal: controller.signal, timeoutMs: 30_000 })), 'AI_CANCELLED');
+  });
+
+  /** The most fake Claude processes that were alive at the same moment. */
+  const mostAtOnce = (): number => {
+    const marks = records(fake).filter((r) => r.mark).sort((a, b) => a.at! - b.at! || (a.mark === 'ended' ? -1 : 1));
+    let alive = 0;
+    let peak = 0;
+    for (const m of marks) peak = Math.max(peak, (alive += m.mark === 'began' ? 1 : -1));
+    return peak;
+  };
+
+  it('runs several calls at the same time, up to its limit', async () => {
+    const { p } = provider('slow', fake, { maxConcurrent: 3, extra: { FAKE_CLAUDE_DELAY: '700' } });
+    const results = await Promise.all(Array.from({ length: 5 }, () => p.generate(request())));
+    expect(results.map((r) => (r.data as { note: string }).note)).toEqual(Array(5).fill('took a moment'));
+    expect(records(fake).filter((r) => r.mark === 'ended')).toHaveLength(5);
+    expect(mostAtOnce()).toBe(3);
+    // Five calls starting together ask Claude Code for its sign-in state once, not five times.
+    expect(records(fake).filter((r) => r.args?.[0] === '--version')).toHaveLength(1);
+    expect(records(fake).filter((r) => r.args?.[0] === 'auth')).toHaveLength(1);
+  });
+
+  it('runs one call at a time unless told otherwise', async () => {
+    const { p } = provider('slow', fake, { extra: { FAKE_CLAUDE_DELAY: '150' } });
+    await Promise.all(Array.from({ length: 3 }, () => p.generate(request())));
+    expect(mostAtOnce()).toBe(1);
+  });
+
+  it('cancels a call that is still waiting for its turn, without starting it', async () => {
+    const { p } = provider('slow', fake, { maxConcurrent: 1 });
+    const controller = new AbortController();
+    const first = p.generate(request());
+    const second = p.generate(request({ signal: controller.signal }));
+    setTimeout(() => controller.abort(), 100);
+    await expectAiError(second, 'AI_CANCELLED');
+    await first;
+    expect(records(fake).filter((r) => r.mark === 'began')).toHaveLength(1);
   });
 
   it('reports a missing binary as not installed', async () => {

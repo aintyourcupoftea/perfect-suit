@@ -28,6 +28,7 @@ Measurement before tailoring. A deterministic, explainable gap score (importance
 - Inputs: PDF or DOCX resumes; job URLs (public ATS APIs, career pages) or pasted job descriptions.
 - Outputs: real PDF and Word files that will be read by recruiters and applicant tracking systems. The document preview is a first-class surface, not an afterthought.
 - Long-running work reports named stages, never invented percentages.
+- Several pieces of AI work run side by side (four by default); the sidebar says what is under way and what has finished, and nothing stops when you leave its page.
 
 ## Capabilities and Constraints
 

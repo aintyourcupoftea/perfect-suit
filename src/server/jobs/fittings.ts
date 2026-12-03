@@ -64,6 +64,8 @@ export interface FittingView {
   operation: OperationView | null;
   /** An in-flight tailoring run for this job, if any. */
   generation: OperationView | null;
+  /** Why the last tailoring run stopped, when it did not finish and no suit has been made since. */
+  generationFailure: StoredError | null;
   lastError: StoredError | null;
   applications: Array<{ id: string; createdAt: string }>;
   createdAt: string;
@@ -82,6 +84,8 @@ export interface FittingSummary {
   bestGrade: Grade | null;
   applicationCount: number;
   analyzing: boolean;
+  /** A suit is being tailored for this job right now. */
+  generating: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -590,6 +594,9 @@ export class FittingService {
     const gap = this.computeGapFor(row);
     const profile = gap && this.d.profiles.summary().ready ? this.d.profiles.snapshot() : null;
     const apps = this.d.db.all<{ id: string; created_at: string }>('SELECT id, created_at FROM applications WHERE fitting_id = ? ORDER BY created_at DESC', id);
+    // A run that stopped is worth saying until a later one succeeds, even if nobody was watching when it happened.
+    const lastRun = this.d.operations.latestOf('suit.generate', id);
+    const stopped = lastRun && (lastRun.status === 'failed' || lastRun.status === 'interrupted') && !apps.some((a) => a.created_at > lastRun.createdAt);
     return {
       id: row.id,
       status: op ? 'analyzing' : (row.status as FittingView['status']),
@@ -607,6 +614,7 @@ export class FittingService {
       unassessed: match && requirements ? requirements.filter((r) => !assessed.has(r.id)).map((r) => r.id) : [],
       operation: op,
       generation: this.d.operations.findActive('suit.generate', id),
+      generationFailure: stopped ? lastRun.error : null,
       lastError: fromJsonOrNull<StoredError>(row.last_error),
       applications: apps.map((a) => ({ id: a.id, createdAt: a.created_at })),
       createdAt: row.created_at,
@@ -620,11 +628,13 @@ export class FittingService {
        FROM fittings f ORDER BY f.updated_at DESC LIMIT 100`,
     );
     const profile = this.d.profiles.summary().ready ? this.d.profiles.snapshot() : null;
+    const active = this.d.operations.listActive();
+    const busyWith = (id: string, ...kinds: string[]): boolean => active.some((op) => op.subjectId === id && kinds.includes(op.kind));
     return rows.map((r) => {
       const job = fromJsonOrNull<JobDetails>(r.job);
       const gap = fromJsonOrNull<GapResult>(r.gap);
       const requirements = fromJsonOrNull<NormalizedRequirement[]>(r.requirements);
-      const analyzing = this.d.operations.findActive('fitting.analyze', r.id) !== null || this.d.operations.findActive('fitting.rematch', r.id) !== null;
+      const analyzing = busyWith(r.id, 'fitting.analyze', 'fitting.rematch');
       return {
         id: r.id,
         status: analyzing ? 'analyzing' : (r.status as FittingView['status']),
@@ -636,6 +646,7 @@ export class FittingService {
         bestGrade: gap && requirements ? this.outlookOf(gap, requirements, profile).bestGrade : null,
         applicationCount: r.app_count,
         analyzing,
+        generating: busyWith(r.id, 'suit.generate'),
         createdAt: r.created_at,
         updatedAt: r.updated_at,
       };
@@ -655,8 +666,11 @@ export class FittingService {
 
   delete(id: string): void {
     this.row(id);
-    const op = this.d.operations.findActive('fitting.analyze', id) ?? this.d.operations.findActive('fitting.rematch', id);
-    if (op) this.d.operations.cancel(op.id);
+    // Whatever is still being done for this job stops with it, a suit being tailored included.
+    for (const kind of ['fitting.analyze', 'fitting.rematch', 'suit.generate'] as const) {
+      const op = this.d.operations.findActive(kind, id);
+      if (op) this.d.operations.cancel(op.id);
+    }
     this.d.db.run('DELETE FROM fittings WHERE id = ?', id);
     this.d.db.checkpoint();
   }

@@ -6,7 +6,7 @@ import { firstName } from '../shared/names.ts';
 import { ClaudeCliProvider } from './ai/claude-cli.ts';
 import { locateClaude } from './ai/locate.ts';
 import type { AiCallObserver, AiProvider } from './ai/types.ts';
-import type { AppConfig } from './config.ts';
+import { DEFAULT_MAX_PARALLEL, type AppConfig } from './config.ts';
 import { createContext, recordAiCall, type AppContext, type ContextOverrides } from './context.ts';
 import { AppError } from './errors.ts';
 import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
@@ -80,7 +80,8 @@ export class Workspaces {
       : new ClaudeCliProvider({
           binaryPath: locateClaude(config.claudePath),
           sandboxDir: rootPaths.claudeSandbox,
-          maxConcurrent: 1,
+          // One spare, so the connection test in Settings never waits behind a full house.
+          maxConcurrent: (config.maxParallel ?? DEFAULT_MAX_PARALLEL) + 1,
           allowPaidUsage: () => this.current.settings.get().allowPaidUsage,
           observer,
         });
@@ -190,7 +191,7 @@ export class Workspaces {
   /** Work in progress belongs to the active profile, so it has to finish first. */
   assertCanSwitch(): void {
     if (this.current.operations.listActive().length > 0) {
-      throw new AppError('BUSY', 'Wait for the running analysis to finish (or cancel it) before switching profiles.', { status: 409 });
+      throw new AppError('BUSY', 'Wait for the work in progress to finish (or cancel it) before switching profiles.', { status: 409 });
     }
   }
 

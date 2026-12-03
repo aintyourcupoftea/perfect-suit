@@ -26,10 +26,10 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string } = {}): Promise<TestApp> {
+export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string; maxParallel?: number } = {}): Promise<TestApp> {
   const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'perfect-suit-test-'));
   const ai = opts.ai ?? new ScriptedAi();
-  const config: AppConfig = { host: '127.0.0.1', port: PORT, dataDir, claudePath: null, webDistDir: null, logLevel: 'silent' };
+  const config: AppConfig = { host: '127.0.0.1', port: PORT, dataDir, claudePath: null, webDistDir: null, logLevel: 'silent', maxParallel: opts.maxParallel };
   const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {} } as Console;
   const workspaces = new Workspaces(config, { ai: () => ai, log: quiet });
   const ctx = workspaces.ctx;

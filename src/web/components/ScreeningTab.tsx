@@ -21,7 +21,11 @@ function RunPanel({ app, label }: { app: ApplicationView; label: string }) {
   const op = useOperation(opId);
   const run = useMutation({
     mutationFn: () => api<{ operation: OperationView }>('POST', `/api/applications/${app.id}/screen`),
-    onSuccess: ({ operation }) => setOpId(operation.id),
+    onSuccess: ({ operation }) => {
+      // Known at once, so progress shows without waiting for the first check.
+      qc.setQueryData(qk.operation(operation.id), operation);
+      setOpId(operation.id);
+    },
   });
   useEffect(() => {
     if (op.data?.status === 'succeeded') {
@@ -92,7 +96,10 @@ function Holding({ app, report }: { app: ApplicationView; report: ScreeningRepor
   });
   const again = useMutation({
     mutationFn: (fittingId: string) => api<{ operation: OperationView }>('POST', `/api/fittings/${fittingId}/generate`),
-    onSuccess: (_r, fittingId) => nav(`/tailor/${fittingId}`),
+    onSuccess: (_r, fittingId) => {
+      void qc.invalidateQueries({ queryKey: qk.fitting(fittingId) });
+      nav(`/tailor/${fittingId}`);
+    },
   });
   const pending = answers.length + proof.length;
   if (!rows.length && !report.numberQuestions.length) return null;

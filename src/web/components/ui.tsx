@@ -1,8 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, errorText, type OperationView } from '../lib/api.ts';
 import { fmtDuration } from '../lib/format.ts';
-import { useElapsed } from '../lib/hooks.ts';
+import { qk, useElapsed } from '../lib/hooks.ts';
 import { StateGlyph } from './marks.tsx';
 
 export function PageHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
@@ -130,13 +131,16 @@ export function ConfirmDialog({
 
 /** Named stages of a background operation, with elapsed time and cancel. */
 export function OperationProgress({ op, title, note, onCancelled }: { op: OperationView; title: ReactNode; note?: ReactNode; onCancelled?: () => void }) {
+  const qc = useQueryClient();
   const running = op.status === 'running' || op.status === 'queued';
-  const elapsed = useElapsed(op.createdAt, running);
+  // Timed from when the work began, not from when it joined the line.
+  const elapsed = useElapsed(op.stages.find((s) => s.startedAt)?.startedAt ?? op.createdAt, running);
   const [cancelling, setCancelling] = useState(false);
   const cancel = async (): Promise<void> => {
     setCancelling(true);
     try {
       await api('POST', `/api/operations/${op.id}/cancel`);
+      void qc.invalidateQueries({ queryKey: qk.activity });
       onCancelled?.();
     } finally {
       setCancelling(false);
@@ -146,7 +150,7 @@ export function OperationProgress({ op, title, note, onCancelled }: { op: Operat
     <section aria-live="polite" className="reveal">
       <div className="row-between" style={{ marginBottom: 'var(--s-3)' }}>
         <h2 style={{ fontSize: 'var(--t-xl)' }}>{title}</h2>
-        <span className="small faint tnum">{op.status === 'queued' ? 'Waiting for the previous task…' : fmtDuration(elapsed)}</span>
+        <span className="small faint tnum">{op.status === 'queued' ? 'Waiting its turn…' : fmtDuration(elapsed)}</span>
       </div>
       {note && <p className="muted small" style={{ marginBottom: 'var(--s-4)' }}>{note}</p>}
       <ol className="stages">
@@ -165,7 +169,11 @@ export function OperationProgress({ op, title, note, onCancelled }: { op: Operat
           <button className="btn btn-sm" onClick={cancel} disabled={cancelling}>
             {cancelling ? 'Cancelling…' : 'Cancel'}
           </button>
-          <span className="xs faint">Claude is working through your own Claude Code; this usually takes a few minutes.</span>
+          <span className="xs faint">
+            {op.status === 'queued'
+              ? 'Several things are already under way. This starts as soon as one of them finishes.'
+              : 'Claude is working through your own Claude Code; this usually takes a few minutes. It keeps going if you leave this page, and the sidebar shows when it’s done.'}
+          </span>
         </div>
       )}
     </section>

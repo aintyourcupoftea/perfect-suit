@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { ClarificationAnswer, ClarificationPrompt, GapResult, RequirementScore } from '../../shared/gap.ts';
 import type { Importance, RequirementCategory } from '../../shared/job.ts';
@@ -9,7 +9,7 @@ import { MustHaves } from '../components/MustHaves.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, OperationProgress } from '../components/ui.tsx';
 import { api, type FittingView, type OperationView } from '../lib/api.ts';
 import { BAND_LABEL, CATEGORY_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime } from '../lib/format.ts';
-import { qk, useFitting, useOperation } from '../lib/hooks.ts';
+import { isActive, qk, useFitting, useOperation } from '../lib/hooks.ts';
 
 const REASON_LABEL: Record<ClarificationPrompt['reason'], string> = {
   hard_prerequisite: 'Mandatory for this role',
@@ -547,8 +547,13 @@ function JobSection({ f }: { f: FittingView }) {
   );
 }
 
+/** One job's page. Going straight from one job to another starts it afresh, so nothing of the first (a run being watched, an open dialog) carries over. */
 export function FittingPage() {
   const { id = '' } = useParams();
+  return <Fitting key={id} id={id} />;
+}
+
+function Fitting({ id }: { id: string }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useFitting(id);
@@ -556,10 +561,18 @@ export function FittingPage() {
   const [genOpId, setGenOpId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const genOp = useOperation(genOpId);
+  // The run this page has seen in progress. Only that one takes you to its suit when it finishes.
+  const watched = useRef<string | null>(null);
 
   const generate = useMutation({
     mutationFn: () => api<{ operation: OperationView }>('POST', `/api/fittings/${id}/generate`),
-    onSuccess: ({ operation }) => setGenOpId(operation.id),
+    onSuccess: ({ operation }) => {
+      // Known at once, so progress shows without waiting for the first check, and is still there if you leave and come straight back.
+      qc.setQueryData(qk.operation(operation.id), operation);
+      qc.setQueryData<FittingView>(qk.fitting(id), (view) => view && { ...view, generation: operation, generationFailure: null });
+      watched.current = operation.id;
+      setGenOpId(operation.id);
+    },
   });
   const rematch = useMutation({
     mutationFn: () => api<{ operation: OperationView }>('POST', `/api/fittings/${id}/rematch`),
@@ -577,20 +590,29 @@ export function FittingPage() {
     },
   });
 
-  // Pick up a tailoring run started elsewhere (e.g. "Tailor again" from a suit).
+  // Pick up a tailoring run started elsewhere (e.g. "Tailor again" from a suit, or one begun before you left this page).
+  const liveRun = q.data?.generation?.id ?? null;
   useEffect(() => {
-    if (!genOpId && q.data?.generation) setGenOpId(q.data.generation.id);
-  }, [genOpId, q.data?.generation]);
+    if (liveRun && liveRun !== genOpId) setGenOpId(liveRun);
+  }, [genOpId, liveRun]);
 
   useEffect(() => {
     const op = genOp.data;
-    if (op?.status === 'succeeded') {
-      const appId = (op.result as { applicationId?: string } | null)?.applicationId;
-      void qc.invalidateQueries({ queryKey: qk.applications });
-      void qc.invalidateQueries({ queryKey: qk.fittings });
-      if (appId) nav(`/suits/${appId}?new=1`);
+    if (!op) return;
+    if (isActive(op)) {
+      watched.current = op.id;
+      return;
     }
-  }, [genOp.data, nav, qc]);
+    // A run that ended before this page was looking is already part of what the page shows.
+    if (watched.current !== op.id) return;
+    watched.current = null;
+    void qc.invalidateQueries({ queryKey: qk.fitting(id) });
+    if (op.status !== 'succeeded') return;
+    const appId = (op.result as { applicationId?: string } | null)?.applicationId;
+    void qc.invalidateQueries({ queryKey: qk.applications });
+    void qc.invalidateQueries({ queryKey: qk.fittings });
+    if (appId) nav(`/suits/${appId}?new=1`);
+  }, [genOp.data, id, nav, qc]);
 
   const f = q.data;
   const gap = f?.gap ?? null;
@@ -600,8 +622,10 @@ export function FittingPage() {
   if (!f) return <div className="page"><LoadingBlock lines={5} /></div>;
 
   const title = f.job?.title ?? 'New job';
-  const generating = genOp.data && (genOp.data.status === 'queued' || genOp.data.status === 'running');
-  const genFailed = genOp.data && ['failed', 'cancelled', 'interrupted'].includes(genOp.data.status);
+  const generating = isActive(genOp.data);
+  // Why the last run stopped, from the record, so it is still said if it happened while you were elsewhere.
+  const genError = f.generationFailure;
+  const lastSuit = f.applications[0];
 
   return (
     <div className="page">
@@ -612,6 +636,12 @@ export function FittingPage() {
             {f.job?.company && <p className="lead">{f.job.company}</p>}
           </header>
           <OperationProgress op={f.operation} title="Measuring the fit" note="Reading what the employer asks for, then checking each requirement against your profile. The score itself is calculated by Perfect Suit, not guessed by the AI." onCancelled={() => void q.refetch()} />
+          <div className="row">
+            <Link className="btn btn-sm" to="/tailor">
+              Measure another job meanwhile
+            </Link>
+            <span className="xs faint">Jobs are measured side by side, so there’s no need to wait for this one.</span>
+          </div>
         </div>
       ) : f.status === 'failed' && !gap ? (
         <div className="stack-lg" style={{ maxWidth: 760 }}>
@@ -640,6 +670,12 @@ export function FittingPage() {
               <div>
                 <h1 style={{ fontSize: 24, letterSpacing: '-0.015em' }}>{title}</h1>
                 <p className="muted">{[f.job?.company, f.job?.location].filter(Boolean).join(' · ')}</p>
+                {lastSuit && (
+                  <p className="small muted" style={{ marginTop: 6 }}>
+                    Tailored {fmtDateTime(lastSuit.createdAt)}
+                    {f.applications.length > 1 ? `, the latest of ${f.applications.length}` : ''} · <Link to={`/suits/${lastSuit.id}`}>Open the suit</Link>
+                  </p>
+                )}
               </div>
               <GapFigure gap={gap} />
             </div>
@@ -661,9 +697,9 @@ export function FittingPage() {
                       Re-measuring uses your current profile so your documents stay accurate.
                     </Notice>
                   )}
-                  {genFailed && genOp.data?.error && (
-                    <Notice tone="error" title={genOp.data.error.message}>
-                      {genOp.data.error.action}
+                  {genError && (
+                    <Notice tone="error" title={`Tailoring didn’t finish. ${genError.message}`}>
+                      {genError.action}
                     </Notice>
                   )}
                   {generate.error && <ErrorNotice error={generate.error} />}

@@ -5,7 +5,7 @@ import { ClaudeCliProvider } from './ai/claude-cli.ts';
 import { locateClaude } from './ai/locate.ts';
 import type { AiCallObserver, AiProvider } from './ai/types.ts';
 import { ApplicationService } from './applications/service.ts';
-import type { AppConfig } from './config.ts';
+import { DEFAULT_MAX_PARALLEL, type AppConfig } from './config.ts';
 import { FittingService } from './jobs/fittings.ts';
 import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
 import { ProfileService } from './profile/service.ts';
@@ -75,7 +75,8 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
   if (!shared) cleanTmp(paths);
   const db = new Database(paths.database);
   const settings = new SettingsService(db);
-  const operations = new OperationRunner(db, overrides.log ?? console);
+  const parallel = config.maxParallel ?? DEFAULT_MAX_PARALLEL;
+  const operations = new OperationRunner(db, overrides.log ?? console, parallel);
   operations.recoverInterrupted();
   operations.prune(14 * 24 * 3600_000);
 
@@ -87,7 +88,8 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
       : new ClaudeCliProvider({
           binaryPath: locateClaude(config.claudePath),
           sandboxDir: paths.claudeSandbox,
-          maxConcurrent: 1,
+          // One spare, so the connection test in Settings never waits behind a full house.
+          maxConcurrent: parallel + 1,
           allowPaidUsage: () => settings.get().allowPaidUsage,
           observer,
         }));
