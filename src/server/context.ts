@@ -79,7 +79,8 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
   ensureDataDirs(paths);
   if (!shared) cleanTmp(paths);
   const db = new Database(paths.database);
-  const settings = new SettingsService(db);
+  // `ai` is assigned below; the privacy check reads it only when asked, long after.
+  const settings = new SettingsService(db, () => ai.serviceKey?.() ?? 'anthropic');
   const parallel = config.maxParallel ?? DEFAULT_MAX_PARALLEL;
   const operations = new OperationRunner(db, overrides.log ?? console, parallel);
   operations.recoverInterrupted();

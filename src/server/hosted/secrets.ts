@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 /*
- * The hosted server's two secrets: the operator's Claude API key and a
+ * The hosted server's two secrets: the operator's AI service key and a
  * server secret that keys session-token hashes. Each comes from an
  * environment variable or, better, a file (Docker and Kubernetes secrets
  * mount as files): FOO_FILE=/run/secrets/foo.
@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs';
  */
 
 export interface HostedSecrets {
-  /** Read through a function so the value isn't sitting on a plain object that might be serialized. */
-  apiKey(): string;
+  /** Read through a function so the value isn't sitting on a plain object that might be serialized. Null only for a keyless service. */
+  apiKey(): string | null;
   serverSecret(): Buffer;
 }
 
@@ -40,15 +40,27 @@ export function loadServerSecret(env: NodeJS.ProcessEnv = process.env): Buffer {
   return Buffer.from(secret, 'utf8');
 }
 
-export function loadHostedSecrets(env: NodeJS.ProcessEnv = process.env, scrub = env === process.env): HostedSecrets {
-  const apiKey = read(env, ['PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY']);
-  if (!apiKey) {
-    throw new Error('Hosted mode needs the Claude API key: set ANTHROPIC_API_KEY_FILE (recommended) or ANTHROPIC_API_KEY.');
+/** Every variable that may hold a credential; all are removed from the environment once read. */
+const SECRET_VARS = ['PERFECT_SUIT_AI_API_KEY', 'PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'PERFECT_SUIT_SECRET'];
+
+export function loadHostedSecrets(
+  env: NodeJS.ProcessEnv = process.env,
+  scrub = env === process.env,
+  ai: { provider: 'anthropic-api' | 'openai-compatible'; keyless?: boolean } = { provider: 'anthropic-api' },
+): HostedSecrets {
+  const apiKey =
+    ai.provider === 'anthropic-api' ? read(env, ['PERFECT_SUIT_AI_API_KEY', 'PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY']) : read(env, ['PERFECT_SUIT_AI_API_KEY']);
+  if (!apiKey && !ai.keyless) {
+    throw new Error(
+      ai.provider === 'anthropic-api'
+        ? 'Hosted mode needs the Claude API key: set ANTHROPIC_API_KEY_FILE (recommended) or ANTHROPIC_API_KEY.'
+        : 'Hosted mode needs the AI service’s key: set PERFECT_SUIT_AI_API_KEY_FILE (recommended) or PERFECT_SUIT_AI_API_KEY. (PERFECT_SUIT_AI_KEYLESS=1 for a service that needs none.)',
+    );
   }
-  if (/\s/.test(apiKey)) throw new Error('The Claude API key contains whitespace; check the secret.');
+  if (apiKey && /\s/.test(apiKey)) throw new Error('The AI API key contains whitespace; check the secret.');
   const secretBytes = loadServerSecret(env);
   if (scrub) {
-    for (const name of ['PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY', 'PERFECT_SUIT_SECRET', 'ANTHROPIC_AUTH_TOKEN']) delete env[name];
+    for (const name of SECRET_VARS) delete env[name];
   }
   return {
     apiKey: () => apiKey,

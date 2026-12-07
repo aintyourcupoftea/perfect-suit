@@ -3,6 +3,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
 import type { ModelChoice } from '../../shared/common.ts';
 import { AiError } from './errors.ts';
+import { redactSecrets } from './redact.ts';
 import { Semaphore } from './semaphore.ts';
 import type { AiCallObserver, AiProvider, ProviderProblem, ProviderStatus, StructuredRequest, StructuredResponse } from './types.ts';
 
@@ -43,6 +44,8 @@ export interface AnthropicApiOptions {
   apiKey: () => string | null;
   /** Read on every call; null for the Anthropic API itself. */
   baseUrl?: () => string | null;
+  /** Other model IDs for some choices (a gateway's own names); the rest keep the defaults. */
+  models?: () => Partial<Record<ModelChoice, string | null>>;
   /** How many requests may be in flight at once across the whole server; further calls wait their turn. */
   maxConcurrent: number;
   observer?: AiCallObserver;
@@ -72,6 +75,10 @@ export class AnthropicApiProvider implements AiProvider {
     this.opts = opts;
     this.label = opts.label ?? 'Claude API (API key)';
     this.semaphore = new Semaphore(Math.max(1, opts.maxConcurrent));
+  }
+
+  private modelId(choice: ModelChoice): string {
+    return this.opts.models?.()[choice]?.trim() || API_MODEL_IDS[choice];
   }
 
   private baseUrl(): string {
@@ -125,7 +132,7 @@ export class AnthropicApiProvider implements AiProvider {
     }
     try {
       // Reading a model's details costs nothing and proves the key and address work.
-      await this.sdk().models.retrieve(API_MODEL_IDS.sonnet, {}, { timeout: 15_000, maxRetries: 0 });
+      await this.sdk().models.retrieve(this.modelId('sonnet'), {}, { timeout: 15_000, maxRetries: 0 });
       const value = { ...base, loggedIn: true, ready: true };
       this.cached = { value, at: Date.now(), key: cacheKey };
       return value;
@@ -148,7 +155,7 @@ export class AnthropicApiProvider implements AiProvider {
     if (this.shuttingDown) throw new AiError('AI_CANCELLED', { message: 'Perfect Suit is shutting down.' });
     if (req.prompt.length + req.system.length > MAX_PROMPT_CHARS) throw new AiError('AI_INPUT_TOO_LARGE');
     const started = Date.now();
-    const modelId = API_MODEL_IDS[req.model];
+    const modelId = this.modelId(req.model);
     let attempts = 0;
     let model: string | null = null;
     let inputTokens = 0;
@@ -214,7 +221,7 @@ export class AnthropicApiProvider implements AiProvider {
       // A request the API refused for a reason the app can't name (a schema it won't accept, a parameter it dropped) must be visible to whoever runs it.
       if (mapped.code === 'AI_FAILED' && err instanceof Anthropic.APIError) {
         const body = err.error as { error?: { type?: string; message?: string } } | undefined;
-        this.opts.log?.warn(`Claude API refused ${req.task} (${modelId}): HTTP ${err.status ?? '—'} ${body?.error?.type ?? ''} ${(body?.error?.message ?? err.message).slice(0, 500)}`);
+        this.opts.log?.warn(`Claude API refused ${req.task} (${modelId}): HTTP ${err.status ?? '—'} ${body?.error?.type ?? ''} ${redactSecrets(body?.error?.message ?? err.message, [this.opts.apiKey()]).slice(0, 500)}`);
       }
       observe(false, mapped.code);
       throw mapped;

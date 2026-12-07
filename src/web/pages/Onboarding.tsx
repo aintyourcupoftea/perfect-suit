@@ -6,6 +6,7 @@ import { BrandMark } from '../components/marks.tsx';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ErrorNotice, Notice, OperationProgress } from '../components/ui.tsx';
 import { api, upload, type OperationView, type ProfileVersionView, type SystemStatus } from '../lib/api.ts';
+import { serviceName } from '../lib/ai-names.ts';
 import { qk, useOperation } from '../lib/hooks.ts';
 
 type UploadResult = { version: ProfileVersionView; reused: boolean; operation: OperationView | null };
@@ -85,9 +86,14 @@ export function Onboarding({ status }: { status: SystemStatus }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [opId, setOpId] = useState<string | null>(null);
+  // Accepted before, for another AI service: this is a change to agree to, not a first visit.
+  const changed = !status.privacy.acknowledged && status.privacy.acknowledgedAt !== null;
   const ack = useMutation({
     mutationFn: () => api('POST', '/api/privacy/acknowledge'),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.status }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.status });
+      if (changed && status.profile.hasProfile) nav('/', { replace: true });
+    },
   });
   const op = useOperation(opId);
   const finished = op.data && !['queued', 'running'].includes(op.data.status);
@@ -113,26 +119,35 @@ export function Onboarding({ status }: { status: SystemStatus }) {
         </div>
         {step === 1 && (
           <div className="stack-lg reveal">
-            <header>
-              <h1 style={{ fontSize: 'clamp(36px, 5vw, 56px)' }}>A suit made for one job at a time.</h1>
-              <p className="lead" style={{ marginTop: 'var(--s-4)' }}>
-                You bring a role you want. Perfect Suit measures how well your real experience fits it, asks about anything unclear, and — when the fit is within
-                reach — tailors a resume and cover letter that tell your true story at its strongest. When it isn’t, you get a plan to close the gap.
-              </p>
-            </header>
+            {changed ? (
+              <header>
+                <h1 style={{ fontSize: 'clamp(32px, 4.5vw, 48px)' }}>Your AI service has changed.</h1>
+                <p className="lead" style={{ marginTop: 'var(--s-4)' }}>
+                  Perfect Suit now sends its AI requests to {serviceName(status.ai)}. Read what that means for your resume before you go on.
+                </p>
+              </header>
+            ) : (
+              <header>
+                <h1 style={{ fontSize: 'clamp(36px, 5vw, 56px)' }}>A suit made for one job at a time.</h1>
+                <p className="lead" style={{ marginTop: 'var(--s-4)' }}>
+                  You bring a role you want. Perfect Suit measures how well your real experience fits it, asks about anything unclear, and — when the fit is within
+                  reach — tailors a resume and cover letter that tell your true story at its strongest. When it isn’t, you get a plan to close the gap.
+                </p>
+              </header>
+            )}
             <section className="section">
-              <h2 style={{ marginBottom: 'var(--s-5)' }}>Before we start: your data</h2>
+              <h2 style={{ marginBottom: 'var(--s-5)' }}>{changed ? 'Where your data goes now' : 'Before we start: your data'}</h2>
               <PrivacyNotice />
             </section>
             {!status.ai.ready && (
-              <Notice tone="warn" title={status.ai.problems[0]?.message ?? 'Claude is not ready yet.'}>
+              <Notice tone="warn" title={status.ai.problems[0]?.message ?? 'The AI connection is not ready yet.'}>
                 {status.ai.problems[0]?.action} You can continue now and fix this before your first analysis.
               </Notice>
             )}
             {ack.error && <ErrorNotice error={ack.error} />}
             <div className="row">
               <button className="btn btn-primary btn-lg" onClick={() => ack.mutate()} disabled={ack.isPending}>
-                I understand — let’s begin
+                {changed ? 'I understand — continue' : 'I understand — let’s begin'}
               </button>
             </div>
           </div>

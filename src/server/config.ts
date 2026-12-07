@@ -1,5 +1,6 @@
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
+import { checkBaseUrl } from './ai/base-url.ts';
 
 export const APP_NAME = 'Perfect Suit';
 export const APP_VERSION = '1.0.0';
@@ -16,6 +17,20 @@ export const MAX_PARALLEL_LIMIT = 8;
  */
 export type AppMode = 'local' | 'hosted';
 
+/** Which AI service a hosted server uses, set by the operator. Its key is a secret, loaded separately. */
+export interface HostedAiConfig {
+  provider: 'anthropic-api' | 'openai-compatible';
+  /** Required for an OpenAI-compatible service; for the Claude API, another Anthropic-compatible address or null. */
+  baseUrl: string | null;
+  /** The model for each choice. Required (balanced) for an OpenAI-compatible service; for Claude, overrides of the defaults. */
+  models: { sonnet: string | null; opus: string | null; haiku: string | null };
+  /** Shown to people in the privacy notice and status ("OpenAI", "OpenRouter"…); derived from the address when null. */
+  serviceName: string | null;
+  reasoningEffort: boolean;
+  /** The service needs no key (a model server on a private network). */
+  keyless: boolean;
+}
+
 export interface HostedConfig {
   /** The address people use, e.g. https://suit.example.com. Requests for any other host or origin are refused. */
   publicOrigin: string;
@@ -30,6 +45,7 @@ export interface HostedConfig {
   maxUsers: number;
   /** Days a sign-in lasts without use; a sign-in never lasts longer than 30 days. */
   sessionDays: number;
+  ai: HostedAiConfig;
 }
 
 export interface AppConfig {
@@ -135,7 +151,46 @@ export function loadHostedConfig(env: NodeJS.ProcessEnv): HostedConfig {
     perUserParallel: parseIntIn('PERFECT_SUIT_USER_PARALLEL', env.PERFECT_SUIT_USER_PARALLEL, 2, 1, MAX_PARALLEL_LIMIT),
     maxUsers: parseIntIn('PERFECT_SUIT_MAX_USERS', env.PERFECT_SUIT_MAX_USERS, 1000, 1, 10_000_000),
     sessionDays: parseIntIn('PERFECT_SUIT_SESSION_DAYS', env.PERFECT_SUIT_SESSION_DAYS, 14, 1, 30),
+    ai: loadHostedAiConfig(env),
   };
+}
+
+const MODEL_NAME = /^[\w.:/@+-]{1,200}$/;
+
+export function loadHostedAiConfig(env: NodeJS.ProcessEnv): HostedAiConfig {
+  const provider = env.PERFECT_SUIT_AI_PROVIDER?.trim() || 'anthropic-api';
+  if (provider !== 'anthropic-api' && provider !== 'openai-compatible') {
+    throw new Error(`PERFECT_SUIT_AI_PROVIDER must be anthropic-api or openai-compatible in hosted mode (got "${provider}"). Claude Code can't serve other people.`);
+  }
+  const flag = (name: string): boolean => {
+    const v = env[name]?.trim().toLowerCase();
+    if (!v || v === '0' || v === 'false') return false;
+    if (v === '1' || v === 'true') return true;
+    throw new Error(`${name} must be 1 or 0 (got "${env[name]}")`);
+  };
+  const model = (name: string): string | null => {
+    const v = env[name]?.trim();
+    if (!v) return null;
+    if (!MODEL_NAME.test(v)) throw new Error(`${name} is not a model name: "${v}"`);
+    return v;
+  };
+  const rawUrl = env.PERFECT_SUIT_AI_BASE_URL?.trim() || null;
+  let baseUrl: string | null = null;
+  if (rawUrl) {
+    try {
+      baseUrl = checkBaseUrl(rawUrl, { allowHttp: flag('PERFECT_SUIT_AI_ALLOW_HTTP') });
+    } catch (err) {
+      throw new Error(`PERFECT_SUIT_AI_BASE_URL: ${(err as Error).message} Set PERFECT_SUIT_AI_ALLOW_HTTP=1 only for a model server on a private network.`);
+    }
+  }
+  const models = { sonnet: model('PERFECT_SUIT_AI_MODEL'), opus: model('PERFECT_SUIT_AI_MODEL_THOROUGH'), haiku: model('PERFECT_SUIT_AI_MODEL_FAST') };
+  if (provider === 'openai-compatible') {
+    if (!baseUrl) throw new Error('PERFECT_SUIT_AI_BASE_URL is required for an OpenAI-compatible service (for example https://api.openai.com/v1 or https://openrouter.ai/api/v1).');
+    if (!models.sonnet) throw new Error('PERFECT_SUIT_AI_MODEL is required for an OpenAI-compatible service: the model to use (PERFECT_SUIT_AI_MODEL_THOROUGH and _FAST are optional).');
+  }
+  const serviceName = env.PERFECT_SUIT_AI_SERVICE_NAME?.trim() || null;
+  if (serviceName && serviceName.length > 60) throw new Error('PERFECT_SUIT_AI_SERVICE_NAME is longer than 60 characters.');
+  return { provider, baseUrl, models, serviceName, reasoningEffort: flag('PERFECT_SUIT_AI_REASONING_EFFORT'), keyless: flag('PERFECT_SUIT_AI_KEYLESS') };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {

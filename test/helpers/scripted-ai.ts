@@ -30,9 +30,15 @@ export class ScriptedAi implements AiProvider {
   private overrides = new Map<AiTask, unknown | ((req: StructuredRequest<unknown>) => unknown)>();
   private failures = new Map<AiTask, AiErrorCode>();
   delayMs = 0;
+  /** Who requests go to, for the privacy notice; tests change it to switch services. */
+  service = 'anthropic';
   /** Calls being answered right now, and the most there have been at once. */
   inFlight = 0;
   peak = 0;
+
+  serviceKey(): string {
+    return this.service;
+  }
 
   respond(task: AiTask, value: unknown | ((req: StructuredRequest<unknown>) => unknown)): this {
     this.overrides.set(task, value);

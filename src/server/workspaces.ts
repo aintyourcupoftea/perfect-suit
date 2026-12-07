@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import { firstName } from '../shared/names.ts';
 import { AnthropicApiProvider } from './ai/anthropic-api.ts';
+import { OpenAiCompatibleProvider } from './ai/openai-compatible.ts';
 import { ClaudeCliProvider } from './ai/claude-cli.ts';
 import { AiConnectionStore, SwitchableProvider } from './ai/connection.ts';
 import { locateClaude } from './ai/locate.ts';
@@ -70,6 +71,8 @@ export class Workspaces {
   private readonly launch: ContextOverrides['launch'];
   /** The chosen AI connection (Claude Code or the Claude API); null when a test supplies its own provider. */
   readonly connection: AiConnectionStore | null;
+  /** The OpenAI-compatible connection, for listing the service's models in Settings. */
+  readonly openaiCompatible: OpenAiCompatibleProvider | null;
 
   constructor(config: AppConfig, overrides: Omit<ContextOverrides, 'shared'> = {}) {
     this.config = config;
@@ -86,10 +89,22 @@ export class Workspaces {
     const maxConcurrent = (config.maxParallel ?? DEFAULT_MAX_PARALLEL) + 1;
     if (overrides.ai) {
       this.connection = null;
+      this.openaiCompatible = null;
       this.ai = overrides.ai({ observer, sandboxDir: rootPaths.claudeSandbox });
     } else {
       const connection = new AiConnectionStore(this.root);
       this.connection = connection;
+      const openaiCompatible = new OpenAiCompatibleProvider({
+        apiKey: connection.openai.apiKey,
+        baseUrl: connection.openai.baseUrl,
+        models: connection.openai.models,
+        serviceName: connection.openai.name,
+        reasoningEffort: connection.openai.reasoningEffort,
+        maxConcurrent,
+        observer,
+        log: this.log,
+      });
+      this.openaiCompatible = openaiCompatible;
       this.ai = new SwitchableProvider(
         {
           'claude-code': new ClaudeCliProvider({
@@ -100,6 +115,7 @@ export class Workspaces {
             observer,
           }),
           'anthropic-api': new AnthropicApiProvider({ apiKey: () => connection.apiKey(), baseUrl: () => connection.baseUrl(), maxConcurrent, observer, log: this.log }),
+          'openai-compatible': openaiCompatible,
         },
         () => connection.provider,
       );

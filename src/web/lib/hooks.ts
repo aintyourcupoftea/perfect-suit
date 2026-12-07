@@ -24,6 +24,7 @@ export const qk = {
   session: ['session'] as const,
   status: ['status'] as const,
   connection: ['ai-connection'] as const,
+  aiModels: ['ai-models'] as const,
   settings: ['settings'] as const,
   profile: ['profile'] as const,
   fittings: ['fittings'] as const,

@@ -6,6 +6,7 @@ import { loadConfig } from '../../src/server/config.ts';
 import { buildHostedApp } from '../../src/server/http/app.ts';
 import { HostedRuntime } from '../../src/server/hosted/runtime.ts';
 import { loadHostedSecrets } from '../../src/server/hosted/secrets.ts';
+import type { AiProvider } from '../../src/server/ai/types.ts';
 import { ScriptedAi } from './scripted-ai.ts';
 
 export const PUBLIC = 'https://suit.example.test';
@@ -33,7 +34,7 @@ export interface HostedTestApp {
   close(): Promise<void>;
 }
 
-export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai?: ScriptedAi } = {}): Promise<HostedTestApp> {
+export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai?: ScriptedAi; provider?: AiProvider } = {}): Promise<HostedTestApp> {
   const dataDir = mkdtempSync(join(tmpdir(), 'perfect-suit-hosted-'));
   const config = loadConfig({
     PERFECT_SUIT_MODE: 'hosted',
@@ -46,7 +47,7 @@ export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai
   const secrets = loadHostedSecrets({ ANTHROPIC_API_KEY: API_KEY, PERFECT_SUIT_SECRET: SECRET } as NodeJS.ProcessEnv);
   const ai = opts.ai ?? new ScriptedAi();
   const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {} } as Console;
-  const runtime = new HostedRuntime(config, secrets, { ai, log: quiet });
+  const runtime = new HostedRuntime(config, secrets, { ai: opts.provider ?? ai, log: quiet });
   const routes: Array<{ method: string; url: string }> = [];
   const app = await buildHostedApp(runtime, { logger: false, collectRoutes: routes });
   const bodies: string[] = [];

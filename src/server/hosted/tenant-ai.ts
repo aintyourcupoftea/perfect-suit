@@ -12,15 +12,14 @@ const unavailable = (): AiError =>
   new AiError('AI_FAILED', { message: 'The AI service is unavailable right now.', action: 'Try again later. Nothing you entered was lost.' });
 
 /**
- * One person's view of the server's Claude API connection: it counts their
+ * One person's view of the server's AI connection: it counts their
  * requests against a daily allowance, keeps them to a few at once so one
  * person can't take every slot, records diagnostics in their own database,
  * and hides problems with the operator's API account behind a plain
  * "unavailable".
  */
 export class TenantAi implements AiProvider {
-  readonly id = 'claude';
-  readonly label = 'Claude';
+  readonly id = 'hosted';
   private readonly inner: AiProvider;
   private readonly accounts: AccountStore;
   private readonly userId: string;
@@ -36,6 +35,14 @@ export class TenantAi implements AiProvider {
     this.dailyLimit = opts.dailyLimit;
     this.slots = new Semaphore(opts.parallel);
     this.log = opts.log;
+  }
+
+  get label(): string {
+    return this.inner.label;
+  }
+
+  serviceKey(): string {
+    return this.inner.serviceKey?.() ?? 'anthropic';
   }
 
   /** The person's database, for diagnostics; set once their context is open. */
@@ -58,6 +65,8 @@ export class TenantAi implements AiProvider {
       ready: s.ready,
       problems: s.ready ? [] : [{ code: 'AI_UNAVAILABLE', message: 'The AI service is unavailable right now.', action: 'Try again later.' }],
       checkedAt: s.checkedAt,
+      service: s.service ?? 'Claude',
+      models: s.models ?? null,
     };
   }
 
@@ -98,7 +107,7 @@ export class TenantAi implements AiProvider {
     } catch (err) {
       let out = err instanceof AiError ? err : new AiError('AI_FAILED', { cause: err });
       if (OPERATOR_PROBLEMS.has(out.code)) {
-        this.log.warn(`Claude API problem for the operator to fix: ${out.code}`);
+        this.log.warn(`AI service problem for the operator to fix: ${out.code} (${out.message})`);
         out = unavailable();
       } else if (out.code === 'AI_FAILED') {
         // Its default advice is about Claude Code on the person's own computer; here only "try again" is theirs to do.

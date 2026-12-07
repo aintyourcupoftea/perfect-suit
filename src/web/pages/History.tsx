@@ -6,6 +6,7 @@ import { MeasureStrip } from '../components/marks.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, PageHead } from '../components/ui.tsx';
 import { api, type ApplicationSummary } from '../lib/api.ts';
 import { fmtDate, revealLabel, suitNumber } from '../lib/format.ts';
+import { retentionNote } from '../lib/ai-names.ts';
 import { useApplications, useStatus } from '../lib/hooks.ts';
 
 export function History() {
@@ -149,7 +150,10 @@ export function History() {
       </ConfirmDialog>
       <ConfirmDialog open={clearing} title="Clear your whole history?" confirmLabel="Clear history" requireText="clear history" busy={clear.isPending} onClose={() => setClearing(false)} onConfirm={() => clear.mutate()}>
         <p>All {list.length} suits, their stored PDF and Word files, and the job analyses behind them are permanently deleted from Perfect Suit. Your profile is kept, and so are the copies you saved to suit folders.</p>
-        <p className="small">Copies Anthropic may hold from earlier AI requests follow your Claude account’s retention settings, and Time Machine backups keep their own copies.</p>
+        <p className="small">
+          {retentionNote(status.data?.ai, status.data?.mode === 'hosted')}
+          {status.data?.mode !== 'hosted' && ' Time Machine backups keep their own copies.'}
+        </p>
       </ConfirmDialog>
     </div>
   );

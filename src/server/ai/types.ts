@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { EffortChoice, ModelChoice } from '../../shared/common.ts';
+export type { ModelChoice };
 
 export type AiTask =
   | 'self-test'
@@ -61,6 +62,10 @@ export interface ProviderStatus {
   ready: boolean;
   problems: ProviderProblem[];
   checkedAt: string;
+  /** Short name of the service the AI parts go to ("Claude", "OpenAI", "OpenRouter"…). Absent means Claude. */
+  service?: string;
+  /** The model behind each choice, when it isn't Claude's Sonnet, Opus and Haiku. */
+  models?: Record<ModelChoice, string> | null;
 }
 
 export interface AiProvider {
@@ -70,6 +75,11 @@ export interface AiProvider {
   generate<T>(req: StructuredRequest<T>): Promise<StructuredResponse<T>>;
   /** Stop all in-flight work (used on shutdown). */
   shutdown(): Promise<void>;
+  /**
+   * Who receives what is sent, for the privacy notice: a person's acceptance
+   * holds only for the service they accepted it for. Absent means Anthropic.
+   */
+  serviceKey?(): string;
 }
 
 /** Observer for diagnostics; receives metadata only, never prompt or output content. */

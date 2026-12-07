@@ -1,20 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, KeyRound, Loader2, LogOut, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { EffortChoice, ModelChoice } from '../../shared/common.ts';
+import type { EffortChoice } from '../../shared/common.ts';
 import type { TemplateId } from '../../shared/documents.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
 import { api, type AppSettings, type ConnectionView, type DownloadCandidate, type ProviderStatus, type SystemStatus } from '../lib/api.ts';
+import { modelChoices, retentionNote, serviceName } from '../lib/ai-names.ts';
 import { fmtDate, fmtDateTime, pluralize, revealLabel } from '../lib/format.ts';
 import { qk, useFittings, useSettings, useStatus } from '../lib/hooks.ts';
 
-const MODELS: Array<{ id: ModelChoice; name: string; note: string }> = [
-  { id: 'sonnet', name: 'Sonnet', note: 'Balanced quality and speed. Recommended for everyday use.' },
-  { id: 'opus', name: 'Opus', note: 'Most thorough reading and writing; slower, and uses more allowance (or costs more on an API key).' },
-  { id: 'haiku', name: 'Haiku', note: 'Fastest and lightest; less nuanced documents.' },
-];
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -27,97 +23,257 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** Local only: Claude Code on this computer, or the Claude API with a key. The key is sent once and never shown again. */
+type ConnectionPatch = {
+  provider?: ConnectionView['provider'];
+  anthropic?: { apiKey?: string | null; baseUrl?: string | null };
+  openai?: { apiKey?: string | null; baseUrl?: string | null; models?: Partial<ConnectionView['openai']['models']>; reasoningEffort?: boolean; name?: string | null };
+};
+
+/** Well-known OpenAI-compatible services; any other address works too. */
+const PRESETS: Array<{ name: string; url: string; key: boolean }> = [
+  { name: 'OpenAI', url: 'https://api.openai.com/v1', key: true },
+  { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', key: true },
+  { name: 'Groq', url: 'https://api.groq.com/openai/v1', key: true },
+  { name: 'DeepSeek', url: 'https://api.deepseek.com/v1', key: true },
+  { name: 'Mistral', url: 'https://api.mistral.ai/v1', key: true },
+  { name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: true },
+  { name: 'Ollama on this computer', url: 'http://localhost:11434/v1', key: false },
+  { name: 'LM Studio on this computer', url: 'http://localhost:1234/v1', key: false },
+];
+
+/** Local only: Claude Code, the Claude API, or any OpenAI-compatible service. Keys are sent once and never shown again. */
 function AiConnection({ ai }: { ai: ProviderStatus }) {
   const qc = useQueryClient();
   const conn = useQuery({ queryKey: qk.connection, queryFn: () => api<ConnectionView>('GET', '/api/system/ai/connection') });
-  const [key, setKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState<string | null>(null);
   const change = useMutation({
-    mutationFn: (patch: { provider?: ConnectionView['provider']; apiKey?: string | null; baseUrl?: string | null }) =>
-      api<{ connection: ConnectionView; status: ProviderStatus }>('PUT', '/api/system/ai/connection', patch),
+    mutationFn: (patch: ConnectionPatch) => api<{ connection: ConnectionView; status: ProviderStatus }>('PUT', '/api/system/ai/connection', patch),
     onSuccess: (res) => {
       qc.setQueryData(qk.connection, res.connection);
-      setKey('');
-      setBaseUrl(null);
       void qc.invalidateQueries({ queryKey: qk.status });
+      void qc.invalidateQueries({ queryKey: qk.aiModels });
     },
   });
   const c = conn.data;
   if (!c) return conn.error ? <ErrorNotice error={conn.error} /> : <LoadingBlock />;
-  const api_ = c.provider === 'anthropic-api';
+  const choose = (provider: ConnectionView['provider']) => () => change.mutate({ provider });
   return (
     <>
       <div className="stack-sm" role="radiogroup" aria-label="AI connection">
         <label className="check">
-          <input type="radio" name="ai-connection" checked={!api_} disabled={change.isPending} onChange={() => change.mutate({ provider: 'claude-code' })} />
+          <input type="radio" name="ai-connection" checked={c.provider === 'claude-code'} disabled={change.isPending} onChange={choose('claude-code')} />
           <span>
             <strong>Claude Code</strong> <span className="muted small">— your own installation and Claude subscription. Included in your plan’s allowance.</span>
           </span>
         </label>
         <label className="check">
-          <input type="radio" name="ai-connection" checked={api_} disabled={change.isPending} onChange={() => change.mutate({ provider: 'anthropic-api' })} />
+          <input type="radio" name="ai-connection" checked={c.provider === 'anthropic-api'} disabled={change.isPending} onChange={choose('anthropic-api')} />
           <span>
             <strong>Claude API</strong> <span className="muted small">— an API key from platform.claude.com. Billed per token to that account.</span>
           </span>
         </label>
+        <label className="check">
+          <input type="radio" name="ai-connection" checked={c.provider === 'openai-compatible'} disabled={change.isPending} onChange={choose('openai-compatible')} />
+          <span>
+            <strong>Another AI service</strong>{' '}
+            <span className="muted small">— OpenAI, OpenRouter, Groq, Gemini, a model on this computer, or any service that speaks OpenAI’s format. Billed by that service.</span>
+          </span>
+        </label>
       </div>
       {change.error && <ErrorNotice error={change.error} />}
-      {api_ && (
-        <form
-          className="stack-sm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (key.trim()) change.mutate({ apiKey: key.trim() });
-          }}
-        >
-          <div className="field" style={{ maxWidth: 480 }}>
-            <label htmlFor="api-key">API key</label>
-            <input
-              id="api-key"
-              className="input"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={c.hasKey ? `Saved key ending in ${c.keyHint}${c.keySource === 'environment' ? ' (from the environment)' : ''}` : 'sk-ant-…'}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-            <p className="xs faint">Kept only on this computer, in Perfect Suit’s private data folder. It is never shown again, only its last four characters.</p>
-          </div>
-          <div className="row">
-            <button className="btn btn-sm btn-primary" type="submit" disabled={!key.trim() || change.isPending}>
-              {change.isPending ? <Loader2 className="icon-sm spin" /> : <KeyRound className="icon-sm" />} {c.hasKey ? 'Replace key' : 'Save key'}
-            </button>
-            {c.keySource === 'settings' && (
-              <button className="btn btn-sm btn-quiet" type="button" disabled={change.isPending} onClick={() => change.mutate({ apiKey: null })}>
-                Remove saved key
-              </button>
-            )}
-          </div>
-          <details>
-            <summary className="small muted" style={{ cursor: 'pointer' }}>
-              Use another address (a gateway or proxy)
-            </summary>
-            <div className="field" style={{ maxWidth: 480, marginTop: 'var(--s-3)' }}>
-              <label htmlFor="base-url">Anthropic-compatible address</label>
-              <input id="base-url" className="input" spellCheck={false} placeholder="https://api.anthropic.com" value={baseUrl ?? c.baseUrl ?? ''} onChange={(e) => setBaseUrl(e.target.value)} />
-            </div>
-            <div className="row" style={{ marginTop: 'var(--s-2)' }}>
-              <button className="btn btn-sm" type="button" disabled={baseUrl === null || change.isPending} onClick={() => change.mutate({ baseUrl: baseUrl?.trim() ? baseUrl.trim() : null })}>
-                Use this address
-              </button>
-              {c.baseUrl && (
-                <button className="btn btn-sm btn-quiet" type="button" onClick={() => change.mutate({ baseUrl: null })}>
-                  Back to api.anthropic.com
-                </button>
-              )}
-            </div>
-          </details>
-        </form>
-      )}
+      {c.provider === 'anthropic-api' && <ClaudeKey c={c} busy={change.isPending} save={(p) => change.mutate({ anthropic: p })} />}
+      {c.provider === 'openai-compatible' && <OtherService key={JSON.stringify(c.openai)} c={c} busy={change.isPending} save={(p) => change.mutate({ openai: p })} />}
       <Connection ai={ai} />
     </>
+  );
+}
+
+function KeyField({ id, view, placeholder, value, onChange }: { id: string; view: ConnectionView['anthropic']; placeholder: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="field" style={{ maxWidth: 480 }}>
+      <label htmlFor={id}>API key</label>
+      <input
+        id={id}
+        className="input"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={view.hasKey ? `Saved key ending in ${view.keyHint}${view.keySource === 'environment' ? ' (from the environment)' : ''}` : placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="xs faint">Kept only on this computer, in Perfect Suit’s private data folder. It is never shown again, only its last four characters.</p>
+    </div>
+  );
+}
+
+function ClaudeKey({ c, busy, save }: { c: ConnectionView; busy: boolean; save: (p: NonNullable<ConnectionPatch['anthropic']>) => void }) {
+  const [key, setKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState<string | null>(null);
+  const v = c.anthropic;
+  return (
+    <form
+      className="stack-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (key.trim()) {
+          save({ apiKey: key.trim() });
+          setKey('');
+        }
+      }}
+    >
+      <KeyField id="api-key" view={v} placeholder="sk-ant-…" value={key} onChange={setKey} />
+      <div className="row">
+        <button className="btn btn-sm btn-primary" type="submit" disabled={!key.trim() || busy}>
+          {busy ? <Loader2 className="icon-sm spin" /> : <KeyRound className="icon-sm" />} {v.hasKey ? 'Replace key' : 'Save key'}
+        </button>
+        {v.keySource === 'settings' && (
+          <button className="btn btn-sm btn-quiet" type="button" disabled={busy} onClick={() => save({ apiKey: null })}>
+            Remove saved key
+          </button>
+        )}
+      </div>
+      <details>
+        <summary className="small muted" style={{ cursor: 'pointer' }}>
+          Use another address (a gateway or proxy)
+        </summary>
+        <div className="field" style={{ maxWidth: 480, marginTop: 'var(--s-3)' }}>
+          <label htmlFor="base-url">Anthropic-compatible address</label>
+          <input id="base-url" className="input" spellCheck={false} placeholder="https://api.anthropic.com" value={baseUrl ?? v.baseUrl ?? ''} onChange={(e) => setBaseUrl(e.target.value)} />
+        </div>
+        <div className="row" style={{ marginTop: 'var(--s-2)' }}>
+          <button
+            className="btn btn-sm"
+            type="button"
+            disabled={baseUrl === null || busy}
+            onClick={() => {
+              save({ baseUrl: baseUrl?.trim() ? baseUrl.trim() : null });
+              setBaseUrl(null);
+            }}
+          >
+            Use this address
+          </button>
+          {v.baseUrl && (
+            <button className="btn btn-sm btn-quiet" type="button" onClick={() => save({ baseUrl: null })}>
+              Back to api.anthropic.com
+            </button>
+          )}
+        </div>
+      </details>
+    </form>
+  );
+}
+
+const SLOTS: Array<{ key: keyof ConnectionView['openai']['models']; label: string; hint: string }> = [
+  { key: 'balanced', label: 'Model', hint: 'Used for everything unless you choose others below.' },
+  { key: 'thorough', label: 'Thorough model (optional)', hint: 'For “Thorough” in AI model below, and the deeper resume reading.' },
+  { key: 'fast', label: 'Fast model (optional)', hint: 'For “Fast” in AI model below.' },
+];
+
+/** An OpenAI-compatible service: its address, key and models, saved together. */
+function OtherService({ c, busy, save }: { c: ConnectionView; busy: boolean; save: (p: NonNullable<ConnectionPatch['openai']>) => void }) {
+  const v = c.openai;
+  const [baseUrl, setBaseUrl] = useState(v.baseUrl ?? '');
+  const [key, setKey] = useState('');
+  const [models, setModels] = useState(v.models);
+  const [effort, setEffort] = useState(v.reasoningEffort);
+  const [name, setName] = useState(v.name ?? '');
+  const preset = PRESETS.find((p) => p.url === baseUrl.trim().replace(/\/+$/, ''));
+  const listed = useQuery({
+    queryKey: [...qk.aiModels, v.baseUrl, v.keyHint],
+    queryFn: () => api<{ models: string[] }>('GET', '/api/system/ai/models'),
+    enabled: !!v.baseUrl,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  const changed =
+    key.trim() !== '' ||
+    baseUrl.trim() !== (v.baseUrl ?? '') ||
+    effort !== v.reasoningEffort ||
+    name.trim() !== (v.name ?? '') ||
+    SLOTS.some((s) => (models[s.key] ?? '') !== (v.models[s.key] ?? ''));
+  const keyless = preset ? !preset.key : false;
+  return (
+    <form
+      className="stack-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({
+          baseUrl: baseUrl.trim() || null,
+          ...(key.trim() ? { apiKey: key.trim() } : {}),
+          models: { balanced: models.balanced?.trim() || null, thorough: models.thorough?.trim() || null, fast: models.fast?.trim() || null },
+          reasoningEffort: effort,
+          name: name.trim() || null,
+        });
+      }}
+    >
+      <div className="field" style={{ maxWidth: 480 }}>
+        <label htmlFor="service">Service</label>
+        <select id="service" className="select" value={preset?.url ?? ''} onChange={(e) => setBaseUrl(e.target.value)}>
+          {PRESETS.map((p) => (
+            <option key={p.url} value={p.url}>
+              {p.name}
+            </option>
+          ))}
+          <option value="">Another address…</option>
+        </select>
+      </div>
+      <div className="field" style={{ maxWidth: 480 }}>
+        <label htmlFor="service-url">Address</label>
+        <input id="service-url" className="input" spellCheck={false} placeholder="https://…/v1" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+        <p className="xs faint">The part before /chat/completions. It usually ends in /v1. Plain http only for this computer or your own network.</p>
+      </div>
+      <KeyField id="service-key" view={v} placeholder={keyless ? 'Not needed for a model on this computer' : 'The service’s API key'} value={key} onChange={setKey} />
+      {v.keySource === 'settings' && (
+        <div className="row">
+          <button className="btn btn-sm btn-quiet" type="button" disabled={busy} onClick={() => save({ apiKey: null })}>
+            Remove saved key
+          </button>
+        </div>
+      )}
+      <datalist id="service-models">
+        {(listed.data?.models ?? []).map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+      {SLOTS.map((slot) => (
+        <div key={slot.key} className="field" style={{ maxWidth: 480 }}>
+          <label htmlFor={`model-${slot.key}`}>{slot.label}</label>
+          <input
+            id={`model-${slot.key}`}
+            className="input"
+            list="service-models"
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={slot.key === 'balanced' ? (listed.data?.models.length ? 'Choose or type a model name' : 'The model’s name, as the service writes it') : models.balanced || 'Same as the model above'}
+            value={models[slot.key] ?? ''}
+            onChange={(e) => setModels({ ...models, [slot.key]: e.target.value })}
+          />
+          <p className="xs faint">{slot.hint}</p>
+        </div>
+      ))}
+      {listed.data && listed.data.models.length > 0 && <p className="xs faint">{pluralize(listed.data.models.length, 'model')} offered by {v.service}: start typing to pick one.</p>}
+      <label className="check">
+        <input type="checkbox" checked={effort} onChange={(e) => setEffort(e.target.checked)} />
+        <span>
+          Send the effort setting <span className="muted small">— as “reasoning effort”, for reasoning models that accept it. If the service refuses it, it is left out.</span>
+        </span>
+      </label>
+      <details>
+        <summary className="small muted" style={{ cursor: 'pointer' }}>
+          Name shown in Perfect Suit
+        </summary>
+        <div className="field" style={{ maxWidth: 480, marginTop: 'var(--s-3)' }}>
+          <label htmlFor="service-name">Name</label>
+          <input id="service-name" className="input" placeholder={v.service} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+      </details>
+      <div className="row">
+        <button className="btn btn-sm btn-primary" type="submit" disabled={!changed || busy || !baseUrl.trim()}>
+          {busy && <Loader2 className="icon-sm spin" />} Save and check
+        </button>
+      </div>
+      <p className="xs faint">Perfect Suit’s instructions were written and tested with Claude. Other models can follow them less carefully, so read their suits closely.</p>
+    </form>
   );
 }
 
@@ -130,7 +286,18 @@ function Connection({ ai }: { ai: ProviderStatus }) {
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; model: string | null; durationMs: number; note: string }>('POST', '/api/system/ai/self-test') });
   return (
     <>
-      {ai.provider === 'anthropic-api' ? (
+      {ai.provider === 'openai-compatible' ? (
+        <dl className="kv">
+          <dt>Service</dt>
+          <dd>{ai.service}</dd>
+          <dt>Models</dt>
+          <dd>{ai.models ? [...new Set(Object.values(ai.models))].join(', ') : 'None chosen'}</dd>
+          <dt>Billing</dt>
+          <dd>{ai.paidUsage ? `By ${ai.service}, to the account that owns the key` : 'Nothing per request: the model runs on this computer'}</dd>
+          <dt>Last checked</dt>
+          <dd>{fmtDateTime(ai.checkedAt)}</dd>
+        </dl>
+      ) : ai.provider === 'anthropic-api' ? (
         <dl className="kv">
           <dt>Provider</dt>
           <dd>Claude API with your key</dd>
@@ -161,7 +328,7 @@ function Connection({ ai }: { ai: ProviderStatus }) {
         </Notice>
       ))}
       {test.data && (
-        <Notice tone="ok" title={`Claude answered in ${(test.data.durationMs / 1000).toFixed(1)}s using ${test.data.model ?? 'the selected model'}.`}>
+        <Notice tone="ok" title={`${serviceName(ai)} answered in ${(test.data.durationMs / 1000).toFixed(1)}s using ${test.data.model ?? 'the selected model'}.`}>
           “{test.data.note}”
         </Notice>
       )}
@@ -174,7 +341,7 @@ function Connection({ ai }: { ai: ProviderStatus }) {
           {test.isPending && <Loader2 className="icon-sm spin" />} Send a test request
         </button>
       </div>
-      {ai.provider !== 'anthropic-api' && (
+      {ai.provider === 'claude-code' && (
       <details>
         <summary className="small muted" style={{ cursor: 'pointer' }}>
           Troubleshooting
@@ -194,6 +361,23 @@ function Connection({ ai }: { ai: ProviderStatus }) {
       </details>
       )}
     </>
+  );
+}
+
+/** Accepting the notice for the service in use now, after a change of AI service. */
+function AcceptPrivacy({ service }: { service: string }) {
+  const qc = useQueryClient();
+  const ack = useMutation({ mutationFn: () => api('POST', '/api/privacy/acknowledge'), onSuccess: () => void qc.invalidateQueries({ queryKey: qk.status }) });
+  return (
+    <Notice tone="warn" title={`Not yet accepted for ${service}.`}>
+      AI features stay off until you have read the notice above for the service in use now.
+      <div className="row" style={{ marginTop: 'var(--s-3)' }}>
+        <button className="btn btn-sm btn-primary" onClick={() => ack.mutate()} disabled={ack.isPending}>
+          I understand
+        </button>
+      </div>
+      {ack.error && <ErrorNotice error={ack.error} />}
+    </Notice>
   );
 }
 
@@ -534,7 +718,7 @@ export function Settings() {
 
       <Row label="AI model">
         <div className="stack-sm" role="radiogroup" aria-label="Model">
-          {MODELS.map((m) => (
+          {modelChoices(status.data.ai).map((m) => (
             <label key={m.id} className="check">
               <input type="radio" name="model" checked={s.model === m.id} onChange={() => patch.mutate({ model: m.id })} />
               <span>
@@ -554,10 +738,10 @@ export function Settings() {
         <label className="check">
           <input type="checkbox" checked={s.deepProfileAnalysis} onChange={(e) => patch.mutate({ deepProfileAnalysis: e.target.checked })} />
           <span>
-            Use Opus for the one-time resume analysis <span className="muted small">— a more thorough first reading of a new resume version.</span>
+            Use {modelChoices(status.data.ai)[1]!.name} for the one-time resume analysis <span className="muted small">— a more thorough first reading of a new resume version.</span>
           </span>
         </label>
-        {!hosted && status.data.ai.provider !== 'anthropic-api' && <p className="xs faint">Models that need paid usage credits on your plan (such as Fable) are not offered.</p>}
+        {status.data.ai.provider === 'claude-code' && <p className="xs faint">Models that need paid usage credits on your plan (such as Fable) are not offered.</p>}
       </Row>
 
       <Row label="Documents">
@@ -596,10 +780,14 @@ export function Settings() {
 
       <Row label="Privacy">
         <PrivacyNotice />
-        <p className="xs faint">You accepted this notice on {fmtDateTime(status.data.privacy.acknowledgedAt)}.</p>
+        {status.data.privacy.acknowledged ? (
+          <p className="xs faint">You accepted this notice on {fmtDateTime(status.data.privacy.acknowledgedAt)}.</p>
+        ) : (
+          <AcceptPrivacy service={serviceName(status.data.ai)} />
+        )}
       </Row>
 
-      {!hosted && status.data.ai.provider !== 'anthropic-api' && (
+      {!hosted && status.data.ai.provider === 'claude-code' && (
       <Row label="Per-token billing">
         <label className="check">
           <input type="checkbox" checked={s.allowPaidUsage} onChange={(e) => patch.mutate({ allowPaidUsage: e.target.checked })} />
@@ -710,7 +898,10 @@ export function Settings() {
           {several ? 'This profile’s' : 'Your'} resumes, profile versions, job analyses, every suit and its stored files, settings and diagnostics are permanently erased from
           Perfect Suit.{several && ' The profile itself stays, empty, and other profiles are not touched.'}{hosted ? ' Your account stays, empty.' : ' Suits you saved to your suit folder are your own files and stay where they are.'}
         </p>
-        {!hosted && <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>}
+        <p className="small">
+          {retentionNote(status.data?.ai, hosted)}
+          {!hosted && ' Backups such as Time Machine keep their own copies.'}
+        </p>
       </ConfirmDialog>
     </div>
   );

@@ -16,7 +16,7 @@ It runs entirely on your own computer: a Mac, Windows or Linux. The only thing t
 | Node.js | **24 or newer** (`node --version`). Install the LTS version from [nodejs.org](https://nodejs.org) (all systems), `brew install node` (Mac) or `winget install OpenJS.NodeJS.LTS` (Windows). |
 | Claude Code | Installed and signed in with a Claude **Pro or Max** account. Check with `claude auth status`. On Windows the native installer is simplest (`irm https://claude.ai/install.ps1 \| iex` in PowerShell); Git for Windows is not needed. |
 
-No API key, database server, Docker or browser extension is needed. (If you'd rather use a Claude API key than Claude Code, choose **Claude API** in Settings → *AI connection*; see below.)
+No API key, database server, Docker or browser extension is needed. (If you'd rather use an API key — Claude's, OpenAI's, OpenRouter's — or a model on your own computer, choose it in Settings → *AI connection*; see below.)
 
 ## Install and start
 
@@ -84,9 +84,15 @@ The browser never talks to Claude and never runs commands. The server calls your
 - If you have enabled *usage credits* on your Claude account, use beyond your limits may be billed by Anthropic. Perfect Suit never switches to an API key on its own and refuses to run when Claude Code is signed in with a per-token account unless you explicitly allow it in Settings.
 - This design fits Anthropic’s documented allowance for a person using **their own, unmodified Claude Code with their own subscription** ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). To offer Perfect Suit to other people, use **hosted mode**, which runs on the Claude API with your API key (see “Hosted version” below).
 
-### Using a Claude API key instead
+### Using an API key or another AI service instead
 
-Settings → *AI connection* switches between **Claude Code** (the default) and **Claude API**. With the API, paste a key from [platform.claude.com](https://platform.claude.com). It is kept in the data folder (`ai-connection.json`, readable only by you) and never shown again, only its last four characters. You can also point the API at another Anthropic-compatible address, such as a company gateway. Requests are then billed per token to that key's account. Sonnet, Opus and Haiku map to `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-haiku-5-5`, with adaptive thinking and structured outputs. On Sonnet and Opus, a request Claude declines is retried server-side on a fallback model (Anthropic's `fallbacks: "default"`). An `ANTHROPIC_API_KEY` in your environment is offered as the key, but it is never used until you choose the Claude API yourself, so it can't switch you to per-token billing silently.
+Settings → *AI connection* offers three connections. Each keeps its own settings, so you can switch back and forth.
+
+- **Claude Code** (the default): your own installation and subscription, as described above.
+- **Claude API**: paste a key from [platform.claude.com](https://platform.claude.com). Requests are billed per token to that key's account. Sonnet, Opus and Haiku map to `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-haiku-5-5`, with adaptive thinking and structured outputs. On Sonnet and Opus, a request Claude declines is retried server-side on a fallback model (Anthropic's `fallbacks: "default"`). You can also point it at an Anthropic-compatible gateway.
+- **Another AI service**: anything that speaks OpenAI's Chat Completions format. That includes OpenAI (ChatGPT's models, with an API key), OpenRouter and other routers, Groq, DeepSeek, Mistral, Gemini's OpenAI-compatible endpoint, and models on your own computer through Ollama, LM Studio or vLLM. Pick the service (or type its address), add its key, and choose a model. You can optionally choose different models for *Thorough* and *Fast*, picked from the service's own list. The app adapts to what the service accepts, as described in [docs/HOSTING.md](docs/HOSTING.md#before-you-open-it-to-people). For Ollama, raise its context window to at least 32,000 tokens (`OLLAMA_CONTEXT_LENGTH=32768`): its default is much smaller, and it silently cuts long prompts. Perfect Suit's instructions were tested with Claude, so read suits from other models closely.
+
+Keys are kept in the data folder (`ai-connection.json`, readable only by you) and never shown again, only their last four characters. A key in your environment (`ANTHROPIC_API_KEY`, `PERFECT_SUIT_AI_API_KEY`) is offered as the key. It is never used until you choose that connection yourself, so nothing switches you to per-token billing silently. Choosing a service that sends your resume somewhere new shows the privacy notice again, for that service.
 
 ## Your data
 
@@ -130,7 +136,8 @@ Most settings live in the app (Settings): gap limit, model, effort, template, pa
 | `PERFECT_SUIT_LOG_LEVEL` | `info` | `debug`, `warn`, `error`, `silent` |
 | `PERFECT_SUIT_NO_OPEN` | — | `1` to not open a browser on start |
 | `PERFECT_SUIT_MAX_PARALLEL` | `4` | How many analyses, tailoring runs and panel reads run at once (1 to 8). `1` works through them one at a time, which is gentler on a small machine |
-| `PERFECT_SUIT_AI_PROVIDER` | `claude-code` | `anthropic-api` to start on the Claude API before anything is chosen in Settings |
+| `PERFECT_SUIT_AI_PROVIDER` | `claude-code` | `anthropic-api` or `openai-compatible` to start on that connection before anything is chosen in Settings |
+| `PERFECT_SUIT_AI_BASE_URL`, `PERFECT_SUIT_AI_API_KEY`, `PERFECT_SUIT_AI_MODEL` (`_THOROUGH`, `_FAST`) | — | Defaults for the *Another AI service* connection, used until Settings sets them |
 | `PERFECT_SUIT_MODE` | `local` | `hosted` serves many people; see [docs/HOSTING.md](docs/HOSTING.md) for its settings |
 
 ## Troubleshooting
@@ -193,4 +200,4 @@ assets/fonts/   Source Serif 4 and Source Sans 3 (SIL OFL) embedded in PDFs
 
 ## Hosted version
 
-`PERFECT_SUIT_MODE=hosted` turns the same code into a service other people sign in to. It has accounts (scrypt passwords, `HttpOnly`/`SameSite=Strict` session cookies), a separate database and folder per person, and the Claude API on your key, never Claude Code. Each account gets a daily AI allowance. Sign-in and costly requests are rate-limited, and only your public HTTPS origin is answered. Nothing that reaches into a computer's own folders exists in this mode. It refuses to start without its secrets. A Dockerfile is included. Setup, every setting, the security model and what stays your responsibility (privacy policy, backups, spend limits) are in **[docs/HOSTING.md](docs/HOSTING.md)**.
+`PERFECT_SUIT_MODE=hosted` turns the same code into a service other people sign in to. It has accounts (scrypt passwords, `HttpOnly`/`SameSite=Strict` session cookies), a separate database and folder per person, and the AI service you choose on your key: the Claude API or any OpenAI-compatible service, never Claude Code. Each account gets a daily AI allowance. Sign-in and costly requests are rate-limited, and only your public HTTPS origin is answered. Nothing that reaches into a computer's own folders exists in this mode. It refuses to start without its secrets. A Dockerfile is included. Setup, every setting, the security model and what stays your responsibility (privacy policy, backups, spend limits) are in **[docs/HOSTING.md](docs/HOSTING.md)**.

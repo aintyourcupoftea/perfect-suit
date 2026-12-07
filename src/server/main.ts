@@ -35,12 +35,12 @@ if (!hosted && (await alreadyRunning())) {
   process.exit(0);
 }
 
-// Hosted: accounts, a data folder per person, and the Claude API on the operator's key. It refuses to start without its secrets.
+// Hosted: accounts, a data folder per person, and the operator's AI service on the operator's key. It refuses to start without its secrets.
 let runtime: HostedRuntime | null = null;
 let workspaces: Workspaces | null = null;
 if (hosted) {
   try {
-    runtime = new HostedRuntime(config, loadHostedSecrets());
+    runtime = new HostedRuntime(config, loadHostedSecrets(process.env, true, config.hosted!.ai));
   } catch (err) {
     console.error(`Could not start in hosted mode: ${(err as Error).message}`);
     process.exit(1);
@@ -103,7 +103,7 @@ if (runtime) {
       publicOrigin: runtime.hosted.publicOrigin,
       listen: `${config.host}:${config.port}`,
       signup: runtime.hosted.signup,
-      claudeApi: status.ready ? 'ready' : `not ready (${status.problems.map((p) => p.code).join(', ') || 'unknown'})`,
+      ai: `${status.service ?? 'Claude'}${status.models ? ` (${status.models.sonnet})` : ''}: ${status.ready ? 'ready' : `not ready (${status.problems.map((p) => p.code).join(', ') || 'unknown'})`}`,
       ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
     },
     'Perfect Suit (hosted) is ready',
@@ -117,7 +117,9 @@ if (runtime) {
       dataDir: displayPath(config.dataDir),
       ai: status.provider === 'anthropic-api'
         ? `Claude API (${status.ready ? 'key set' : 'no key yet'})`
-        : status.installed ? `Claude Code ${status.version} (${status.loggedIn ? `signed in: ${status.authMethod}` : 'not signed in'})` : 'Claude Code not found',
+        : status.provider === 'openai-compatible'
+          ? `${status.service} (${status.ready ? 'ready' : 'not ready'})`
+          : status.installed ? `Claude Code ${status.version} (${status.loggedIn ? `signed in: ${status.authMethod}` : 'not signed in'})` : 'Claude Code not found',
       ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
     },
     'Perfect Suit is ready',

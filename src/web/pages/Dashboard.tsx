@@ -45,7 +45,7 @@ export function Dashboard() {
 
       {status.data && !status.data.ai.ready && (
         <div style={{ marginBottom: 'var(--s-6)' }}>
-          <Notice tone="warn" title={status.data.ai.problems[0]?.message ?? 'Claude Code is not ready.'} actions={<Link to="/settings" className="btn btn-sm">Open settings</Link>}>
+          <Notice tone="warn" title={status.data.ai.problems[0]?.message ?? 'The AI connection is not ready.'} actions={<Link to="/settings" className="btn btn-sm">Open settings</Link>}>
             {status.data.ai.problems[0]?.action}
           </Notice>
         </div>

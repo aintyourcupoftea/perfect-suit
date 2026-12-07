@@ -70,6 +70,41 @@ describe('hosted configuration', () => {
   });
 });
 
+describe('hosted configuration of the AI service', () => {
+  const base = { PERFECT_SUIT_MODE: 'hosted', PERFECT_SUIT_PUBLIC_ORIGIN: 'https://suit.example.com' };
+  const other = { ...base, PERFECT_SUIT_AI_PROVIDER: 'openai-compatible', PERFECT_SUIT_AI_BASE_URL: 'https://openrouter.ai/api/v1', PERFECT_SUIT_AI_MODEL: 'vendor/model-1' };
+
+  it('uses the Claude API unless another service is named, and never Claude Code', () => {
+    expect(loadConfig(base as NodeJS.ProcessEnv).hosted!.ai).toMatchObject({ provider: 'anthropic-api', baseUrl: null, models: { sonnet: null } });
+    expect(() => loadConfig({ ...base, PERFECT_SUIT_AI_PROVIDER: 'claude-code' } as NodeJS.ProcessEnv)).toThrow(/Claude Code can't serve/);
+  });
+
+  it('needs an https address and a model for an OpenAI-compatible service', () => {
+    expect(loadConfig(other as NodeJS.ProcessEnv).hosted!.ai).toMatchObject({
+      provider: 'openai-compatible',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      models: { sonnet: 'vendor/model-1', opus: null, haiku: null },
+      reasoningEffort: false,
+      keyless: false,
+    });
+    expect(() => loadConfig({ ...other, PERFECT_SUIT_AI_BASE_URL: '' } as NodeJS.ProcessEnv)).toThrow(/BASE_URL is required/);
+    expect(() => loadConfig({ ...other, PERFECT_SUIT_AI_MODEL: '' } as NodeJS.ProcessEnv)).toThrow(/MODEL is required/);
+    expect(() => loadConfig({ ...other, PERFECT_SUIT_AI_MODEL: 'two words' } as NodeJS.ProcessEnv)).toThrow(/not a model name/);
+    expect(() => loadConfig({ ...other, PERFECT_SUIT_AI_BASE_URL: 'http://ollama:11434/v1' } as NodeJS.ProcessEnv)).toThrow(/https/);
+    expect(loadConfig({ ...other, PERFECT_SUIT_AI_BASE_URL: 'http://ollama:11434/v1', PERFECT_SUIT_AI_ALLOW_HTTP: '1' } as NodeJS.ProcessEnv).hosted!.ai.baseUrl).toBe('http://ollama:11434/v1');
+  });
+
+  it('needs that service’s key (unless it needs none) and scrubs every key variable from the environment', () => {
+    const ai = { provider: 'openai-compatible' as const };
+    expect(() => loadHostedSecrets({ PERFECT_SUIT_SECRET: SECRET, ANTHROPIC_API_KEY: API_KEY } as NodeJS.ProcessEnv, false, ai)).toThrow(/AI service’s key/);
+    expect(loadHostedSecrets({ PERFECT_SUIT_SECRET: SECRET } as NodeJS.ProcessEnv, false, { ...ai, keyless: true }).apiKey()).toBeNull();
+    const env = { PERFECT_SUIT_AI_API_KEY: 'sk-or-v1-secret', OPENAI_API_KEY: 'sk-x', OPENROUTER_API_KEY: 'sk-y', ANTHROPIC_API_KEY: API_KEY, PERFECT_SUIT_SECRET: SECRET } as NodeJS.ProcessEnv;
+    const s = loadHostedSecrets(env, true, ai);
+    expect(s.apiKey()).toBe('sk-or-v1-secret');
+    for (const name of ['PERFECT_SUIT_AI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'PERFECT_SUIT_SECRET']) expect(env[name], name).toBeUndefined();
+  });
+});
+
 describe('hosted server', () => {
   it('requires a session for every API route except health and sign-in', async () => {
     t = await makeHostedApp();
@@ -210,7 +245,7 @@ describe('hosted server', () => {
     expect(status.mode).toBe('hosted');
     expect(status.storage).toBeNull();
     expect(status.platform).toBe('web');
-    expect(status.ai).toMatchObject({ provider: 'claude', binary: null, authMethod: null, version: null });
+    expect(status.ai).toMatchObject({ provider: 'hosted', binary: null, authMethod: null, version: null, service: 'Claude' });
     expect(status.account).toMatchObject({ email: 'ana@example.com', dailyAiCalls: 60 });
     const all = t.bodies.join('\n');
     expect(all).not.toContain(t.dataDir);
@@ -315,5 +350,52 @@ describe('hosted server', () => {
     }
     expect(t.runtime.isOpen(id)).toBe(false);
     expect((await b.get('/api/profile')).json().profile).not.toBeNull();
+  });
+});
+
+describe('hosted server on an OpenAI-compatible service', () => {
+  const OTHER_KEY = 'sk-or-v1-OPERATOR-KEY-NEVER-TO-BE-SEEN-0000';
+
+  async function serverWith(reply: (body: Record<string, unknown>) => { status: number; body: string; type?: string }) {
+    const { OpenAiCompatibleProvider } = await import('../../src/server/ai/openai-compatible.ts');
+    const sent: Array<Record<string, unknown>> = [];
+    const provider = new OpenAiCompatibleProvider({
+      apiKey: () => OTHER_KEY,
+      baseUrl: () => 'https://openrouter.ai/api/v1',
+      models: () => ({ sonnet: 'vendor/model-1' }),
+      maxConcurrent: 2,
+      maxRetries: 0,
+      fetch: (async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        sent.push(body);
+        const r = reply(body);
+        return new Response(r.body, { status: r.status, headers: { 'content-type': r.type ?? 'application/json' } });
+      }) as typeof fetch,
+    });
+    t = await makeHostedApp({}, { provider });
+    return { t, sent };
+  }
+
+  it('names the service to people, hides the operator’s key, and turns a rejected key into “unavailable”', async () => {
+    const { t: app } = await serverWith(() => ({ status: 401, body: JSON.stringify({ error: { message: `Invalid key ${OTHER_KEY}` } }) }));
+    const b = await app.signedIn('ana@example.com');
+    const status = (await b.get('/api/system/status')).json();
+    expect(status.ai).toMatchObject({ service: 'OpenRouter', models: { sonnet: 'vendor/model-1' } });
+    const res = await b.send('POST', '/api/profile/resume-text', { text: RESUME_TEXT });
+    const done = await settle(b, res.json().operation);
+    expect(done.error).toMatchObject({ code: 'AI_FAILED', message: 'The AI service is unavailable right now.' });
+    for (const body of app.bodies) expect(body).not.toContain(OTHER_KEY);
+  });
+
+  it('asks people to accept the privacy notice again when the server moves to another AI service', async () => {
+    const ai = new (await import('../helpers/scripted-ai.ts')).ScriptedAi();
+    t = await makeHostedApp({}, { ai });
+    const b = await t.signedIn('ana@example.com');
+    expect((await b.get('/api/system/status')).json().privacy.acknowledged).toBe(true);
+    ai.service = 'openai-compatible:api.openai.com';
+    expect((await b.get('/api/system/status')).json().privacy.acknowledged).toBe(false);
+    expect((await b.send('POST', '/api/profile/resume-text', { text: RESUME_TEXT })).statusCode).toBe(412);
+    await b.send('POST', '/api/privacy/acknowledge');
+    expect((await b.get('/api/system/status')).json().privacy.acknowledged).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { AnthropicApiProvider } from '../ai/anthropic-api.ts';
+import { OpenAiCompatibleProvider } from '../ai/openai-compatible.ts';
 import type { AiProvider } from '../ai/types.ts';
 import { DEFAULT_MAX_PARALLEL, type AppConfig, type HostedConfig } from '../config.ts';
 import { createContext, type AppContext } from '../context.ts';
@@ -34,8 +35,9 @@ export interface HostedRuntimeOptions {
 }
 
 /**
- * Everything the hosted server shares: the accounts database, one Claude API
- * connection on the operator's key, one fetcher for job links, and an open
+ * Everything the hosted server shares: the accounts database, one AI
+ * service connection on the operator's key (the Claude API or any
+ * OpenAI-compatible service), one fetcher for job links, and an open
  * context per active person. Each person's data lives in its own folder and
  * database (users/<id>/), exactly like a profile of the local app, so no
  * query can reach another person's records.
@@ -58,14 +60,28 @@ export class HostedRuntime {
     mkdirSync(join(config.dataDir, 'users'), { recursive: true, mode: 0o700 });
     cleanTmp(resolveDataPaths(config.dataDir));
     this.accounts = new AccountStore(join(config.dataDir, 'auth.db'), secrets.serverSecret(), { sessionDays: config.hosted.sessionDays });
+    const ai = config.hosted.ai;
+    const maxConcurrent = config.maxParallel ?? DEFAULT_MAX_PARALLEL;
     this.ai =
       opts.ai ??
-      new AnthropicApiProvider({
-        apiKey: () => secrets.apiKey(),
-        maxConcurrent: config.maxParallel ?? DEFAULT_MAX_PARALLEL,
-        label: 'Claude',
-        log: this.log,
-      });
+      (ai.provider === 'openai-compatible'
+        ? new OpenAiCompatibleProvider({
+            apiKey: () => secrets.apiKey(),
+            baseUrl: () => ai.baseUrl,
+            models: () => ai.models,
+            serviceName: () => ai.serviceName,
+            reasoningEffort: () => ai.reasoningEffort,
+            maxConcurrent,
+            log: this.log,
+          })
+        : new AnthropicApiProvider({
+            apiKey: () => secrets.apiKey(),
+            baseUrl: () => ai.baseUrl,
+            models: () => ai.models,
+            maxConcurrent,
+            label: 'Claude',
+            log: this.log,
+          }));
     this.fetcher = opts.fetcher ?? createSafeFetcher();
     this.sweeper = setInterval(() => void this.sweep(), 60_000);
     this.sweeper.unref();

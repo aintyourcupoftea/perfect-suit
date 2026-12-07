@@ -73,7 +73,7 @@ export function Profiles() {
 
       {running > 0 && active && (
         <div style={{ marginBottom: 'var(--s-5)' }}>
-          <Notice tone="warn" title={`Claude is still working for ${active.name}.`}>
+          <Notice tone="warn" title={`AI work is still running for ${active.name}.`}>
             You can switch profiles as soon as it finishes, or cancel it where it’s running.
           </Notice>
         </div>

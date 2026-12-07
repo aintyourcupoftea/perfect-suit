@@ -12,6 +12,7 @@ import { ScreeningTab } from '../components/ScreeningTab.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice } from '../components/ui.tsx';
 import { api, ApiError, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView, type SavedFolder } from '../lib/api.ts';
 import { BAND_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime, revealLabel, suitNumber } from '../lib/format.ts';
+import { retentionNote } from '../lib/ai-names.ts';
 import { qk, useApplication, useApplications, useStatus } from '../lib/hooks.ts';
 
 type Tab = 'resume' | 'cover_letter' | 'screening' | 'fit' | 'checks';
@@ -397,7 +398,7 @@ function ChecksTab({ app }: { app: ApplicationView }) {
         </section>
       )}
       <p className="xs faint">
-        Generated with {String(app.generation.model ?? 'Claude')} in {Math.round(Number(app.generation.durationMs ?? 0) / 1000)}s · profile version {app.profile.versionNo}, revision {app.profile.revisionNo} · scoring method{' '}
+        Generated with {String(app.generation.model ?? 'the AI')} in {Math.round(Number(app.generation.durationMs ?? 0) / 1000)}s · profile version {app.profile.versionNo}, revision {app.profile.revisionNo} · scoring method{' '}
         {app.gap.methodologyVersion}
       </p>
     </div>
@@ -411,7 +412,8 @@ export function ApplicationPage() {
 }
 
 function Application({ id }: { id: string }) {
-  const hosted = useStatus().data?.mode === 'hosted';
+  const statusQuery = useStatus();
+  const hosted = statusQuery.data?.mode === 'hosted';
   const [params] = useSearchParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -515,7 +517,7 @@ function Application({ id }: { id: string }) {
       </section>
       <ConfirmDialog open={confirm === 'delete'} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}>
         <p>The resume, cover letter, their stored files, and the job analysis behind them are permanently removed from Perfect Suit.{app.saved ? ' The copies you saved to its folder are yours and stay where they are.' : ''}</p>
-        <p className="small">Copies Anthropic may hold from the AI requests follow your Claude account’s retention settings.</p>
+        <p className="small">{retentionNote(statusQuery.data?.ai, hosted)}</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === 'regenerate'}

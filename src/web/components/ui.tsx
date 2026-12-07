@@ -3,7 +3,8 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-reac
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, errorText, type OperationView } from '../lib/api.ts';
 import { fmtDuration } from '../lib/format.ts';
-import { qk, useElapsed } from '../lib/hooks.ts';
+import { serviceName } from '../lib/ai-names.ts';
+import { qk, useElapsed, useStatus } from '../lib/hooks.ts';
 import { StateGlyph } from './marks.tsx';
 
 export function PageHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
@@ -131,6 +132,8 @@ export function ConfirmDialog({
 
 /** Named stages of a background operation, with elapsed time and cancel. */
 export function OperationProgress({ op, title, note, onCancelled }: { op: OperationView; title: ReactNode; note?: ReactNode; onCancelled?: () => void }) {
+  const ai = useStatus().data?.ai;
+  const working = ai?.provider === 'claude-code' ? 'Claude is working through your own Claude Code' : `${serviceName(ai)} is working on it`;
   const qc = useQueryClient();
   const running = op.status === 'running' || op.status === 'queued';
   // Timed from when the work began, not from when it joined the line.
@@ -172,7 +175,7 @@ export function OperationProgress({ op, title, note, onCancelled }: { op: Operat
           <span className="xs faint">
             {op.status === 'queued'
               ? 'Several things are already under way. This starts as soon as one of them finishes.'
-              : 'Claude is working through your own Claude Code; this usually takes a few minutes. It keeps going if you leave this page, and the sidebar shows when it’s done.'}
+              : `${working}; this usually takes a few minutes. It keeps going if you leave this page, and the sidebar shows when it’s done.`}
           </span>
         </div>
       )}

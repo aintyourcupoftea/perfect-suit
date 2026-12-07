@@ -91,6 +91,20 @@ const DEFAULTS: Record<AiErrorCode, { status: number; message: string; action: s
   },
 };
 
+/**
+ * An error for a service other than Claude: the same code and advice, with
+ * the service's name where the default text says "Claude", and no advice
+ * about Claude Code.
+ */
+export function serviceError(service: string, code: AiErrorCode, opts: { message?: string; action?: string | null; cause?: unknown; details?: unknown } = {}): AiError {
+  const d = DEFAULTS[code];
+  return new AiError(code, {
+    ...opts,
+    message: opts.message ?? d.message.replace(/\bClaude\b/g, service),
+    action: opts.action !== undefined ? opts.action : code === 'AI_FAILED' ? 'Try again. If it keeps happening, try a different model in Settings.' : d.action,
+  });
+}
+
 export class AiError extends AppError {
   declare readonly code: AiErrorCode;
 

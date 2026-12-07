@@ -27,6 +27,8 @@ export interface AppSettings {
   resumeLength: 'auto' | 'one';
   privacyAcknowledgedAt: string | null;
   privacyNoticeVersion: number | null;
+  /** Who the AI requests went to when the notice was accepted; null for acceptances from before this was recorded (always Anthropic). */
+  privacyService: string | null;
   activeProfileVersionId: string | null;
   /** Where suits are saved; null means the default folder. */
   suitsFolder: string | null;
@@ -43,6 +45,7 @@ const DEFAULTS: AppSettings = {
   resumeLength: 'auto',
   privacyAcknowledgedAt: null,
   privacyNoticeVersion: null,
+  privacyService: null,
   activeProfileVersionId: null,
   suitsFolder: null,
 };
@@ -64,8 +67,11 @@ export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
 export class SettingsService {
   private readonly db: Database;
-  constructor(db: Database) {
+  private readonly serviceKey: () => string;
+  /** `serviceKey` names who AI requests go to now: accepting the privacy notice holds only for that service. */
+  constructor(db: Database, serviceKey: () => string = () => 'anthropic') {
     this.db = db;
+    this.serviceKey = serviceKey;
   }
 
   get(): AppSettings {
@@ -98,13 +104,14 @@ export class SettingsService {
   }
 
   acknowledgePrivacy(): AppSettings {
-    this.set({ privacyAcknowledgedAt: new Date().toISOString(), privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
+    this.set({ privacyAcknowledgedAt: new Date().toISOString(), privacyNoticeVersion: PRIVACY_NOTICE_VERSION, privacyService: this.serviceKey() });
     return this.get();
   }
 
   privacyAcknowledged(): boolean {
     const s = this.get();
-    return s.privacyAcknowledgedAt !== null && s.privacyNoticeVersion === PRIVACY_NOTICE_VERSION;
+    // Sending resumes to a different AI service needs a fresh acceptance, whoever made the switch.
+    return s.privacyAcknowledgedAt !== null && s.privacyNoticeVersion === PRIVACY_NOTICE_VERSION && (s.privacyService ?? 'anthropic') === this.serviceKey();
   }
 
   /** Set through the suit folder, which checks the path first. */

@@ -26,7 +26,7 @@ export function Tailor() {
           )}
           {status.data && !status.data.ai.ready && (
             <div style={{ marginTop: 'var(--s-4)' }}>
-              <Notice tone="warn" title={status.data.ai.problems[0]?.message ?? 'Claude Code is not ready.'}>
+              <Notice tone="warn" title={status.data.ai.problems[0]?.message ?? 'The AI connection is not ready.'}>
                 {status.data.ai.problems[0]?.action}
               </Notice>
             </div>

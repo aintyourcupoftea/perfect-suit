@@ -2,6 +2,7 @@ import { Archive, ChevronsUpDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Sciss
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { api } from '../lib/api.ts';
+import { serviceName } from '../lib/ai-names.ts';
 import { useStatus } from '../lib/hooks.ts';
 import { useTheme, type ThemeChoice } from '../lib/theme.ts';
 import { ActivityNotices, ActivityTray, useActivityFeed } from './Activity.tsx';
@@ -56,13 +57,15 @@ function AiStatusLine() {
   const ai = data?.ai;
   const tone = !ai ? '' : ai.ready ? 'ok' : ai.installed ? 'warn' : 'bad';
   let text: string;
-  if (!ai) text = 'Checking Claude…';
-  else if (!ai.ready) text = ai.problems[0]?.message ?? 'Claude not ready';
-  else if (data.account) text = `Claude ready · ${data.account.aiCallsToday} of ${data.account.dailyAiCalls} requests today`;
+  const svc = serviceName(ai);
+  if (!ai) text = 'Checking the AI connection…';
+  else if (!ai.ready) text = ai.problems[0]?.message ?? `${svc} not ready`;
+  else if (data.account) text = `${svc} ready · ${data.account.aiCallsToday} of ${data.account.dailyAiCalls} requests today`;
   else if (ai.provider === 'anthropic-api') text = 'Claude ready · API key';
+  else if (ai.provider === 'openai-compatible') text = `${svc} ready · ${ai.models?.sonnet ?? ''}`;
   else text = `Claude ready · ${ai.subscriptionType ? `${ai.subscriptionType[0]!.toUpperCase()}${ai.subscriptionType.slice(1)} plan` : 'signed in'}`;
   return (
-    <NavLink to="/settings" className="status-line" title="Claude connection">
+    <NavLink to="/settings" className="status-line" title="AI connection">
       <span className={`dot ${tone}`} aria-hidden="true" />
       <span>{text}</span>
     </NavLink>

@@ -105,7 +105,7 @@ export function registerSystemRoutes(app: FastifyInstance, host: AppHost): void 
     return { ok: true, model: res.meta.model, durationMs: res.meta.durationMs, note: res.data.note };
   });
 
-  // Claude Code or the Claude API. The key goes in, never out: the view carries only its last four characters.
+  // Claude Code, the Claude API, or an OpenAI-compatible service. Keys go in, never out: the view carries only its last four characters.
   app.get('/api/system/ai/connection', async () => {
     if (!workspaces.connection) throw new AppError('NOT_AVAILABLE', 'The AI connection is fixed in this setup.', { status: 404 });
     return workspaces.connection.view();
@@ -119,6 +119,12 @@ export function registerSystemRoutes(app: FastifyInstance, host: AppHost): void 
     const view = workspaces.connection.update(parseInput(ConnectionPatchSchema, req.body));
     const status = await req.ctx.ai.status({ refresh: true });
     return { connection: view, status };
+  });
+
+  // The OpenAI-compatible service's model names, to choose from in Settings.
+  app.get('/api/system/ai/models', async () => {
+    if (!workspaces.openaiCompatible) throw new AppError('NOT_AVAILABLE', 'The AI connection is fixed in this setup.', { status: 404 });
+    return { models: await workspaces.openaiCompatible.listModels() };
   });
 
   app.get('/api/system/diagnostics', async (req) => req.ctx.diagnostics());
