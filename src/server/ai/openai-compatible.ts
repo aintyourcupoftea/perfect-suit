@@ -118,8 +118,14 @@ interface Completion {
   outputTokens: number | null;
 }
 
-/** An error the service reported part-way through its answer. */
-class StreamFailure extends Error {}
+/** An error the service reported part-way through its answer, with the HTTP-style status it gave, if any. */
+class StreamFailure extends Error {
+  readonly status: number | null;
+  constructor(message: string, status: number | null) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** A request the service turned down as malformed: something in the request's shape, not the person's input. */
 class Rejected extends Error {
@@ -437,6 +443,13 @@ export class OpenAiCompatibleProvider implements AiProvider {
         if (err instanceof AiError || err instanceof Rejected) throw err;
         if (err instanceof StreamFailure) {
           this.opts.log?.warn(`${this.service()} failed part-way through ${req.task} (${modelId}): ${redactSecrets(err.message, [this.opts.apiKey()]).slice(0, 400)}`);
+          // A router's upstream timing out or being busy mid-answer is as passing as the same status before the answer began.
+          if (err.status !== null && transient(err.status, err.message) && attempt < maxRetries && !req.signal?.aborted) {
+            await this.pause(attempt, null, req.signal);
+            continue;
+          }
+          if (err.status === 429) throw serviceError(this.service(), 'AI_RATE_LIMITED');
+          if (err.status !== null && err.status >= 500) throw serviceError(this.service(), 'AI_OVERLOADED');
           throw serviceError(this.service(), 'AI_FAILED');
         }
         if (timedOut) throw serviceError(this.service(), 'AI_TIMEOUT');
@@ -576,7 +589,10 @@ function errorDetail(text: string): { code: string; message: string } {
 async function readCompletion(res: Response): Promise<Completion> {
   const out: Completion = { content: '', refusal: '', finish: null, model: null, inputTokens: null, outputTokens: null };
   const absorb = (chunk: Record<string, unknown>): void => {
-    if (chunk.error) throw new StreamFailure(JSON.stringify(chunk.error).slice(0, 2000));
+    if (chunk.error) {
+      const code = Number((chunk.error as { code?: unknown })?.code);
+      throw new StreamFailure(JSON.stringify(chunk.error).slice(0, 2000), Number.isInteger(code) && code >= 400 && code < 600 ? code : null);
+    }
     if (typeof chunk.model === 'string') out.model = chunk.model;
     const usage = chunk.usage as { prompt_tokens?: number; completion_tokens?: number } | null | undefined;
     if (usage) {

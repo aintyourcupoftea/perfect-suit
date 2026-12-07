@@ -247,6 +247,25 @@ describe('OpenAI-compatible provider', () => {
     expect(warnings.join('\n')).toContain('upstream provider failed');
   });
 
+  it('retries when a router\'s upstream times out part-way, and says the service is busy if it keeps happening', async () => {
+    const timeout = (): Reply => ({
+      status: 200,
+      body: `data: ${JSON.stringify({ choices: [{ delta: { content: '{"sta' } }] })}\n\ndata: ${JSON.stringify({ error: { code: 504, message: 'The operation was aborted', metadata: { error_type: 'timeout' } } })}\n\n`,
+      type: 'text/event-stream',
+    });
+    const recovered = provider([timeout(), ok({ status: 'ready', note: 'second time' })]);
+    expect(((await recovered.p.generate(request())).data as { note: string }).note).toBe('second time');
+    expect(recovered.sent).toHaveLength(2);
+
+    const busy = provider([timeout(), timeout()]);
+    await expectCode(busy.p.generate(request()), 'AI_OVERLOADED');
+    expect(busy.sent).toHaveLength(2);
+
+    const rateLimited = (): Reply => ({ status: 200, body: `data: ${JSON.stringify({ error: { code: 429, message: 'Rate limit exceeded: free-models-per-day' } })}\n\n`, type: 'text/event-stream' });
+    const limited = provider([rateLimited(), rateLimited()]);
+    await expectCode(limited.p.generate(request()), 'AI_RATE_LIMITED');
+  });
+
   it('needs an address, a model and (away from this computer) a key before sending anything', async () => {
     const none = provider([], { key: null });
     const s = await none.p.status();
