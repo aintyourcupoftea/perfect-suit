@@ -20,6 +20,7 @@
     "poc": "node scripts/poc-http-claude.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@fastify/multipart": "^10.1.4",
     "@fastify/static": "^10.1.6",
     "cheerio": "^1.2.0",

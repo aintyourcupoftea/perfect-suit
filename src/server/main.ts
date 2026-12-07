@@ -2,11 +2,20 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION, displayPath, loadConfig } from './config.ts';
-import { buildApp } from './http/app.ts';
+import { buildApp, buildHostedApp } from './http/app.ts';
+import { HostedRuntime } from './hosted/runtime.ts';
+import { loadHostedSecrets } from './hosted/secrets.ts';
 import { Workspaces } from './workspaces.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const config = loadConfig();
+let config: ReturnType<typeof loadConfig>;
+try {
+  config = loadConfig();
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
+const hosted = config.mode === 'hosted';
 const dist = resolve(root, 'dist', 'web');
 config.webDistDir = existsSync(dist) ? dist : null;
 const devOrigin = process.env.PERFECT_SUIT_DEV_ORIGIN;
@@ -21,13 +30,29 @@ async function alreadyRunning(): Promise<boolean> {
   }
 }
 
-if (await alreadyRunning()) {
+if (!hosted && (await alreadyRunning())) {
   console.log(`Perfect Suit is already running at http://127.0.0.1:${config.port}`);
   process.exit(0);
 }
 
-const workspaces = new Workspaces(config);
-const app = await buildApp(workspaces, { extraOrigins: devOrigin ? [devOrigin] : [] });
+// Hosted: accounts, a data folder per person, and the Claude API on the operator's key. It refuses to start without its secrets.
+let runtime: HostedRuntime | null = null;
+let workspaces: Workspaces | null = null;
+if (hosted) {
+  try {
+    runtime = new HostedRuntime(config, loadHostedSecrets());
+  } catch (err) {
+    console.error(`Could not start in hosted mode: ${(err as Error).message}`);
+    process.exit(1);
+  }
+} else {
+  workspaces = new Workspaces(config);
+}
+const app = runtime ? await buildHostedApp(runtime) : await buildApp(workspaces!, { extraOrigins: devOrigin ? [devOrigin] : [] });
+const closeAll = async (): Promise<void> => {
+  if (runtime) await runtime.close();
+  if (workspaces) await workspaces.close(); // cancels operations and stops any Claude Code subprocess
+};
 
 // Registered before the server listens, so stopping it at any moment (even mid-start) closes the database cleanly.
 let stopping = false;
@@ -39,7 +64,7 @@ async function shutdown(signal: string): Promise<void> {
   force.unref();
   try {
     await app.close();
-    await workspaces.close(); // cancels operations and stops any Claude Code subprocess
+    await closeAll();
   } finally {
     process.exit(0);
   }
@@ -65,18 +90,36 @@ try {
       ? `Port ${config.port} is used by another program. Set the PERFECT_SUIT_PORT environment variable to another port (1024-65535) and start again.`
       : `Could not start the server: ${(err as Error).message}`,
   );
-  await workspaces.close();
+  await closeAll();
   process.exit(1);
 }
 
-const status = await workspaces.ctx.ai.status({ refresh: true });
-app.log.info(
-  {
-    version: APP_VERSION,
-    url: `http://127.0.0.1:${config.port}`,
-    dataDir: displayPath(config.dataDir),
-    claude: status.installed ? `${status.version} (${status.loggedIn ? `signed in: ${status.authMethod}` : 'not signed in'})` : 'not found',
-    ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
-  },
-  'Perfect Suit is ready',
-);
+if (runtime) {
+  const status = await runtime.ai.status({ refresh: true });
+  app.log.info(
+    {
+      version: APP_VERSION,
+      mode: 'hosted',
+      publicOrigin: runtime.hosted.publicOrigin,
+      listen: `${config.host}:${config.port}`,
+      signup: runtime.hosted.signup,
+      claudeApi: status.ready ? 'ready' : `not ready (${status.problems.map((p) => p.code).join(', ') || 'unknown'})`,
+      ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
+    },
+    'Perfect Suit (hosted) is ready',
+  );
+} else {
+  const status = await workspaces!.ctx.ai.status({ refresh: true });
+  app.log.info(
+    {
+      version: APP_VERSION,
+      url: `http://127.0.0.1:${config.port}`,
+      dataDir: displayPath(config.dataDir),
+      ai: status.provider === 'anthropic-api'
+        ? `Claude API (${status.ready ? 'key set' : 'no key yet'})`
+        : status.installed ? `Claude Code ${status.version} (${status.loggedIn ? `signed in: ${status.authMethod}` : 'not signed in'})` : 'Claude Code not found',
+      ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
+    },
+    'Perfect Suit is ready',
+  );
+}

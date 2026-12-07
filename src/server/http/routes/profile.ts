@@ -32,72 +32,72 @@ export function attachment(reply: FastifyReply, filename: string, mime: string):
     .header('content-disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
 }
 
-export function registerProfileRoutes(app: FastifyInstance, ctx: AppContext): void {
-  app.get('/api/profile', async () => ({ profile: ctx.profiles.active(), versions: ctx.profiles.listVersions() }));
+export function registerProfileRoutes(app: FastifyInstance): void {
+  app.get('/api/profile', async (req) => ({ profile: req.ctx.profiles.active(), versions: req.ctx.profiles.listVersions() }));
 
   app.post('/api/profile/resume', async (req) => {
-    requirePrivacy(ctx);
+    requirePrivacy(req.ctx);
     const file = await req.file();
     if (!file) throw new AppError('NO_FILE', 'Choose a PDF or Word file to upload.', { status: 400 });
     const buffer = await file.toBuffer(); // throws 413 when the size limit is exceeded
     if (file.file.truncated) throw new AppError('TOO_LARGE', 'That file is larger than 10 MB.', { status: 413 });
     const parsed = await parseResumeFile(buffer);
     const name = (file.filename || 'resume').slice(0, 200);
-    const { version, reused } = ctx.profiles.ingest(parsed, { name, mime: file.mimetype, file: buffer });
-    const operation = reused && version.status !== 'parsed' && version.status !== 'failed' ? null : ctx.profiles.startAnalysis(version.id);
+    const { version, reused } = req.ctx.profiles.ingest(parsed, { name, mime: file.mimetype, file: buffer });
+    const operation = reused && version.status !== 'parsed' && version.status !== 'failed' ? null : req.ctx.profiles.startAnalysis(version.id);
     return { version, reused, operation };
   });
 
   app.post('/api/profile/resume-text', async (req) => {
-    requirePrivacy(ctx);
+    requirePrivacy(req.ctx);
     const body = parseInput(z.object({ text: z.string().min(1).max(60_000), label: z.string().max(100).optional() }), req.body);
     const parsed = parseResumeText(body.text);
-    const { version, reused } = ctx.profiles.ingest(parsed, { name: body.label?.trim() || 'Pasted resume text', mime: 'text/plain', file: null });
-    const operation = reused && version.status !== 'parsed' && version.status !== 'failed' ? null : ctx.profiles.startAnalysis(version.id);
+    const { version, reused } = req.ctx.profiles.ingest(parsed, { name: body.label?.trim() || 'Pasted resume text', mime: 'text/plain', file: null });
+    const operation = reused && version.status !== 'parsed' && version.status !== 'failed' ? null : req.ctx.profiles.startAnalysis(version.id);
     return { version, reused, operation };
   });
 
-  app.get('/api/profile/versions', async () => ctx.profiles.listVersions());
+  app.get('/api/profile/versions', async (req) => req.ctx.profiles.listVersions());
 
   app.get('/api/profile/versions/:id', async (req) => {
     const { id } = parseInput(IdParam, req.params);
-    const view = ctx.profiles.view(id);
+    const view = req.ctx.profiles.view(id);
     if (!view) throw new AppError('NOT_FOUND', 'That resume version was not found.', { status: 404 });
     return view;
   });
 
   app.post('/api/profile/versions/:id/analyze', async (req) => {
-    requirePrivacy(ctx);
+    requirePrivacy(req.ctx);
     const { id } = parseInput(IdParam, req.params);
     const body = parseInput(z.object({ force: z.boolean().optional() }).optional(), req.body ?? {});
-    return { operation: ctx.profiles.startAnalysis(id, { force: body?.force }) };
+    return { operation: req.ctx.profiles.startAnalysis(id, { force: body?.force }) };
   });
 
   app.post('/api/profile/versions/:id/activate', async (req) => {
     const { id } = parseInput(IdParam, req.params);
-    return ctx.profiles.activate(id);
+    return req.ctx.profiles.activate(id);
   });
 
   app.delete('/api/profile/versions/:id', async (req) => {
     const { id } = parseInput(IdParam, req.params);
-    ctx.profiles.deleteVersion(id);
+    req.ctx.profiles.deleteVersion(id);
     return { ok: true };
   });
 
   app.get('/api/profile/versions/:id/file', async (req, reply) => {
     const { id } = parseInput(IdParam, req.params);
-    const f = ctx.profiles.resumeFile(id);
+    const f = req.ctx.profiles.resumeFile(id);
     return attachment(reply, f.name, f.mime).send(f.data);
   });
 
   app.post('/api/profile/proof', async (req) => {
     const { items } = parseInput(ProofSchema, req.body);
-    ctx.profiles.recordConfirmations(items.map((i) => ({ conceptKey: i.key, label: `Proof: ${i.topic}`.slice(0, 120), status: 'confirmed', years: null, details: i.details })));
-    return { profile: ctx.profiles.active() };
+    req.ctx.profiles.recordConfirmations(items.map((i) => ({ conceptKey: i.key, label: `Proof: ${i.topic}`.slice(0, 120), status: 'confirmed', years: null, details: i.details })));
+    return { profile: req.ctx.profiles.active() };
   });
 
   app.patch('/api/profile', async (req) => {
     const body = parseInput(ProfileUpdateSchema, req.body);
-    return ctx.profiles.update(body);
+    return req.ctx.profiles.update(body);
   });
 }

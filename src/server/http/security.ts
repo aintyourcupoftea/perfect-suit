@@ -8,6 +8,11 @@ export interface SecurityOptions {
   port: number;
   /** Extra trusted origins, e.g. the Vite dev server during development. */
   extraOrigins: string[];
+  /**
+   * Hosted mode: the one public origin (https://suit.example.com). Only its
+   * host and origin are accepted, and browsers are told to use HTTPS only.
+   */
+  publicOrigin?: string;
 }
 
 export function allowedHosts(port: number): Set<string> {
@@ -31,20 +36,32 @@ function reject(reply: FastifyReply, status: number, code: string, message: stri
  *  3. Cross-site GETs to the API (e.g. download links planted on other sites) are refused.
  */
 export function registerSecurity(app: FastifyInstance, opts: SecurityOptions): void {
-  const hosts = allowedHosts(opts.port);
-  for (const origin of opts.extraOrigins) {
-    try {
-      hosts.add(new URL(origin).host);
-    } catch {
-      /* ignore malformed dev origin */
+  let hosts: Set<string>;
+  let origins: Set<string>;
+  if (opts.publicOrigin) {
+    const url = new URL(opts.publicOrigin);
+    hosts = new Set([url.host.toLowerCase()]);
+    origins = new Set([url.origin]);
+  } else {
+    hosts = allowedHosts(opts.port);
+    for (const origin of opts.extraOrigins) {
+      try {
+        hosts.add(new URL(origin).host);
+      } catch {
+        /* ignore malformed dev origin */
+      }
     }
+    origins = allowedOrigins(opts.port, opts.extraOrigins);
   }
-  const origins = allowedOrigins(opts.port, opts.extraOrigins);
+  const hsts = opts.publicOrigin?.startsWith('https://') ?? false;
+  const hostMessage = opts.publicOrigin ? 'This server only answers requests addressed to its own name.' : 'This server only answers requests addressed to 127.0.0.1 or localhost.';
 
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
     const host = (req.headers.host ?? '').toLowerCase();
-    if (!hosts.has(host)) {
-      return reject(reply, 421, 'BAD_HOST', 'This server only answers requests addressed to 127.0.0.1 or localhost.');
+    // Liveness answers any name, for container and load-balancer health checks; it reveals nothing.
+    const health = opts.publicOrigin !== undefined && req.method === 'GET' && req.url === '/api/health';
+    if (!hosts.has(host) && !health) {
+      return reject(reply, 421, 'BAD_HOST', hostMessage);
     }
     const isApi = req.url.startsWith('/api/');
     if (!isApi) return;
@@ -86,6 +103,7 @@ export function registerSecurity(app: FastifyInstance, opts: SecurityOptions): v
         "frame-ancestors 'none'",
       ].join('; '),
     );
+    if (hsts) reply.header('strict-transport-security', 'max-age=63072000; includeSubDomains');
     if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
     return payload;
   });

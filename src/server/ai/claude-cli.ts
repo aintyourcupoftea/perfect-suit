@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { AiError, classifyCliError } from './errors.ts';
 import { toCliJsonSchema } from './json-schema.ts';
 import { launchFor } from './locate.ts';
+import { Semaphore } from './semaphore.ts';
 import type { AiCallObserver, AiProvider, ProviderProblem, ProviderStatus, StructuredRequest, StructuredResponse } from './types.ts';
 import { displayPath } from '../config.ts';
 
@@ -92,39 +93,6 @@ export function claudeChildEnv(launch: { command: string; prefix: string[] }, pl
   // Respect a non-default Claude Code config location if the user has one.
   if (parent.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = parent.CLAUDE_CONFIG_DIR;
   return env;
-}
-
-class Semaphore {
-  private available: number;
-  private waiters: Array<() => void> = [];
-  constructor(count: number) {
-    this.available = count;
-  }
-  async acquire(signal?: AbortSignal): Promise<() => void> {
-    if (this.available > 0) {
-      this.available--;
-      return () => this.release();
-    }
-    await new Promise<void>((resolve, reject) => {
-      const onAbort = (): void => {
-        this.waiters = this.waiters.filter((w) => w !== grant);
-        reject(new AiError('AI_CANCELLED'));
-      };
-      const grant = (): void => {
-        signal?.removeEventListener('abort', onAbort);
-        resolve();
-      };
-      if (signal?.aborted) return onAbort();
-      signal?.addEventListener('abort', onAbort, { once: true });
-      this.waiters.push(grant);
-    });
-    return () => this.release();
-  }
-  private release(): void {
-    const next = this.waiters.shift();
-    if (next) next();
-    else this.available++;
-  }
 }
 
 interface ProcessResult {

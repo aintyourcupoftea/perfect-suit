@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } 
 import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import { firstName } from '../shared/names.ts';
+import { AnthropicApiProvider } from './ai/anthropic-api.ts';
 import { ClaudeCliProvider } from './ai/claude-cli.ts';
+import { AiConnectionStore, SwitchableProvider } from './ai/connection.ts';
 import { locateClaude } from './ai/locate.ts';
 import type { AiCallObserver, AiProvider } from './ai/types.ts';
 import { folderSegment } from './applications/folders.ts';
@@ -66,6 +68,8 @@ export class Workspaces {
   private readonly ai: AiProvider;
   private readonly fetcher: SafeFetcher;
   private readonly launch: ContextOverrides['launch'];
+  /** The chosen AI connection (Claude Code or the Claude API); null when a test supplies its own provider. */
+  readonly connection: AiConnectionStore | null;
 
   constructor(config: AppConfig, overrides: Omit<ContextOverrides, 'shared'> = {}) {
     this.config = config;
@@ -78,16 +82,28 @@ export class Workspaces {
 
     // One Claude Code connection for the whole app; it reports to whichever profile is active.
     const observer: AiCallObserver = (r) => recordAiCall(this.current.db, r);
-    this.ai = overrides.ai
-      ? overrides.ai({ observer, sandboxDir: rootPaths.claudeSandbox })
-      : new ClaudeCliProvider({
-          binaryPath: locateClaude(config.claudePath),
-          sandboxDir: rootPaths.claudeSandbox,
-          // One spare, so the connection test in Settings never waits behind a full house.
-          maxConcurrent: (config.maxParallel ?? DEFAULT_MAX_PARALLEL) + 1,
-          allowPaidUsage: () => this.current.settings.get().allowPaidUsage,
-          observer,
-        });
+    // One spare, so the connection test in Settings never waits behind a full house.
+    const maxConcurrent = (config.maxParallel ?? DEFAULT_MAX_PARALLEL) + 1;
+    if (overrides.ai) {
+      this.connection = null;
+      this.ai = overrides.ai({ observer, sandboxDir: rootPaths.claudeSandbox });
+    } else {
+      const connection = new AiConnectionStore(this.root);
+      this.connection = connection;
+      this.ai = new SwitchableProvider(
+        {
+          'claude-code': new ClaudeCliProvider({
+            binaryPath: locateClaude(config.claudePath),
+            sandboxDir: rootPaths.claudeSandbox,
+            maxConcurrent,
+            allowPaidUsage: () => this.current.settings.get().allowPaidUsage,
+            observer,
+          }),
+          'anthropic-api': new AnthropicApiProvider({ apiKey: () => connection.apiKey(), baseUrl: () => connection.baseUrl(), maxConcurrent, observer }),
+        },
+        () => connection.provider,
+      );
+    }
     this.fetcher = overrides.fetcher ?? createSafeFetcher();
 
     this.registry = this.load();

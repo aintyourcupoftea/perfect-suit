@@ -8,7 +8,35 @@ export const DEFAULT_PORT = 7848; // S-U-I-T on a phone keypad
 export const DEFAULT_MAX_PARALLEL = 4;
 export const MAX_PARALLEL_LIMIT = 8;
 
+/**
+ * `local` (the default) is the single-person app on one computer. `hosted`
+ * serves many people from one server: accounts, a data folder per person,
+ * the Claude API on the operator's key, and none of the features that reach
+ * into a computer's own folders.
+ */
+export type AppMode = 'local' | 'hosted';
+
+export interface HostedConfig {
+  /** The address people use, e.g. https://suit.example.com. Requests for any other host or origin are refused. */
+  publicOrigin: string;
+  /** Fastify's trustProxy: true, a hop count, or a list of proxy addresses. False when the server faces the internet itself. */
+  trustProxy: boolean | number | string;
+  /** Who may create an account: anyone, people with an invite code, or no one (accounts made with the admin command). */
+  signup: 'open' | 'invite' | 'closed';
+  /** AI requests each person may make per UTC day; the operator pays for them. */
+  dailyAiCalls: number;
+  /** AI requests one person may have running at once. */
+  perUserParallel: number;
+  maxUsers: number;
+  /** Days a sign-in lasts without use; a sign-in never lasts longer than 30 days. */
+  sessionDays: number;
+}
+
 export interface AppConfig {
+  /** Defaults to local. */
+  mode?: AppMode;
+  /** Present exactly when mode is hosted. */
+  hosted?: HostedConfig;
   host: string;
   port: number;
   dataDir: string;
@@ -66,20 +94,87 @@ function parseParallel(value: string | undefined): number {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
+function parseIntIn(name: string, value: string | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max} (got "${value}")`);
+  return n;
+}
+
+function parseTrustProxy(value: string | undefined): boolean | number | string {
+  if (value === undefined || value === '' || value === 'false') return false;
+  if (value === 'true') return true;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value; // comma-separated addresses or CIDR ranges
+}
+
+/** The hosted settings, checked strictly: a hosted server that is misconfigured refuses to start. */
+export function loadHostedConfig(env: NodeJS.ProcessEnv): HostedConfig {
+  const raw = env.PERFECT_SUIT_PUBLIC_ORIGIN;
+  if (!raw) throw new Error('PERFECT_SUIT_PUBLIC_ORIGIN is required in hosted mode (for example https://suit.example.com).');
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`PERFECT_SUIT_PUBLIC_ORIGIN is not a valid address: "${raw}"`);
+  }
+  const local = LOOPBACK_HOSTS.has(url.hostname.replace(/^\[|\]$/g, ''));
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new Error('PERFECT_SUIT_PUBLIC_ORIGIN must use https:// (plain http is allowed only for localhost, to try hosted mode out).');
+  }
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+    throw new Error('PERFECT_SUIT_PUBLIC_ORIGIN must be an origin only, like https://suit.example.com, with no path.');
+  }
+  const signup = env.PERFECT_SUIT_SIGNUP ?? 'invite';
+  if (signup !== 'open' && signup !== 'invite' && signup !== 'closed') throw new Error(`PERFECT_SUIT_SIGNUP must be open, invite or closed (got "${signup}")`);
+  return {
+    publicOrigin: url.origin,
+    trustProxy: parseTrustProxy(env.PERFECT_SUIT_TRUST_PROXY),
+    signup,
+    dailyAiCalls: parseIntIn('PERFECT_SUIT_DAILY_AI_CALLS', env.PERFECT_SUIT_DAILY_AI_CALLS, 60, 1, 100_000),
+    perUserParallel: parseIntIn('PERFECT_SUIT_USER_PARALLEL', env.PERFECT_SUIT_USER_PARALLEL, 2, 1, MAX_PARALLEL_LIMIT),
+    maxUsers: parseIntIn('PERFECT_SUIT_MAX_USERS', env.PERFECT_SUIT_MAX_USERS, 1000, 1, 10_000_000),
+    sessionDays: parseIntIn('PERFECT_SUIT_SESSION_DAYS', env.PERFECT_SUIT_SESSION_DAYS, 14, 1, 30),
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const modeRaw = env.PERFECT_SUIT_MODE ?? 'local';
+  if (modeRaw !== 'local' && modeRaw !== 'hosted') throw new Error(`PERFECT_SUIT_MODE must be local or hosted (got "${modeRaw}")`);
+  const mode: AppMode = modeRaw;
+  const level = env.PERFECT_SUIT_LOG_LEVEL as AppConfig['logLevel'] | undefined;
+  const dataDir = env.PERFECT_SUIT_DATA_DIR && env.PERFECT_SUIT_DATA_DIR.length > 0 ? env.PERFECT_SUIT_DATA_DIR : defaultDataDir(platform(), env);
+
+  if (mode === 'hosted') {
+    const hosted = loadHostedConfig(env);
+    return {
+      mode,
+      hosted,
+      // Behind a reverse proxy or in a container, the server listens on every interface.
+      host: env.PERFECT_SUIT_HOST ?? '0.0.0.0',
+      port: parsePort(env.PERFECT_SUIT_PORT ?? env.PORT),
+      dataDir,
+      // Claude Code is never used in hosted mode: a subscription can't serve other people.
+      claudePath: null,
+      webDistDir: null,
+      logLevel: level ?? 'info',
+      maxParallel: parseParallel(env.PERFECT_SUIT_MAX_PARALLEL),
+    };
+  }
+
   const host = env.PERFECT_SUIT_HOST ?? '127.0.0.1';
   // Exposing the server beyond loopback requires an explicit, deliberate opt-in:
   // the app has no user accounts and is designed for a single local user.
   if (!LOOPBACK_HOSTS.has(host) && env.PERFECT_SUIT_ALLOW_NON_LOOPBACK !== 'I_UNDERSTAND_THE_RISK') {
     throw new Error(
-      `Refusing to bind to "${host}". Perfect Suit is a single-user local app and only listens on loopback (127.0.0.1).`,
+      `Refusing to bind to "${host}". Perfect Suit is a single-user local app and only listens on loopback (127.0.0.1). To serve other people, use hosted mode (PERFECT_SUIT_MODE=hosted).`,
     );
   }
-  const level = env.PERFECT_SUIT_LOG_LEVEL as AppConfig['logLevel'] | undefined;
   return {
+    mode,
     host,
     port: parsePort(env.PERFECT_SUIT_PORT),
-    dataDir: env.PERFECT_SUIT_DATA_DIR && env.PERFECT_SUIT_DATA_DIR.length > 0 ? env.PERFECT_SUIT_DATA_DIR : defaultDataDir(platform(), env),
+    dataDir,
     claudePath: env.PERFECT_SUIT_CLAUDE_PATH && env.PERFECT_SUIT_CLAUDE_PATH.length > 0 ? env.PERFECT_SUIT_CLAUDE_PATH : null,
     webDistDir: null,
     logLevel: level ?? 'info',

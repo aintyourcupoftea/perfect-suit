@@ -12,6 +12,7 @@ export type AiErrorCode =
   | 'AI_TIMEOUT'
   | 'AI_CANCELLED'
   | 'AI_BAD_OUTPUT'
+  | 'AI_REFUSED'
   | 'AI_FAILED';
 
 const DEFAULTS: Record<AiErrorCode, { status: number; message: string; action: string | null; retryable: boolean }> = {
@@ -75,6 +76,12 @@ const DEFAULTS: Record<AiErrorCode, { status: number; message: string; action: s
     message: 'Claude returned an answer we could not use.',
     action: 'Try again. If it keeps failing, try a different model in Settings.',
     retryable: true,
+  },
+  AI_REFUSED: {
+    status: 422,
+    message: 'Claude declined to process this request.',
+    action: 'Check the resume or job text for anything unusual, then try again.',
+    retryable: false,
   },
   AI_FAILED: {
     status: 502,
