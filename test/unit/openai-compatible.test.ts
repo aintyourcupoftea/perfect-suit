@@ -46,7 +46,7 @@ function fakeApi(replies: Array<Reply | ((s: Sent) => Reply)>) {
   return { sent, fetchImpl };
 }
 
-function provider(replies: Array<Reply | ((s: Sent) => Reply)>, opts: { key?: string | null; base?: string | null; models?: Record<string, string | null>; effort?: boolean } = {}) {
+function provider(replies: Array<Reply | ((s: Sent) => Reply)>, opts: { key?: string | null; base?: string | null; models?: Record<string, string | null>; effort?: boolean | (() => boolean) } = {}) {
   const api = fakeApi(replies);
   const warnings: string[] = [];
   const calls: Array<{ ok: boolean; errorCode: string | null; model: string | null }> = [];
@@ -54,7 +54,7 @@ function provider(replies: Array<Reply | ((s: Sent) => Reply)>, opts: { key?: st
     apiKey: () => (opts.key === undefined ? KEY : opts.key),
     baseUrl: () => (opts.base === undefined ? BASE : opts.base),
     models: () => opts.models ?? { sonnet: 'test/model-a', opus: 'test/model-b', haiku: null },
-    reasoningEffort: () => opts.effort ?? false,
+    reasoningEffort: typeof opts.effort === 'function' ? opts.effort : () => (opts.effort as boolean | undefined) ?? false,
     maxConcurrent: 2,
     fetch: api.fetchImpl,
     maxRetries: 1,
@@ -119,6 +119,49 @@ describe('OpenAI-compatible provider', () => {
     expect(sent[0]!.body!.reasoning_effort).toBe('high');
   });
 
+  it('follows the effort setting on every call, remembering only that a service refused it', async () => {
+    let on = false;
+    const { p, sent } = provider(
+      [ok({ status: 'ready', note: 'a' }), ok({ status: 'ready', note: 'b' }), fail(400, 'Unsupported parameter: reasoning_effort'), ok({ status: 'ready', note: 'c' }), ok({ status: 'ready', note: 'd' })],
+      { effort: () => on },
+    );
+    await p.generate(request());
+    on = true;
+    await p.generate(request());
+    expect(sent[0]!.body).not.toHaveProperty('reasoning_effort');
+    expect(sent[1]!.body!.reasoning_effort).toBe('medium');
+    // Another model that refuses it: left out from then on, for that model only.
+    await p.generate(request({ model: 'opus' }));
+    await p.generate(request({ model: 'opus' }));
+    expect(sent[2]!.body!.reasoning_effort).toBe('medium');
+    expect(sent[3]!.body).not.toHaveProperty('reasoning_effort');
+    expect(sent[4]!.body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('asks again with room for the whole answer when one is cut off, within the limit a service names', async () => {
+    const { p, sent } = provider([
+      ok('{"status":"rea', { finish: 'length' }),
+      fail(400, 'Invalid max_tokens value, the valid range of max_tokens is [1, 8192]'),
+      ok({ status: 'ready', note: 'whole' }),
+    ]);
+    const res = await p.generate(request());
+    expect((res.data as { note: string }).note).toBe('whole');
+    expect(sent[0]!.body).not.toHaveProperty('max_tokens');
+    expect(sent[1]!.body!.max_tokens).toBe(32_000);
+    expect(sent[2]!.body!.max_tokens).toBe(8192);
+    expect(sent[2]!.body!.response_format).toMatchObject({ type: 'json_schema' });
+  });
+
+  it('doesn’t try other request shapes for a content-policy block or an unknown model', async () => {
+    const policy = provider([fail(400, 'Invalid prompt: your prompt was flagged as potentially violating our usage policy.', 'invalid_prompt')]);
+    await expectCode(policy.p.generate(request()), 'AI_REFUSED');
+    expect(policy.sent).toHaveLength(1);
+    const model = provider([fail(400, 'vendor/typo is not a valid model ID')]);
+    const err = await expectCode(model.p.generate(request()), 'AI_MODEL_UNAVAILABLE');
+    expect(model.sent).toHaveLength(1);
+    expect(err.message).toContain('test/model-a');
+  });
+
   it('steps down to JSON mode, then to instructions only, when a service rejects structured output, and remembers it', async () => {
     const { p, sent, warnings } = provider([
       fail(400, 'response_format json_schema is not supported for this model'),
@@ -160,7 +203,11 @@ describe('OpenAI-compatible provider', () => {
   });
 
   it('treats a cut-off answer, a refusal and a content filter as such', async () => {
-    await expectCode(provider([ok('{"status":"rea', { finish: 'length' })]).p.generate(request()), 'AI_BAD_OUTPUT');
+    // Cut off even with room for the whole answer: reported, not retried again.
+    const cut = provider([ok('{"status":"rea', { finish: 'length' }), ok('{"status":"rea', { finish: 'length' })]);
+    const e = await expectCode(cut.p.generate(request()), 'AI_BAD_OUTPUT');
+    expect(e.message).toMatch(/cut off/);
+    expect(cut.sent).toHaveLength(2);
     await expectCode(provider([ok('', { refusal: 'I can’t help with that.' })]).p.generate(request()), 'AI_REFUSED');
     await expectCode(provider([ok('', { finish: 'content_filter' })]).p.generate(request()), 'AI_REFUSED');
   });

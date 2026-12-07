@@ -164,6 +164,15 @@ describe('AnthropicApiProvider', () => {
     expect(JSON.stringify(err.toBody())).not.toContain('optional properties');
   });
 
+  it('counts a gateway as its own recipient for the privacy notice', async () => {
+    const direct = new AnthropicApiProvider({ apiKey: () => KEY, maxConcurrent: 1 });
+    expect(direct.serviceKey()).toBe('anthropic');
+    expect((await direct.status()).service).toBe('Claude');
+    const gateway = new AnthropicApiProvider({ apiKey: () => KEY, baseUrl: () => 'https://llm-gateway.example.com', maxConcurrent: 1 });
+    expect(gateway.serviceKey()).toBe('anthropic:llm-gateway.example.com');
+    expect((await gateway.status()).service).toBe('llm-gateway.example.com');
+  });
+
   it('needs a key, and never sends a request without one', async () => {
     const { p, sent } = provider([], { key: null });
     await expectCode(p.generate(request()), 'AI_NOT_AUTHENTICATED');

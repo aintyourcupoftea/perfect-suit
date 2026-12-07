@@ -3,6 +3,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
 import type { ModelChoice } from '../../shared/common.ts';
 import { AiError } from './errors.ts';
+import { serviceNameFor } from './openai-compatible.ts';
 import { redactSecrets } from './redact.ts';
 import { Semaphore } from './semaphore.ts';
 import type { AiCallObserver, AiProvider, ProviderProblem, ProviderStatus, StructuredRequest, StructuredResponse } from './types.ts';
@@ -77,6 +78,17 @@ export class AnthropicApiProvider implements AiProvider {
     this.semaphore = new Semaphore(Math.max(1, opts.maxConcurrent));
   }
 
+  /** A gateway is a different recipient from Anthropic itself, so it has its own key and name for the privacy notice. */
+  serviceKey(): string {
+    const base = this.baseUrl();
+    return base === DEFAULT_API_BASE_URL ? 'anthropic' : `anthropic:${new URL(base).host}`;
+  }
+
+  private service(): string {
+    const base = this.baseUrl();
+    return base === DEFAULT_API_BASE_URL ? 'Claude' : serviceNameFor(base);
+  }
+
   private modelId(choice: ModelChoice): string {
     return this.opts.models?.()[choice]?.trim() || API_MODEL_IDS[choice];
   }
@@ -117,6 +129,7 @@ export class AnthropicApiProvider implements AiProvider {
       ready: false,
       problems: [],
       checkedAt: new Date().toISOString(),
+      service: this.service(),
     };
     if (!key) {
       base.problems.push(problemFrom(noKey()));

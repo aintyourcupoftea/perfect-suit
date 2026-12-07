@@ -83,13 +83,31 @@ export function serviceNameFor(baseUrl: string | null): string {
   }
 }
 
-/** How a request is shaped for one address and model, learned from what the service accepts. */
-interface Shape {
+/**
+ * What one address and model has refused, learned from its answers. Only
+ * refusals are remembered, so a setting changed in Settings (sending the
+ * effort) takes effect on the next call.
+ */
+interface Learned {
   /** 0: response_format json_schema · 1: response_format json_object · 2: no response_format. */
   format: 0 | 1 | 2;
-  effort: boolean;
   usage: boolean;
+  effortRejected: boolean;
+  /** How an output limit is sent when one is needed, and the largest the service accepts. */
+  tokenParam: 'max_tokens' | 'max_completion_tokens' | null;
+  tokenCap: number | null;
 }
+
+/** One request's shape: what is learned, plus this call's choices. */
+interface Shape extends Learned {
+  effort: boolean;
+  /** An output limit, sent only after an answer was cut off without one. */
+  tokens: number | null;
+}
+
+/** The output limit asked for after an answer was cut off: room for the largest result. */
+const RETRY_OUTPUT_TOKENS = 32_000;
+const START: Learned = { format: 0, usage: true, effortRejected: false, tokenParam: 'max_tokens', tokenCap: null };
 
 interface Completion {
   content: string;
@@ -119,7 +137,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   private readonly opts: OpenAiCompatibleOptions;
   private readonly semaphore: Semaphore;
   private readonly inflight = new Set<AbortController>();
-  private readonly shapes = new Map<string, Shape>();
+  private readonly learned = new Map<string, Learned>();
   private cached: { value: ProviderStatus; at: number; key: string } | null = null;
   private listed: { key: string; ids: string[] } | null = null;
   private shuttingDown = false;
@@ -310,12 +328,18 @@ export class OpenAiCompatibleProvider implements AiProvider {
       const release = await this.semaphore.acquire(req.signal);
       try {
         let prompt = req.prompt;
+        let tokens: number | null = null;
         for (;;) {
           attempts++;
-          const done = await this.complete(req, modelId, schema, prompt);
+          const done = await this.complete(req, modelId, schema, prompt, tokens);
           model = done.model ?? modelId;
           if (done.outputTokens !== null) outputTokens = (outputTokens ?? 0) + done.outputTokens;
           if (done.refusal.trim() || done.finish === 'content_filter') throw serviceError(svc, 'AI_REFUSED');
+          if (done.finish === 'length' && tokens === null && attempts < 3) {
+            // Some services stop at a small default when no limit is sent; ask once more with room for the whole answer.
+            tokens = RETRY_OUTPUT_TOKENS;
+            continue;
+          }
           if (done.finish === 'length') {
             throw serviceError(svc, 'AI_BAD_OUTPUT', { message: `${svc}’s answer was cut off before it was complete.`, action: 'Choose a model with a longer output limit in Settings → AI connection.' });
           }
@@ -341,14 +365,17 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   /** One answer, adapting the request's shape to what this service accepts. */
-  private async complete(req: StructuredRequest<unknown>, modelId: string, schema: Record<string, unknown>, prompt: string): Promise<Completion> {
-    const shapeKey = `${this.base()}\u0000${modelId}`;
-    let shape: Shape = this.shapes.get(shapeKey) ?? { format: 0, effort: this.opts.reasoningEffort?.() ?? false, usage: true };
+  private async complete(req: StructuredRequest<unknown>, modelId: string, schema: Record<string, unknown>, prompt: string, tokens: number | null): Promise<Completion> {
+    const key = `${this.base()}\u0000${modelId}`;
     for (;;) {
+      const learned = this.learned.get(key) ?? START;
+      const shape: Shape = {
+        ...learned,
+        effort: (this.opts.reasoningEffort?.() ?? false) && !learned.effortRejected,
+        tokens: tokens !== null && learned.tokenParam ? Math.min(tokens, learned.tokenCap ?? tokens) : null,
+      };
       try {
-        const done = await this.send(req, modelId, schema, prompt, shape);
-        this.shapes.set(shapeKey, shape);
-        return done;
+        return await this.send(req, modelId, schema, prompt, shape);
       } catch (err) {
         if (!(err instanceof Rejected)) throw err;
         const next = relax(shape, err.detail);
@@ -357,8 +384,8 @@ export class OpenAiCompatibleProvider implements AiProvider {
           this.opts.log?.warn(`${this.service()} refused ${req.task} (${modelId}): HTTP ${err.status} ${detail}`);
           throw serviceError(this.service(), 'AI_FAILED', { details: { apiStatus: err.status } });
         }
-        this.opts.log?.warn(`${this.service()} refused a request shape for ${modelId} (HTTP ${err.status} ${detail}); retrying with ${describe(next, shape)}.`);
-        shape = next;
+        this.opts.log?.warn(`${this.service()} refused a request shape for ${modelId} (HTTP ${err.status} ${detail}); retrying with ${describe(next, learned)}.`);
+        this.learned.set(key, next);
       }
     }
   }
@@ -377,6 +404,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       stream: true,
       ...(shape.usage ? { stream_options: { include_usage: true } } : {}),
       ...(shape.effort ? { reasoning_effort: req.effort } : {}),
+      ...(shape.tokens !== null && shape.tokenParam ? { [shape.tokenParam]: shape.tokens } : {}),
       ...(shape.format === 0 ? { response_format: { type: 'json_schema', json_schema: { name: 'result', strict: false, schema } } } : {}),
       ...(shape.format === 1 ? { response_format: { type: 'json_object' } } : {}),
     };
@@ -397,7 +425,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         const res = await this.fetchImpl()(`${this.base()}/chat/completions`, { method: 'POST', headers: this.headers(), body: JSON.stringify(body), signal: controller.signal });
         if (!res.ok) {
           const text = await res.text().catch(() => '');
-          const err = this.httpError(res.status, text, modelId);
+          const err = this.httpError(res.status, text, modelId, shape.tokens !== null);
           if (err instanceof AiError && transient(res.status, text) && attempt < maxRetries) {
             await this.pause(attempt, res.headers.get('retry-after'), req.signal);
             continue;
@@ -443,7 +471,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 
   /** An HTTP failure as the app's own error, or a Rejected when the request's shape may be what the service objects to. */
-  private httpError(status: number, text: string, modelId: string | null): AiError | Rejected {
+  private httpError(status: number, text: string, modelId: string | null, sentTokens = false): AiError | Rejected {
     const svc = this.service();
     const detail = errorDetail(text);
     if (status === 401 || status === 403) {
@@ -461,10 +489,20 @@ export class OpenAiCompatibleProvider implements AiProvider {
       });
     }
     if (status === 408) return serviceError(svc, 'AI_TIMEOUT');
+    const said = `${detail.code} ${detail.message}`;
+    if (status === 400 || status === 422) {
+      // Not about the request's shape: no other shape would help.
+      if (/invalid_prompt|content[_ ]?(policy|filter|management)|flagged|safety system|moderation/i.test(said)) return serviceError(svc, 'AI_REFUSED');
+      if (modelId && /not a valid model|invalid model|no such model|unknown model|model.{0,40}(not found|does not exist|is not supported|not available)/i.test(said)) {
+        return serviceError(svc, 'AI_MODEL_UNAVAILABLE', { message: `${svc} has no model called “${modelId}”.`, action: 'Check the model names in Settings → AI connection.' });
+      }
+      // A limit too large for the model reads like a context error; let the shape adapt instead.
+      if (sentTokens && /max_tokens|max_completion_tokens|completion|output tokens/i.test(said)) return new Rejected(status, said.trim());
+    }
     if (status === 413 || /context.{0,24}(length|window|limit)|maximum context|too many tokens|prompt is too long|reduce the length|input.{0,20}too long/i.test(detail.message)) {
       return serviceError(svc, 'AI_INPUT_TOO_LARGE');
     }
-    if (status === 400 || status === 422) return new Rejected(status, `${detail.code} ${detail.message}`.trim());
+    if (status === 400 || status === 422) return new Rejected(status, said.trim());
     if (status >= 500) return serviceError(svc, 'AI_OVERLOADED');
     this.opts.log?.warn(`${svc} answered HTTP ${status}: ${redactSecrets(detail.message, [this.opts.apiKey()]).slice(0, 400)}`);
     return serviceError(svc, 'AI_FAILED', { details: { apiStatus: status } });
@@ -486,21 +524,32 @@ export class OpenAiCompatibleProvider implements AiProvider {
   }
 }
 
-/** The next, more conservative request shape after a rejection, or null when there is nothing left to drop. */
-function relax(shape: Shape, detail: string): Shape | null {
-  // The error text is only a hint for which part to drop first; without one, drop in a fixed order.
-  if (shape.usage && /stream_options|include_usage/i.test(detail)) return { ...shape, usage: false };
-  if (shape.effort && /reasoning/i.test(detail)) return { ...shape, effort: false };
-  if (shape.format < 2 && /response_format|json_schema|json_object|schema|structured|json mode/i.test(detail)) return { ...shape, format: (shape.format + 1) as Shape['format'] };
-  if (shape.format < 2) return { ...shape, format: (shape.format + 1) as Shape['format'] };
-  if (shape.effort) return { ...shape, effort: false };
-  if (shape.usage) return { ...shape, usage: false };
+/** What to remember after a rejection, or null when there is nothing left to drop. */
+function relax(shape: Shape, detail: string): Learned | null {
+  const { effort: _effort, tokens: _tokens, ...learned } = shape;
+  // The error text is only a hint for which part to change first; without one, drop in a fixed order.
+  if (shape.usage && /stream_options|include_usage/i.test(detail)) return { ...learned, usage: false };
+  if (shape.effort && /reasoning/i.test(detail)) return { ...learned, effortRejected: true };
+  if (shape.tokens !== null && /max_tokens|max_completion_tokens|completion|output tokens/i.test(detail)) {
+    // "the valid range of max_tokens is [1, 8192]": use the largest limit it names.
+    const named = [...detail.matchAll(/\d[\d,]*/g)].map((m) => Number(m[0].replace(/,/g, ''))).filter((n) => n >= 1024 && n < shape.tokens!);
+    if (named.length > 0) return { ...learned, tokenCap: Math.max(...named) };
+    if (shape.tokenParam === 'max_tokens') return { ...learned, tokenParam: 'max_completion_tokens' };
+    return { ...learned, tokenParam: null };
+  }
+  if (shape.format < 2 && /response_format|json_schema|json_object|schema|structured|json mode/i.test(detail)) return { ...learned, format: (shape.format + 1) as Learned['format'] };
+  if (shape.format < 2) return { ...learned, format: (shape.format + 1) as Learned['format'] };
+  if (shape.effort) return { ...learned, effortRejected: true };
+  if (shape.usage) return { ...learned, usage: false };
+  if (shape.tokens !== null && shape.tokenParam) return { ...learned, tokenParam: null };
   return null;
 }
 
-function describe(next: Shape, prev: Shape): string {
+function describe(next: Learned, prev: Learned): string {
   if (next.format !== prev.format) return ['a JSON schema', 'JSON mode', 'JSON described in the instructions'][next.format]!;
-  if (next.effort !== prev.effort) return 'no reasoning effort';
+  if (next.effortRejected !== prev.effortRejected) return 'no reasoning effort';
+  if (next.tokenCap !== prev.tokenCap) return `an output limit of ${next.tokenCap}`;
+  if (next.tokenParam !== prev.tokenParam) return next.tokenParam ? `the output limit sent as ${next.tokenParam}` : 'no output limit';
   return 'no usage report';
 }
 

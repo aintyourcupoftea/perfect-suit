@@ -96,7 +96,7 @@ function OtherServiceNotice({ ai }: { ai: ProviderStatus }) {
   return (
     <div className="stack">
       <p className="lead" style={{ color: 'var(--ink)' }}>
-        Perfect Suit runs on your computer. The AI parts go to {svc}. Here is exactly what happens.
+        {nearby ? `Perfect Suit runs on your computer, and so does its AI: a model server (${svc}) on this computer or your own network.` : `Perfect Suit runs on your computer. The AI parts go to ${svc}.`} Here is exactly what happens.
       </p>
       <dl className="kv" style={{ gridTemplateColumns: 'minmax(140px, max-content) 1fr', rowGap: 14, fontSize: 'var(--t-md)' }}>
         <dt>What is sent</dt>
@@ -104,7 +104,7 @@ function OtherServiceNotice({ ai }: { ai: ProviderStatus }) {
         <dt>Where it goes</dt>
         <dd>
           {nearby
-            ? `To ${svc}, at the address you chose in Settings: a model on this computer or your own network. Nothing goes to an outside AI service, analytics or tracker.`
+            ? `To the model server at the address you chose in Settings (${svc}). Nothing goes to an outside AI service, analytics or tracker.`
             : `To ${svc}, at the address you chose in Settings, with your key. Nothing goes anywhere else: no analytics, no tracking, no other services. A router such as OpenRouter passes it on to the company that makes the model you chose.`}
         </dd>
         <dt>How long it’s kept</dt>
