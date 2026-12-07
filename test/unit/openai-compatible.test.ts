@@ -266,6 +266,16 @@ describe('OpenAI-compatible provider', () => {
     await expectCode(limited.p.generate(request()), 'AI_RATE_LIMITED');
   });
 
+  it('explains that a free model\'s limit is shared, rather than blaming the person\'s requests', async () => {
+    const upstream = (): Reply => fail(429, 'Provider returned error');
+    const free = provider([upstream(), upstream()], { models: { sonnet: 'vendor/model:free', opus: null, haiku: null } });
+    const err = await expectCode(free.p.generate(request()), 'AI_RATE_LIMITED');
+    expect(err.message).toContain('vendor/model:free');
+    expect(err.action).toMatch(/share one limit/);
+    const paid = provider([upstream(), upstream()]);
+    expect((await expectCode(paid.p.generate(request()), 'AI_RATE_LIMITED')).action).not.toMatch(/free/i);
+  });
+
   it('needs an address, a model and (away from this computer) a key before sending anything', async () => {
     const none = provider([], { key: null });
     const s = await none.p.status();

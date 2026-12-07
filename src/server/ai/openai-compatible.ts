@@ -448,7 +448,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
             await this.pause(attempt, null, req.signal);
             continue;
           }
-          if (err.status === 429) throw serviceError(this.service(), 'AI_RATE_LIMITED');
+          if (err.status === 429) throw this.rateLimited(modelId, err.message);
           if (err.status !== null && err.status >= 500) throw serviceError(this.service(), 'AI_OVERLOADED');
           throw serviceError(this.service(), 'AI_FAILED');
         }
@@ -483,6 +483,21 @@ export class OpenAiCompatibleProvider implements AiProvider {
     });
   }
 
+  /**
+   * A free model's limit is shared by everyone using it, so waiting a minute may not help
+   * and nothing the person did caused it; say so, rather than the usual advice.
+   */
+  private rateLimited(modelId: string | null, text: string): AiError {
+    const svc = this.service();
+    if (modelId?.endsWith(':free') || /shared_pool|rate-limited upstream/i.test(text)) {
+      return serviceError(svc, 'AI_RATE_LIMITED', {
+        message: `The free model “${modelId ?? 'you chose'}” is at its limit right now.`,
+        action: `Free models on ${svc} share one limit with everyone using them, so this isn’t caused by your requests. Try again in a few minutes, pick another model in Settings → AI connection, or add credit and use a paid model.`,
+      });
+    }
+    return serviceError(svc, 'AI_RATE_LIMITED');
+  }
+
   /** An HTTP failure as the app's own error, or a Rejected when the request's shape may be what the service objects to. */
   private httpError(status: number, text: string, modelId: string | null, sentTokens = false): AiError | Rejected {
     const svc = this.service();
@@ -493,7 +508,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     if (status === 402 || /insufficient_quota|credit|billing/i.test(detail.code)) {
       return serviceError(svc, 'AI_USAGE_LIMIT', { message: `The ${svc} account is out of credit.`, action: `Add credit or raise the spend limit with ${svc}, then try again.` });
     }
-    if (status === 429) return serviceError(svc, 'AI_RATE_LIMITED');
+    if (status === 429) return this.rateLimited(modelId, text);
     if (status === 404) {
       if (!modelId) return new Rejected(404, detail.message);
       return serviceError(svc, 'AI_MODEL_UNAVAILABLE', {
