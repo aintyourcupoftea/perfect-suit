@@ -1,6 +1,7 @@
-import { Archive, ChevronsUpDown, LayoutGrid, Menu, Monitor, Moon, Scissors, Settings2, Sun, UserRound, UsersRound, X } from 'lucide-react';
+import { Archive, ChevronsUpDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Scissors, Settings2, Sun, UserRound, UsersRound, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { api } from '../lib/api.ts';
 import { useStatus } from '../lib/hooks.ts';
 import { useTheme, type ThemeChoice } from '../lib/theme.ts';
 import { ActivityNotices, ActivityTray, useActivityFeed } from './Activity.tsx';
@@ -15,11 +16,27 @@ const NAV = [
   { to: '/settings', label: 'Settings', icon: Settings2 },
 ];
 
+/** Hosted: who is signed in; it opens Settings, where the account is managed. */
+function AccountLine({ email }: { email: string }) {
+  return (
+    <NavLink to="/settings" className="profile-line" title="Your account">
+      <span className="profile-mono" aria-hidden="true">
+        {email.charAt(0).toUpperCase()}
+      </span>
+      <span className="profile-who">
+        <span>Signed in</span>
+        <strong style={{ overflowWrap: 'anywhere' }}>{email}</strong>
+      </span>
+    </NavLink>
+  );
+}
+
 /** Whose data is on screen, always in view; it opens the Profiles page to switch. */
 function ProfileLine() {
   const { data } = useStatus();
   const w = data?.workspace;
   if (!w) return null;
+  if (data.account) return <AccountLine email={data.account.email} />;
   return (
     <NavLink to="/profiles" className="profile-line" title="Switch or add profiles">
       <span className="profile-mono" aria-hidden="true">
@@ -38,12 +55,34 @@ function AiStatusLine() {
   const { data } = useStatus();
   const ai = data?.ai;
   const tone = !ai ? '' : ai.ready ? 'ok' : ai.installed ? 'warn' : 'bad';
-  const text = !ai ? 'Checking Claude…' : ai.ready ? `Claude ready · ${ai.subscriptionType ? `${ai.subscriptionType[0]!.toUpperCase()}${ai.subscriptionType.slice(1)} plan` : 'signed in'}` : ai.problems[0]?.message ?? 'Claude not ready';
+  let text: string;
+  if (!ai) text = 'Checking Claude…';
+  else if (!ai.ready) text = ai.problems[0]?.message ?? 'Claude not ready';
+  else if (data.account) text = `Claude ready · ${data.account.aiCallsToday} of ${data.account.dailyAiCalls} requests today`;
+  else if (ai.provider === 'anthropic-api') text = 'Claude ready · API key';
+  else text = `Claude ready · ${ai.subscriptionType ? `${ai.subscriptionType[0]!.toUpperCase()}${ai.subscriptionType.slice(1)} plan` : 'signed in'}`;
   return (
-    <NavLink to="/settings" className="status-line" title="Claude Code connection">
+    <NavLink to="/settings" className="status-line" title="Claude connection">
       <span className={`dot ${tone}`} aria-hidden="true" />
       <span>{text}</span>
     </NavLink>
+  );
+}
+
+function SignOut() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-quiet btn-sm"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void api('POST', '/api/auth/logout').finally(() => window.location.assign('/'));
+      }}
+    >
+      <LogOut className="icon-sm" aria-hidden="true" /> Sign out
+    </button>
   );
 }
 
@@ -70,6 +109,8 @@ function ThemeSwitch() {
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const hosted = useStatus().data?.mode === 'hosted';
+  const nav = hosted ? NAV.filter((n) => n.to !== '/profiles') : NAV;
   const feed = useActivityFeed();
   const underWay = feed.active.length + feed.finished.length;
   useEffect(() => setOpen(false), [location.pathname]);
@@ -95,7 +136,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </NavLink>
         <ProfileLine />
         <nav className="nav">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>
               <Icon className="icon" aria-hidden="true" />
               {label}
@@ -105,7 +146,14 @@ export function Shell({ children }: { children: ReactNode }) {
         <ActivityTray feed={feed} />
         <div className="sidebar-foot">
           <AiStatusLine />
-          <span>Runs on this computer. Your data stays local.</span>
+          {hosted ? (
+            <div className="foot-row">
+              <span>Your data is kept in your account.</span>
+              <SignOut />
+            </div>
+          ) : (
+            <span>Runs on this computer. Your data stays local.</span>
+          )}
           <div className="foot-row">
             <span>Appearance</span>
             <ThemeSwitch />

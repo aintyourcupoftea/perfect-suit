@@ -44,7 +44,7 @@ describe('profiles', () => {
   it('starts with one profile kept in the data folder itself, named from the resume once it is read', async () => {
     const before = await status(t);
     expect(before.workspace).toMatchObject({ name: 'My profile', active: true, count: 1 });
-    expect(before.storage.profileDir).toBe(before.storage.dataDir);
+    expect(before.storage!.profileDir).toBe(before.storage!.dataDir);
     await setUp(t);
     first = (await status(t)).workspace;
     expect(first.name).toBe('Jordan');
@@ -70,7 +70,7 @@ describe('profiles', () => {
     expect(now.workspace).toMatchObject({ id: second.id, count: 2 });
     expect(now.profile.hasProfile).toBe(false);
     expect(now.privacy.acknowledged).toBe(false);
-    expect(now.storage.profileDir).toContain(join('workspaces', second.id));
+    expect(now.storage!.profileDir).toContain(join('workspaces', second.id));
     expect((await t.get('/api/fittings')).json()).toEqual([]);
     expect((await t.get('/api/applications')).json()).toEqual([]);
     expect((await t.get('/api/settings')).json()).toMatchObject({ gapThreshold: 25, model: 'opus', allowPaidUsage: false, activeProfileVersionId: null });

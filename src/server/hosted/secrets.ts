@@ -31,20 +31,25 @@ function read(env: NodeJS.ProcessEnv, names: string[]): string | null {
   return null;
 }
 
+/** The server secret alone, for the admin command (which never needs the API key). */
+export function loadServerSecret(env: NodeJS.ProcessEnv = process.env): Buffer {
+  const secret = read(env, ['PERFECT_SUIT_SECRET']);
+  if (!secret || secret.length < 32) {
+    throw new Error('Hosted mode needs PERFECT_SUIT_SECRET_FILE or PERFECT_SUIT_SECRET: at least 32 random characters (for example `openssl rand -base64 48`).');
+  }
+  return Buffer.from(secret, 'utf8');
+}
+
 export function loadHostedSecrets(env: NodeJS.ProcessEnv = process.env, scrub = env === process.env): HostedSecrets {
   const apiKey = read(env, ['PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY']);
   if (!apiKey) {
     throw new Error('Hosted mode needs the Claude API key: set ANTHROPIC_API_KEY_FILE (recommended) or ANTHROPIC_API_KEY.');
   }
   if (/\s/.test(apiKey)) throw new Error('The Claude API key contains whitespace; check the secret.');
-  const secret = read(env, ['PERFECT_SUIT_SECRET']);
-  if (!secret || secret.length < 32) {
-    throw new Error('Hosted mode needs PERFECT_SUIT_SECRET_FILE or PERFECT_SUIT_SECRET: at least 32 random characters (for example `openssl rand -base64 48`).');
-  }
+  const secretBytes = loadServerSecret(env);
   if (scrub) {
     for (const name of ['PERFECT_SUIT_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY', 'PERFECT_SUIT_SECRET', 'ANTHROPIC_AUTH_TOKEN']) delete env[name];
   }
-  const secretBytes = Buffer.from(secret, 'utf8');
   return {
     apiKey: () => apiKey,
     serverSecret: () => secretBytes,

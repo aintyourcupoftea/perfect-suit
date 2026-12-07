@@ -16,7 +16,7 @@ It runs entirely on your own computer: a Mac, Windows or Linux. The only thing t
 | Node.js | **24 or newer** (`node --version`). Install the LTS version from [nodejs.org](https://nodejs.org) (all systems), `brew install node` (Mac) or `winget install OpenJS.NodeJS.LTS` (Windows). |
 | Claude Code | Installed and signed in with a Claude **Pro or Max** account. Check with `claude auth status`. On Windows the native installer is simplest (`irm https://claude.ai/install.ps1 \| iex` in PowerShell); Git for Windows is not needed. |
 
-No API key, database server, Docker or browser extension is needed.
+No API key, database server, Docker or browser extension is needed. (If you'd rather use a Claude API key than Claude Code, choose **Claude API** in Settings → *AI connection*; see below.)
 
 ## Install and start
 
@@ -82,7 +82,11 @@ The browser never talks to Claude and never runs commands. The server calls your
 
 - Requests count toward your Claude plan’s **5-hour and weekly limits**, shared with claude.ai. Rough budget: 2 requests to analyse a resume, 2 per job measured, 2 per suit tailored. Pro works well with **Sonnet** (the default); **Opus** is available on Pro but uses more allowance; models that need paid usage credits (e.g. Fable) are not offered.
 - If you have enabled *usage credits* on your Claude account, use beyond your limits may be billed by Anthropic. Perfect Suit never switches to an API key on its own and refuses to run when Claude Code is signed in with a per-token account unless you explicitly allow it in Settings.
-- This design fits Anthropic’s documented allowance for a person using **their own, unmodified Claude Code with their own subscription** ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). It is **not** a basis for a hosted product: offering this to other people requires API-key authentication (or Anthropic’s approval) and a new security model — see “Hosted version” below.
+- This design fits Anthropic’s documented allowance for a person using **their own, unmodified Claude Code with their own subscription** ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). To offer Perfect Suit to other people, use **hosted mode**, which runs on the Claude API with your API key (see “Hosted version” below).
+
+### Using a Claude API key instead
+
+Settings → *AI connection* switches between **Claude Code** (the default) and **Claude API**. With the API, paste a key from [platform.claude.com](https://platform.claude.com). It is kept in the data folder (`ai-connection.json`, readable only by you) and never shown again, only its last four characters. You can also point the API at another Anthropic-compatible address, such as a company gateway. Requests are then billed per token to that key's account. Sonnet, Opus and Haiku map to `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-haiku-5-5`, with adaptive thinking and structured outputs. On Sonnet and Opus, a request Claude declines is retried server-side on a fallback model (Anthropic's `fallbacks: "default"`). An `ANTHROPIC_API_KEY` in your environment is offered as the key, but it is never used until you choose the Claude API yourself, so it can't switch you to per-token billing silently.
 
 ## Your data
 
@@ -126,6 +130,8 @@ Most settings live in the app (Settings): gap limit, model, effort, template, pa
 | `PERFECT_SUIT_LOG_LEVEL` | `info` | `debug`, `warn`, `error`, `silent` |
 | `PERFECT_SUIT_NO_OPEN` | — | `1` to not open a browser on start |
 | `PERFECT_SUIT_MAX_PARALLEL` | `4` | How many analyses, tailoring runs and panel reads run at once (1 to 8). `1` works through them one at a time, which is gentler on a small machine |
+| `PERFECT_SUIT_AI_PROVIDER` | `claude-code` | `anthropic-api` to start on the Claude API before anything is chosen in Settings |
+| `PERFECT_SUIT_MODE` | `local` | `hosted` serves many people; see [docs/HOSTING.md](docs/HOSTING.md) for its settings |
 
 ## Troubleshooting
 
@@ -185,6 +191,6 @@ assets/fonts/   Source Serif 4 and Source Sans 3 (SIL OFL) embedded in PDFs
 - **Edits are yours:** manual edits to generated documents aren’t re-fact-checked.
 - **Gap score** is an explainable estimate of evidenced requirement coverage, not a probability of getting an interview.
 
-## Hosted version (future)
+## Hosted version
 
-The business logic is independent of the runtime (provider adapter, storage, retrieval, rendering, operations), but going multi-user is a redesign, not a deploy: subscription credentials must not be used on behalf of other people, so the AI adapter would move to the Claude API with API-key billing; authentication, per-user authorization and tenant isolation, a job queue, object storage, and a review of every “local single user” assumption (loopback binding, Host/Origin checks, shared data folder) would all be required.
+`PERFECT_SUIT_MODE=hosted` turns the same code into a service other people sign in to. It has accounts (scrypt passwords, `HttpOnly`/`SameSite=Strict` session cookies), a separate database and folder per person, and the Claude API on your key, never Claude Code. Each account gets a daily AI allowance. Sign-in and costly requests are rate-limited, and only your public HTTPS origin is answered. Nothing that reaches into a computer's own folders exists in this mode. It refuses to start without its secrets. A Dockerfile is included. Setup, every setting, the security model and what stays your responsibility (privacy policy, backups, spend limits) are in **[docs/HOSTING.md](docs/HOSTING.md)**.

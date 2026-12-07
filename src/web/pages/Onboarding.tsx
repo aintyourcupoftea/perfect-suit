@@ -125,7 +125,7 @@ export function Onboarding({ status }: { status: SystemStatus }) {
               <PrivacyNotice />
             </section>
             {!status.ai.ready && (
-              <Notice tone="warn" title={status.ai.problems[0]?.message ?? 'Claude Code is not ready yet.'}>
+              <Notice tone="warn" title={status.ai.problems[0]?.message ?? 'Claude is not ready yet.'}>
                 {status.ai.problems[0]?.action} You can continue now and fix this before your first analysis.
               </Notice>
             )}

@@ -1,5 +1,47 @@
-/** What leaves the machine, where it goes, and what it costs — shown before the first AI step. */
+import { useStatus } from '../lib/hooks.ts';
+
+const WHAT_IS_SENT =
+  'The text of your resume (not the file), your profile, the job descriptions you bring, your answers to clarifying questions, and drafts of your documents while they are checked. Contact details are left out of everything except the first resume reading.';
+
+/** What leaves the machine, where it goes, and what it costs — shown before the first AI step. Worded for how this copy reaches Claude. */
 export function PrivacyNotice() {
+  const { data } = useStatus();
+  if (data?.mode === 'hosted') return <HostedNotice />;
+  if (data?.ai.provider === 'anthropic-api') return <ApiKeyNotice />;
+  return <ClaudeCodeNotice />;
+}
+
+function HostedNotice() {
+  return (
+    <div className="stack">
+      <p className="lead" style={{ color: 'var(--ink)' }}>
+        Perfect Suit is an online service. Here is exactly what happens with what you bring.
+      </p>
+      <dl className="kv" style={{ gridTemplateColumns: 'minmax(140px, max-content) 1fr', rowGap: 14, fontSize: 'var(--t-md)' }}>
+        <dt>What is stored</dt>
+        <dd>
+          Your resume file and its text, your profile, the jobs you measure and the suits made for them, in your account on this service’s server. Each
+          account’s data is kept apart from every other’s.
+        </dd>
+        <dt>What is sent to AI</dt>
+        <dd>{WHAT_IS_SENT}</dd>
+        <dt>Where it goes</dt>
+        <dd>
+          To Anthropic’s Claude, through the Claude API on this service’s own account, under Anthropic’s commercial terms: by default your text isn’t used to
+          train models and is deleted after a limited retention period. Nothing goes to any other AI service, analytics or tracker.
+        </dd>
+        <dt>What it costs you</dt>
+        <dd>Nothing per request. Each account has a daily allowance of AI requests: reading a resume takes two, measuring a job two, and tailoring a suit a few more.</dd>
+        <dt>Job links</dt>
+        <dd>When you paste a link, this service’s server fetches the page from the employer’s or job board’s site.</dd>
+        <dt>Deleting</dt>
+        <dd>Delete single suits, all your data, or your whole account in Settings at any time. Deleting removes it from the server for good.</dd>
+      </dl>
+    </div>
+  );
+}
+
+function ApiKeyNotice() {
   return (
     <div className="stack">
       <p className="lead" style={{ color: 'var(--ink)' }}>
@@ -7,10 +49,40 @@ export function PrivacyNotice() {
       </p>
       <dl className="kv" style={{ gridTemplateColumns: 'minmax(140px, max-content) 1fr', rowGap: 14, fontSize: 'var(--t-md)' }}>
         <dt>What is sent</dt>
+        <dd>{WHAT_IS_SENT}</dd>
+        <dt>Where it goes</dt>
         <dd>
-          The text of your resume (not the file), your profile, the job descriptions you bring, your answers to clarifying questions, and drafts of
-          your documents while they are checked. Contact details are left out of everything except the first resume reading.
+          To Anthropic’s Claude, through the Claude API with the API key you added in Settings (or an Anthropic-compatible address you chose there). Nothing
+          goes anywhere else: no analytics, no tracking, no other services.
         </dd>
+        <dt>How long it’s kept</dt>
+        <dd>
+          Under the commercial terms of the API account that owns the key: by default not used to train models and deleted after a limited retention period.
+          Check your organization’s settings at platform.claude.com.
+        </dd>
+        <dt>What it costs</dt>
+        <dd>
+          Every request is billed per token to that API account. Reading a resume takes two requests; each job takes two more and each tailored suit two more.
+          Opus costs more than Sonnet, and Haiku least.
+        </dd>
+        <dt>Job links</dt>
+        <dd>When you paste a link, your computer fetches the page directly from the employer’s or job board’s site.</dd>
+        <dt>Everything else</dt>
+        <dd>Profiles, analyses, documents and history are stored only on this computer, and you can delete them at any time in Settings.</dd>
+      </dl>
+    </div>
+  );
+}
+
+function ClaudeCodeNotice() {
+  return (
+    <div className="stack">
+      <p className="lead" style={{ color: 'var(--ink)' }}>
+        Perfect Suit runs on your computer, but the AI parts don’t. Here is exactly what happens.
+      </p>
+      <dl className="kv" style={{ gridTemplateColumns: 'minmax(140px, max-content) 1fr', rowGap: 14, fontSize: 'var(--t-md)' }}>
+        <dt>What is sent</dt>
+        <dd>{WHAT_IS_SENT}</dd>
         <dt>Where it goes</dt>
         <dd>
           To Anthropic’s Claude, through the Claude Code installed on this computer and signed in with your own Claude account. Nothing goes anywhere else —

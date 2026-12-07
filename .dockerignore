@@ -1,0 +1,16 @@
+# Never copied into an image: secrets, local data, build output, and anything personal.
+.env
+.env.*
+*.key
+*.pem
+secrets/
+node_modules/
+dist/
+brag-output/
+.git/
+.claude/
+.impeccable/
+test/
+docs/
+*.log
+.DS_Store

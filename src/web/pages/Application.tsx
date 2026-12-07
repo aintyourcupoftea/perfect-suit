@@ -411,6 +411,7 @@ export function ApplicationPage() {
 }
 
 function Application({ id }: { id: string }) {
+  const hosted = useStatus().data?.mode === 'hosted';
   const [params] = useSearchParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -463,11 +464,11 @@ function Application({ id }: { id: string }) {
       {params.get('new') && (
         <div style={{ marginBottom: 'var(--s-5)' }}>
           <Notice tone="ok" title="Your suit is ready and saved to history.">
-            Read it through once, make it sound like you, then save it to its folder. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
+            Read it through once, make it sound like you, then {hosted ? 'download it' : 'save it to its folder'}. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
           </Notice>
         </div>
       )}
-      <SaveSuit app={app} template={template} />
+      {!hosted && <SaveSuit app={app} template={template} />}
       <div className="tabs" role="tablist">
         {(
           [

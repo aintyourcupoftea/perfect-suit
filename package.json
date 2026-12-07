@@ -2,7 +2,7 @@
   "name": "perfect-suit",
   "version": "1.0.0",
   "private": true,
-  "description": "The Perfect Suit — a local, privacy-first job-application tailoring app powered by your own Claude Code installation.",
+  "description": "The Perfect Suit \u2014 a local, privacy-first job-application tailoring app powered by your own Claude Code installation.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {
@@ -11,6 +11,8 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning scripts/start.mjs",
     "serve": "node --disable-warning=ExperimentalWarning src/server/main.ts",
+    "serve:hosted": "PERFECT_SUIT_MODE=hosted node --disable-warning=ExperimentalWarning src/server/main.ts",
+    "admin": "node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts",
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",

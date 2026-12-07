@@ -39,7 +39,7 @@ The Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) runs a bundled Claude Co
 3. Fine-grained lockdown flags (below) and no second copy of Claude Code.
 4. Simple, observable process lifecycle: one process per request, killable.
 
-The same page says *“Advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK”* and that developers building products for others *“should use API key authentication.”* Hence: personal local use only; a hosted version must change providers (see §8).
+The same page says *“Advertised usage limits for Pro and Max plans assume ordinary, individual usage of Claude Code and the Agent SDK”* and that developers building products for others *“should use API key authentication.”* Hence: Claude Code for personal local use only; hosted mode uses the Claude API with an API key (see §8).
 
 ### Impeccable’s local-service pattern
 
@@ -146,6 +146,13 @@ Templates are data (`src/shared/templates.ts`): sizes, colours, spacing, section
 
 `npm start` checks Node, rebuilds the UI when sources changed, reuses a running instance, starts the server in-process and opens the browser. Shutdown (Ctrl+C, closing the window, SIGTERM, or a fatal error) cancels operations, stops Claude subprocesses, checkpoints SQLite and exits. Operations that were running when the process died are marked *interrupted* on the next start.
 
-## 8. Path to a hosted product
+## 8. Hosted mode
 
-Keep: the domain services, schemas, gap engine, renderers, retrieval, operation model. Replace or add: an API-key `AiProvider` (Claude API with structured outputs) — subscription credentials can’t be used on behalf of other users; accounts, authentication and per-user authorization; tenant-scoped storage (Postgres + object storage); a real job queue and worker pool; per-tenant rate limits and quotas; secrets management; and a fresh threat model — the loopback, Host and Origin assumptions above don’t carry over.
+`PERFECT_SUIT_MODE=hosted` (setup in [HOSTING.md](HOSTING.md)) keeps the domain services, schemas, gap engine, renderers, retrieval and operation model unchanged, and swaps what sits around them:
+
+- **AI:** `AnthropicApiProvider` (`src/server/ai/anthropic-api.ts`), the Claude API through the official SDK with the operator's key. It streams, uses structured outputs from the same Zod schemas (Zod still enforces the limits JSON Schema can't express), caches the fixed system prompts, uses adaptive thinking, and maps typed SDK errors to the app's codes. Each person gets a `TenantAi` wrapper that enforces their daily allowance and per-person concurrency, records diagnostics in their own database, and reports operator-side problems only as "unavailable". Locally, `SwitchableProvider` picks between Claude Code and the same API provider per call, as chosen in Settings.
+- **Tenancy:** every route reads its context from the request (`req.ctx`), never from a shared variable. Locally that is the active profile. Hosted, it is the signed-in person's own `AppContext`, opened from `users/<id>/` by `HostedRuntime` and closed when idle, so isolation is per database, not per query.
+- **Accounts:** `auth.db` (`src/server/hosted/accounts.ts`) holds users, HMAC-hashed session tokens and invite codes, and daily AI counts. Nothing else is in it.
+- **Requests:** Host and Origin are pinned to the public origin instead of loopback; HSTS is added; local-only routes (folders, Downloads, profiles, the AI connection, diagnostics, self-test) aren't registered.
+
+Not yet done: a shared rate limiter and session store for running more than one replica, Postgres and object storage for very large deployments, and email (verification and password reset go through the admin command).

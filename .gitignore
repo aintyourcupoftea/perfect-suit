@@ -3,3 +3,6 @@ dist/
 .impeccable/review/
 *.log
 .DS_Store
+.env
+.env.*
+secrets/

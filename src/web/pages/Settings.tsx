@@ -1,18 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderOpen, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { FolderOpen, KeyRound, Loader2, LogOut, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { EffortChoice, ModelChoice } from '../../shared/common.ts';
 import type { TemplateId } from '../../shared/documents.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
-import { api, type AppSettings, type DownloadCandidate, type ProviderStatus } from '../lib/api.ts';
+import { api, type AppSettings, type ConnectionView, type DownloadCandidate, type ProviderStatus, type SystemStatus } from '../lib/api.ts';
 import { fmtDate, fmtDateTime, pluralize, revealLabel } from '../lib/format.ts';
 import { qk, useFittings, useSettings, useStatus } from '../lib/hooks.ts';
 
 const MODELS: Array<{ id: ModelChoice; name: string; note: string }> = [
   { id: 'sonnet', name: 'Sonnet', note: 'Balanced quality and speed. Recommended for everyday use.' },
-  { id: 'opus', name: 'Opus', note: 'Most thorough reading and writing; uses more of your plan’s allowance.' },
+  { id: 'opus', name: 'Opus', note: 'Most thorough reading and writing; slower, and uses more allowance (or costs more on an API key).' },
   { id: 'haiku', name: 'Haiku', note: 'Fastest and lightest; less nuanced documents.' },
 ];
 
@@ -27,6 +27,100 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** Local only: Claude Code on this computer, or the Claude API with a key. The key is sent once and never shown again. */
+function AiConnection({ ai }: { ai: ProviderStatus }) {
+  const qc = useQueryClient();
+  const conn = useQuery({ queryKey: qk.connection, queryFn: () => api<ConnectionView>('GET', '/api/system/ai/connection') });
+  const [key, setKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState<string | null>(null);
+  const change = useMutation({
+    mutationFn: (patch: { provider?: ConnectionView['provider']; apiKey?: string | null; baseUrl?: string | null }) =>
+      api<{ connection: ConnectionView; status: ProviderStatus }>('PUT', '/api/system/ai/connection', patch),
+    onSuccess: (res) => {
+      qc.setQueryData(qk.connection, res.connection);
+      setKey('');
+      setBaseUrl(null);
+      void qc.invalidateQueries({ queryKey: qk.status });
+    },
+  });
+  const c = conn.data;
+  if (!c) return conn.error ? <ErrorNotice error={conn.error} /> : <LoadingBlock />;
+  const api_ = c.provider === 'anthropic-api';
+  return (
+    <>
+      <div className="stack-sm" role="radiogroup" aria-label="AI connection">
+        <label className="check">
+          <input type="radio" name="ai-connection" checked={!api_} disabled={change.isPending} onChange={() => change.mutate({ provider: 'claude-code' })} />
+          <span>
+            <strong>Claude Code</strong> <span className="muted small">— your own installation and Claude subscription. Included in your plan’s allowance.</span>
+          </span>
+        </label>
+        <label className="check">
+          <input type="radio" name="ai-connection" checked={api_} disabled={change.isPending} onChange={() => change.mutate({ provider: 'anthropic-api' })} />
+          <span>
+            <strong>Claude API</strong> <span className="muted small">— an API key from platform.claude.com. Billed per token to that account.</span>
+          </span>
+        </label>
+      </div>
+      {change.error && <ErrorNotice error={change.error} />}
+      {api_ && (
+        <form
+          className="stack-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (key.trim()) change.mutate({ apiKey: key.trim() });
+          }}
+        >
+          <div className="field" style={{ maxWidth: 480 }}>
+            <label htmlFor="api-key">API key</label>
+            <input
+              id="api-key"
+              className="input"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={c.hasKey ? `Saved key ending in ${c.keyHint}${c.keySource === 'environment' ? ' (from the environment)' : ''}` : 'sk-ant-…'}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+            <p className="xs faint">Kept only on this computer, in Perfect Suit’s private data folder. It is never shown again, only its last four characters.</p>
+          </div>
+          <div className="row">
+            <button className="btn btn-sm btn-primary" type="submit" disabled={!key.trim() || change.isPending}>
+              {change.isPending ? <Loader2 className="icon-sm spin" /> : <KeyRound className="icon-sm" />} {c.hasKey ? 'Replace key' : 'Save key'}
+            </button>
+            {c.keySource === 'settings' && (
+              <button className="btn btn-sm btn-quiet" type="button" disabled={change.isPending} onClick={() => change.mutate({ apiKey: null })}>
+                Remove saved key
+              </button>
+            )}
+          </div>
+          <details>
+            <summary className="small muted" style={{ cursor: 'pointer' }}>
+              Use another address (a gateway or proxy)
+            </summary>
+            <div className="field" style={{ maxWidth: 480, marginTop: 'var(--s-3)' }}>
+              <label htmlFor="base-url">Anthropic-compatible address</label>
+              <input id="base-url" className="input" spellCheck={false} placeholder="https://api.anthropic.com" value={baseUrl ?? c.baseUrl ?? ''} onChange={(e) => setBaseUrl(e.target.value)} />
+            </div>
+            <div className="row" style={{ marginTop: 'var(--s-2)' }}>
+              <button className="btn btn-sm" type="button" disabled={baseUrl === null || change.isPending} onClick={() => change.mutate({ baseUrl: baseUrl?.trim() ? baseUrl.trim() : null })}>
+                Use this address
+              </button>
+              {c.baseUrl && (
+                <button className="btn btn-sm btn-quiet" type="button" onClick={() => change.mutate({ baseUrl: null })}>
+                  Back to api.anthropic.com
+                </button>
+              )}
+            </div>
+          </details>
+        </form>
+      )}
+      <Connection ai={ai} />
+    </>
+  );
+}
+
 function Connection({ ai }: { ai: ProviderStatus }) {
   const qc = useQueryClient();
   const check = useMutation({
@@ -36,18 +130,31 @@ function Connection({ ai }: { ai: ProviderStatus }) {
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; model: string | null; durationMs: number; note: string }>('POST', '/api/system/ai/self-test') });
   return (
     <>
-      <dl className="kv">
-        <dt>Provider</dt>
-        <dd>Claude Code on this computer (your own installation and sign-in)</dd>
-        <dt>Installed</dt>
-        <dd>{ai.installed ? `Yes — version ${ai.version}` : 'Not found'}</dd>
-        <dt>Signed in</dt>
-        <dd>{ai.loggedIn ? `Yes — ${ai.authMethod === 'claude.ai' ? 'Claude account' : ai.authMethod}${ai.subscriptionType ? `, ${ai.subscriptionType} plan` : ''}` : 'No'}</dd>
-        <dt>Billing</dt>
-        <dd>{ai.paidUsage ? 'Per token (API / Console / cloud provider)' : 'Included in your Claude subscription'}</dd>
-        <dt>Last checked</dt>
-        <dd>{fmtDateTime(ai.checkedAt)}</dd>
-      </dl>
+      {ai.provider === 'anthropic-api' ? (
+        <dl className="kv">
+          <dt>Provider</dt>
+          <dd>Claude API with your key</dd>
+          <dt>Key</dt>
+          <dd>{ai.loggedIn ? (ai.ready ? 'Set' : 'Set, not accepted') : 'Not set'}</dd>
+          <dt>Billing</dt>
+          <dd>Per token, to the API account that owns the key</dd>
+          <dt>Last checked</dt>
+          <dd>{fmtDateTime(ai.checkedAt)}</dd>
+        </dl>
+      ) : (
+        <dl className="kv">
+          <dt>Provider</dt>
+          <dd>Claude Code on this computer (your own installation and sign-in)</dd>
+          <dt>Installed</dt>
+          <dd>{ai.installed ? `Yes — version ${ai.version}` : 'Not found'}</dd>
+          <dt>Signed in</dt>
+          <dd>{ai.loggedIn ? `Yes — ${ai.authMethod === 'claude.ai' ? 'Claude account' : ai.authMethod}${ai.subscriptionType ? `, ${ai.subscriptionType} plan` : ''}` : 'No'}</dd>
+          <dt>Billing</dt>
+          <dd>{ai.paidUsage ? 'Per token (API / Console / cloud provider)' : 'Included in your Claude subscription'}</dd>
+          <dt>Last checked</dt>
+          <dd>{fmtDateTime(ai.checkedAt)}</dd>
+        </dl>
+      )}
       {ai.problems.map((p) => (
         <Notice key={p.code} tone="warn" title={p.message}>
           {p.action}
@@ -67,6 +174,7 @@ function Connection({ ai }: { ai: ProviderStatus }) {
           {test.isPending && <Loader2 className="icon-sm spin" />} Send a test request
         </button>
       </div>
+      {ai.provider !== 'anthropic-api' && (
       <details>
         <summary className="small muted" style={{ cursor: 'pointer' }}>
           Troubleshooting
@@ -84,6 +192,93 @@ function Connection({ ai }: { ai: ProviderStatus }) {
           </li>
         </ol>
       </details>
+      )}
+    </>
+  );
+}
+
+/** Hosted only: the signed-in account, its AI allowance, the password, and leaving. */
+function Account({ account }: { account: NonNullable<SystemStatus['account']> }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const [password, setPassword] = useState('');
+  const change = useMutation({
+    mutationFn: () => api('POST', '/api/auth/password', { current, next }),
+    onSuccess: () => {
+      setCurrent('');
+      setNext('');
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', '/api/auth/account', { password, confirm: 'DELETE MY ACCOUNT' }),
+    onSuccess: () => window.location.assign('/'),
+  });
+  const signOut = useMutation({ mutationFn: () => api('POST', '/api/auth/logout'), onSettled: () => window.location.assign('/') });
+  return (
+    <>
+      <dl className="kv">
+        <dt>Email</dt>
+        <dd>{account.email}</dd>
+        <dt>AI requests today</dt>
+        <dd className="tnum">
+          {account.aiCallsToday} of {account.dailyAiCalls} <span className="muted small">— resets at midnight UTC</span>
+        </dd>
+      </dl>
+      <form
+        className="stack-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (current && next.length >= 12) change.mutate();
+        }}
+      >
+        <h4>Change password</h4>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <div className="field" style={{ minWidth: 220 }}>
+            <label htmlFor="pw-current">Current password</label>
+            <input id="pw-current" className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 220 }}>
+            <label htmlFor="pw-next">New password</label>
+            <input id="pw-next" className="input" type="password" autoComplete="new-password" minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
+          </div>
+          <button className="btn btn-sm" type="submit" disabled={!current || next.length < 12 || change.isPending}>
+            {change.isPending && <Loader2 className="icon-sm spin" />} Change password
+          </button>
+        </div>
+        <p className="xs faint">At least 12 characters. Changing it signs you out everywhere else.</p>
+        {change.isSuccess && <Notice tone="ok" title="Password changed. Other devices are signed out." />}
+        {change.error && <ErrorNotice error={change.error} />}
+      </form>
+      <div className="row">
+        <button className="btn btn-sm btn-quiet" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          <LogOut className="icon-sm" /> Sign out
+        </button>
+        <button className="btn btn-sm btn-danger" onClick={() => setLeaving(true)}>
+          <Trash2 className="icon-sm" /> Delete my account
+        </button>
+      </div>
+      <ConfirmDialog
+        open={leaving}
+        title="Delete your account?"
+        confirmLabel="Delete my account"
+        requireText="delete my account"
+        busy={remove.isPending}
+        onClose={() => {
+          setLeaving(false);
+          remove.reset();
+        }}
+        onConfirm={() => {
+          if (password) remove.mutate();
+        }}
+      >
+        <p>Your account, resumes, profile, job analyses and every suit are permanently erased from this service. Download anything you want to keep first.</p>
+        <div className="field">
+          <label htmlFor="pw-delete">Your password</label>
+          <input id="pw-delete" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        {remove.error && <ErrorNotice error={remove.error} />}
+      </ConfirmDialog>
     </>
   );
 }
@@ -224,7 +419,8 @@ export function Settings() {
   const status = useStatus();
   const settingsQ = useSettings();
   const fittings = useFittings();
-  const diag = useQuery({ queryKey: qk.diagnostics, queryFn: () => api<{ recentAiCalls: Array<{ task: string; status: string; error_code: string | null; duration_ms: number; model: string | null; created_at: string }>; aiCallCount: number; aiErrorCount: number; records: Record<string, number>; node: string }>('GET', '/api/system/diagnostics') });
+  const hosted = status.data?.mode === 'hosted';
+  const diag = useQuery({ enabled: status.data?.mode === 'local', queryKey: qk.diagnostics, queryFn: () => api<{ recentAiCalls: Array<{ task: string; status: string; error_code: string | null; duration_ms: number; model: string | null; created_at: string }>; aiCallCount: number; aiErrorCount: number; records: Record<string, number>; node: string }>('GET', '/api/system/diagnostics') });
   const [limit, setLimit] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const s = settingsQ.data;
@@ -258,13 +454,19 @@ export function Settings() {
     <div className="page">
       <PageHead
         title="Settings"
-        lead={several ? `How Perfect Suit measures and writes for ${profile.name}’s profile, and where it keeps the data. Each profile has its own settings.` : 'How Perfect Suit measures, writes, and where it keeps your data.'}
+        lead={hosted ? 'Your account, and how Perfect Suit measures and writes for you.' : several ? `How Perfect Suit measures and writes for ${profile.name}’s profile, and where it keeps the data. Each profile has its own settings.` : 'How Perfect Suit measures, writes, and where it keeps your data.'}
       />
       {patch.error && <ErrorNotice error={patch.error} />}
 
-      <Row label="Claude connection">
-        <Connection ai={status.data.ai} />
-      </Row>
+      {hosted && status.data.account ? (
+        <Row label="Your account">
+          <Account account={status.data.account} />
+        </Row>
+      ) : (
+        <Row label="AI connection">
+          <AiConnection ai={status.data.ai} />
+        </Row>
+      )}
 
       <Row label="Your gap limit">
         <p className="muted small">
@@ -355,7 +557,7 @@ export function Settings() {
             Use Opus for the one-time resume analysis <span className="muted small">— a more thorough first reading of a new resume version.</span>
           </span>
         </label>
-        <p className="xs faint">Models that need paid usage credits on your plan (such as Fable) are not offered.</p>
+        {!hosted && status.data.ai.provider !== 'anthropic-api' && <p className="xs faint">Models that need paid usage credits on your plan (such as Fable) are not offered.</p>}
       </Row>
 
       <Row label="Documents">
@@ -386,15 +588,18 @@ export function Settings() {
         </div>
       </Row>
 
-      <Row label="Saved suits">
-        <SuitFolder platform={status.data.platform} />
-      </Row>
+      {!hosted && (
+        <Row label="Saved suits">
+          <SuitFolder platform={status.data.platform} />
+        </Row>
+      )}
 
       <Row label="Privacy">
         <PrivacyNotice />
         <p className="xs faint">You accepted this notice on {fmtDateTime(status.data.privacy.acknowledgedAt)}.</p>
       </Row>
 
+      {!hosted && status.data.ai.provider !== 'anthropic-api' && (
       <Row label="Per-token billing">
         <label className="check">
           <input type="checkbox" checked={s.allowPaidUsage} onChange={(e) => patch.mutate({ allowPaidUsage: e.target.checked })} />
@@ -404,30 +609,40 @@ export function Settings() {
           </span>
         </label>
       </Row>
+      )}
 
       <Row label="Your data">
-        <dl className="kv">
-          <dt>Stored at</dt>
-          <dd className="code" style={{ background: 'none', padding: 0, overflowWrap: 'anywhere' }}>
-            {status.data.storage.profileDir}
-          </dd>
-          <dt>Records</dt>
-          <dd>
-            {diag.data ? `${diag.data.records.profiles} resume versions · ${diag.data.records.fittings} job analyses · ${diag.data.records.applications} suits` : '—'}
-          </dd>
-        </dl>
-        <p className="small muted">
-          {several ? `Everything for ${profile.name} lives in that folder` : 'Everything lives in that folder'}: a SQLite database plus uploaded resumes and generated
-          files. Suits you save to a folder are the exception: they go where “Saved suits” above says.{' '}
-          {several ? (
-            <>
-              All profiles are kept inside <span className="code">{status.data.storage.dataDir}</span>; back that folder up by copying it while the app is stopped.
-            </>
-          ) : (
-            'Back it up by copying the folder while the app is stopped.'
-          )}{' '}
-          Time Machine includes it automatically.
-        </p>
+        {status.data.storage ? (
+          <>
+            <dl className="kv">
+              <dt>Stored at</dt>
+              <dd className="code" style={{ background: 'none', padding: 0, overflowWrap: 'anywhere' }}>
+                {status.data.storage.profileDir}
+              </dd>
+              <dt>Records</dt>
+              <dd>
+                {diag.data ? `${diag.data.records.profiles} resume versions · ${diag.data.records.fittings} job analyses · ${diag.data.records.applications} suits` : '—'}
+              </dd>
+            </dl>
+            <p className="small muted">
+              {several ? `Everything for ${profile.name} lives in that folder` : 'Everything lives in that folder'}: a SQLite database plus uploaded resumes and generated
+              files. Suits you save to a folder are the exception: they go where “Saved suits” above says.{' '}
+              {several ? (
+                <>
+                  All profiles are kept inside <span className="code">{status.data.storage.dataDir}</span>; back that folder up by copying it while the app is stopped.
+                </>
+              ) : (
+                'Back it up by copying the folder while the app is stopped.'
+              )}{' '}
+              Time Machine includes it automatically.
+            </p>
+          </>
+        ) : (
+          <p className="small muted">
+            Your resumes, profile, job analyses and suits are kept in your account, apart from everyone else’s. Download the suits you want to keep; delete
+            everything here, or your whole account above.
+          </p>
+        )}
         {wipe.error && <ErrorNotice error={wipe.error} />}
         <div>
           <button className="btn btn-danger btn-sm" onClick={() => setDeleting(true)}>
@@ -436,6 +651,7 @@ export function Settings() {
         </div>
       </Row>
 
+      {!hosted && (
       <Row label="Diagnostics">
         {diag.data ? (
           <>
@@ -479,6 +695,7 @@ export function Settings() {
           <LoadingBlock />
         )}
       </Row>
+      )}
 
       <ConfirmDialog
         open={deleting}
@@ -491,9 +708,9 @@ export function Settings() {
       >
         <p>
           {several ? 'This profile’s' : 'Your'} resumes, profile versions, job analyses, every suit and its stored files, settings and diagnostics are permanently erased from
-          Perfect Suit.{several && ' The profile itself stays, empty, and other profiles are not touched.'} Suits you saved to your suit folder are your own files and stay where they are.
+          Perfect Suit.{several && ' The profile itself stays, empty, and other profiles are not touched.'}{hosted ? ' Your account stays, empty.' : ' Suits you saved to your suit folder are your own files and stay where they are.'}
         </p>
-        <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>
+        {!hosted && <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>}
       </ConfirmDialog>
     </div>
   );

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { BrandMark } from './components/marks.tsx';
 import { Shell } from './components/Shell.tsx';
 import { LoadingBlock } from './components/ui.tsx';
-import { useStatus } from './lib/hooks.ts';
+import { useSession, useStatus } from './lib/hooks.ts';
 import { ApplicationPage } from './pages/Application.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { FittingPage } from './pages/Fitting.tsx';
@@ -12,9 +12,26 @@ import { Onboarding } from './pages/Onboarding.tsx';
 import { Profile } from './pages/Profile.tsx';
 import { Profiles } from './pages/Profiles.tsx';
 import { Settings } from './pages/Settings.tsx';
+import { SignIn } from './pages/SignIn.tsx';
 import { Tailor } from './pages/Tailor.tsx';
 
-function Unavailable({ onRetry }: { onRetry: () => void }) {
+function Unavailable({ onRetry, hosted }: { onRetry: () => void; hosted: boolean }) {
+  if (hosted) {
+    return (
+      <div className="full-center">
+        <div className="stack" style={{ maxWidth: 560 }}>
+          <BrandMark className="brand-mark" />
+          <h1>Perfect Suit isn’t answering right now.</h1>
+          <p className="lead">The service may be restarting, or your connection dropped. Your work is saved.</p>
+          <div>
+            <button className="btn btn-primary" onClick={onRetry}>
+              <RefreshCw className="icon" /> Try again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="full-center">
       <div className="stack" style={{ maxWidth: 560 }}>
@@ -39,19 +56,30 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function Loading() {
+  return (
+    <div className="full-center">
+      <div style={{ width: 320 }}>
+        <LoadingBlock />
+      </div>
+    </div>
+  );
+}
+
 export function App() {
+  const session = useSession();
+  const hosted = session.data?.mode === 'hosted';
+  if (session.isError) return <Unavailable onRetry={() => void session.refetch()} hosted={false} />;
+  if (!session.data) return <Loading />;
+  if (hosted && !session.data.account) return <SignIn session={session.data} />;
+  return <Signed hosted={hosted} />;
+}
+
+function Signed({ hosted }: { hosted: boolean }) {
   const status = useStatus();
   const location = useLocation();
-  if (status.isError) return <Unavailable onRetry={() => void status.refetch()} />;
-  if (!status.data) {
-    return (
-      <div className="full-center">
-        <div style={{ width: 320 }}>
-          <LoadingBlock />
-        </div>
-      </div>
-    );
-  }
+  if (status.isError) return <Unavailable onRetry={() => void status.refetch()} hosted={hosted} />;
+  if (!status.data) return <Loading />;
   const needsOnboarding = !status.data.privacy.acknowledged || !status.data.profile.hasProfile;
   // A new profile starts at onboarding; Profiles stays reachable so you can always switch back.
   if (needsOnboarding && !['/welcome', '/settings', '/profiles'].includes(location.pathname)) return <Navigate to="/welcome" replace />;
@@ -65,7 +93,7 @@ export function App() {
         <Route path="/tailor/:id" element={<FittingPage />} />
         <Route path="/suits" element={<History />} />
         <Route path="/suits/:id" element={<ApplicationPage />} />
-        <Route path="/profiles" element={<Profiles />} />
+        <Route path="/profiles" element={hosted ? <Navigate to="/" replace /> : <Profiles />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

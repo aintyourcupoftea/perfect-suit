@@ -15,12 +15,15 @@ import {
   type OperationView,
   type ProfileVersionView,
   type ProfileView,
+  type SessionInfo,
   type SystemStatus,
   type WorkspaceView,
 } from './api.ts';
 
 export const qk = {
+  session: ['session'] as const,
   status: ['status'] as const,
+  connection: ['ai-connection'] as const,
   settings: ['settings'] as const,
   profile: ['profile'] as const,
   fittings: ['fittings'] as const,
@@ -33,6 +36,11 @@ export const qk = {
   workspaces: ['workspaces'] as const,
   suitFolder: ['suit-folder'] as const,
 };
+
+/** Which kind of server this is, and who is signed in. Asked before anything else. */
+export function useSession() {
+  return useQuery({ queryKey: qk.session, queryFn: () => api<SessionInfo>('GET', '/api/auth/session'), staleTime: 60_000 });
+}
 
 export function useStatus() {
   return useQuery({

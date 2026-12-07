@@ -8,16 +8,31 @@ export type { RetrievalResult } from '../../server/jobs/retrieval/service.ts';
 export type { ApplicationView, ApplicationSummary, DocumentRevision } from '../../server/applications/service.ts';
 export type { SavedFolder, DownloadCandidate } from '../../server/applications/suit-folders.ts';
 export type { WorkspaceView } from '../../server/workspaces.ts';
+export type { ConnectionView } from '../../server/ai/connection.ts';
 import type { ProviderStatus } from '../../server/ai/types.ts';
 import type { OperationView } from '../../server/services/operations.ts';
 import type { WorkspaceView } from '../../server/workspaces.ts';
 
+/** Local: the app on this computer. Hosted: a server many people sign in to. */
+export type AppMode = 'local' | 'hosted';
+
+/** Who is signed in (hosted), from /api/auth/session; answered without signing in. */
+export interface SessionInfo {
+  mode: AppMode;
+  signup: 'open' | 'invite' | 'closed' | null;
+  account: { id: string; email: string } | null;
+}
+
 export interface SystemStatus {
   version: string;
+  mode: AppMode;
   platform: string;
   ai: ProviderStatus;
   privacy: { acknowledged: boolean; acknowledgedAt: string | null; noticeVersion: number };
-  storage: { dataDir: string; profileDir: string };
+  /** Local only: where the data lives on this computer. */
+  storage: { dataDir: string; profileDir: string } | null;
+  /** Hosted only: the signed-in person and their AI allowance today. */
+  account: { email: string; aiCallsToday: number; dailyAiCalls: number } | null;
   /** The active profile (a "workspace" on the server) and how many there are. */
   workspace: WorkspaceView & { count: number };
   profile: {
@@ -69,12 +84,19 @@ export function rememberProfile(id: string, askedAs: string | null): void {
   seenProfile = id;
 }
 
+let signingOut = false;
+function signedOut(): void {
+  if (signingOut) return;
+  signingOut = true;
+  restart();
+}
+
 /** Called by this window when it switches profiles itself. */
 export function switchedProfile(id: string): void {
   seenProfile = id;
 }
 
-const OFFLINE = (): ApiError => new ApiError(0, 'OFFLINE', 'Perfect Suit’s local server is not responding.', 'Make sure it is running (npm start), then try again.');
+const OFFLINE = (): ApiError => new ApiError(0, 'OFFLINE', 'Perfect Suit’s server is not responding.', 'Check your connection (or, on this computer, that Perfect Suit is running), then try again.');
 
 /** Every request carries the app's own header and the profile this window is showing. */
 async function send(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | FormData }): Promise<{ res: Response; asked: string | null }> {
@@ -103,6 +125,8 @@ async function parse<T>(res: Response, asked: string | null): Promise<T> {
     const err = (body as { error?: { code?: string; message?: string; action?: string | null; details?: unknown } } | null)?.error;
     // Another window switched profiles; requests this window sent before its own switch just fail quietly.
     if (err?.code === 'PROFILE_CHANGED' && asked === seenProfile) restart();
+    // Hosted: the sign-in ended (signed out elsewhere, password changed, expired). Start again at the sign-in page.
+    if (res.status === 401 && err?.code === 'UNAUTHENTICATED') signedOut();
     throw new ApiError(res.status, err?.code ?? 'HTTP_ERROR', err?.message ?? `Request failed (${res.status}).`, err?.action ?? null, err?.details);
   }
   return body as T;
