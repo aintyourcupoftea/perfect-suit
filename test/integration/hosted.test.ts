@@ -241,6 +241,37 @@ describe('hosted server', () => {
     expect(done.error?.message).toBe('The AI service is unavailable right now.');
   });
 
+  it('never gives people advice about Claude Code, terminals or claude.ai', async () => {
+    const codes = ['AI_FAILED', 'AI_NOT_INSTALLED', 'AI_NOT_AUTHENTICATED', 'AI_USAGE_LIMIT', 'AI_PAID_AUTH_BLOCKED', 'AI_MODEL_UNAVAILABLE', 'AI_TIMEOUT', 'AI_BAD_OUTPUT', 'AI_RATE_LIMITED', 'AI_OVERLOADED'] as const;
+    for (const code of codes) {
+      t = await makeHostedApp();
+      t.ai.fail('profile.extract', code);
+      const b = await t.signedIn('ana@example.com');
+      const res = await b.send('POST', '/api/profile/resume-text', { text: RESUME_TEXT });
+      const done = await settle(b, res.json().operation);
+      expect(done.status, code).toBe('failed');
+      const text = `${done.error?.message} ${done.error?.action}`;
+      expect(text, code).not.toMatch(/terminal|`claude|claude\.ai|claude code|\/login|subscription|plan’s|Settings → Claude/i);
+      await t.close();
+      t = null;
+    }
+  });
+
+  it('keeps a person’s context open while their request is answered, whatever public routes they call', async () => {
+    t = await makeHostedApp();
+    const b = await t.signedIn('ana@example.com');
+    const id = (await b.get('/api/auth/session')).json().account.id as string;
+    await b.get('/api/profile');
+    expect(t.runtime.inflight(id)).toBe(0);
+    // A request still being answered…
+    t.runtime.acquire(id);
+    // …isn't forgotten because public routes were called with the same cookie meanwhile.
+    for (let i = 0; i < 3; i++) await b.get('/api/auth/session');
+    await b.send('POST', '/api/auth/logout');
+    expect(t.runtime.inflight(id)).toBe(1);
+    t.runtime.release(id);
+  });
+
   it('signs every other device out when the password changes', async () => {
     t = await makeHostedApp();
     const one = await t.signedIn('ana@example.com');

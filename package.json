@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:live": "node scripts/test-live.mjs",
+    "test:live:api": "PERFECT_SUIT_LIVE_API_TESTS=1 vitest run test/live/anthropic-api.live.test.ts",
     "poc": "node scripts/poc-http-claude.ts"
   },
   "dependencies": {

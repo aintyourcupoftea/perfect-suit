@@ -64,11 +64,13 @@ export function registerHostedAuth(app: FastifyInstance, runtime: HostedRuntime)
   };
 
   // Every API request: who is asking, and the context holding only their data.
-  const released = new WeakSet<FastifyRequest>();
+  // Only requests that opened the person's context release it, and each only once.
+  const holding = new WeakMap<FastifyRequest, string>();
   const release = (req: FastifyRequest): void => {
-    if (!req.account || released.has(req)) return;
-    released.add(req);
-    runtime.release(req.account.id);
+    const id = holding.get(req);
+    if (id === undefined) return;
+    holding.delete(req);
+    runtime.release(id);
   };
 
   app.addHook('onRequest', async (req, reply) => {
@@ -94,6 +96,7 @@ export function registerHostedAuth(app: FastifyInstance, runtime: HostedRuntime)
       return reply.code(429).send(tooMany(wait).toBody());
     }
     req.ctx = runtime.acquire(id);
+    holding.set(req, id);
     req.account = session.account;
   });
   app.addHook('onResponse', async (req) => release(req));

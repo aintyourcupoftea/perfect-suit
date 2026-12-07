@@ -99,7 +99,7 @@ export class Workspaces {
             allowPaidUsage: () => this.current.settings.get().allowPaidUsage,
             observer,
           }),
-          'anthropic-api': new AnthropicApiProvider({ apiKey: () => connection.apiKey(), baseUrl: () => connection.baseUrl(), maxConcurrent, observer }),
+          'anthropic-api': new AnthropicApiProvider({ apiKey: () => connection.apiKey(), baseUrl: () => connection.baseUrl(), maxConcurrent, observer, log: this.log }),
         },
         () => connection.provider,
       );

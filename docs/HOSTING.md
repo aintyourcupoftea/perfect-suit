@@ -77,14 +77,14 @@ Without Docker: `npm ci && npm run build`, set the variables above, then `npm ru
 
 ## Accounts
 
-The admin command uses the same `PERFECT_SUIT_DATA_DIR` and server secret as the server, and works while it runs:
+The admin command (`npm run admin -- …` outside Docker) uses the same `PERFECT_SUIT_DATA_DIR` and server secret as the server, and works while it runs:
 
 ```bash
-docker exec perfect-suit npm run -s admin -- invite 14 "for Priya"   # one-time code, valid 14 days
-docker exec perfect-suit npm run -s admin -- create-user ana@example.com
-docker exec perfect-suit npm run -s admin -- reset-password ana@example.com
-docker exec perfect-suit npm run -s admin -- disable ana@example.com
-docker exec perfect-suit npm run -s admin -- users
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts invite 14 "for Priya"   # one-time code, valid 14 days
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts create-user ana@example.com
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts reset-password ana@example.com
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts disable ana@example.com
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts users
 ```
 
 An invite link can carry the code: `https://suit.example.com/?invite=CODE` fills it in on the sign-up form. There is no email sending: password resets go through you. People delete their own accounts in Settings, which removes their folder and database at once.
@@ -107,6 +107,16 @@ An invite link can carry the code: `https://suit.example.com/?invite=CODE` fills
 - **Cost.** Set a spend limit on the API key's workspace. Keep `PERFECT_SUIT_SIGNUP=invite` unless you want strangers spending your credit; the daily allowance caps each account, not the number of accounts.
 - **Updates:** rebuild the image regularly for Node and dependency security fixes.
 - **One server process.** Rate limits and open databases live in memory, so run a single replica. Scaling out would need a shared rate limiter and session store.
+
+## Before you open it to people
+
+Run the live API check once with your key. It costs a few cents and proves the API accepts what the app sends: the largest structured-output schema, adaptive thinking, prompt caching and the refusal fallbacks together.
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-… npm run test:live:api
+```
+
+If the API ever refuses a request for a reason the app has no code for, people see "try again" and the server log has a `Claude API refused …` line with the API's own message.
 
 ## Trying hosted mode on your computer
 

@@ -64,6 +64,7 @@ export class HostedRuntime {
         apiKey: () => secrets.apiKey(),
         maxConcurrent: config.maxParallel ?? DEFAULT_MAX_PARALLEL,
         label: 'Claude',
+        log: this.log,
       });
     this.fetcher = opts.fetcher ?? createSafeFetcher();
     this.sweeper = setInterval(() => void this.sweep(), 60_000);
@@ -132,6 +133,11 @@ export class HostedRuntime {
     }
     this.accounts.delete(userId);
     if (existsSync(dir)) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  /** For tests: how many of this person's requests are being answered. */
+  inflight(userId: string): number {
+    return this.tenants.get(userId)?.inflight ?? 0;
   }
 
   /** For tests and admin: is this person's context open right now? */

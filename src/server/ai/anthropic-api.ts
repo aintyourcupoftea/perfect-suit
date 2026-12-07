@@ -54,6 +54,8 @@ export interface AnthropicApiOptions {
   fetch?: typeof fetch;
   /** Test hook: SDK retries (default 2). */
   maxRetries?: number;
+  /** Server log, for API errors the app has no code for. Their text is logged here and never sent to a browser. */
+  log?: Pick<Console, 'warn'>;
 }
 
 export class AnthropicApiProvider implements AiProvider {
@@ -209,6 +211,11 @@ export class AnthropicApiProvider implements AiProvider {
     } catch (err) {
       const mapped = err instanceof AiError ? err : mapApiError(err);
       if (mapped.code === 'AI_NOT_AUTHENTICATED') this.cached = null;
+      // A request the API refused for a reason the app can't name (a schema it won't accept, a parameter it dropped) must be visible to whoever runs it.
+      if (mapped.code === 'AI_FAILED' && err instanceof Anthropic.APIError) {
+        const body = err.error as { error?: { type?: string; message?: string } } | undefined;
+        this.opts.log?.warn(`Claude API refused ${req.task} (${modelId}): HTTP ${err.status ?? '—'} ${body?.error?.type ?? ''} ${(body?.error?.message ?? err.message).slice(0, 500)}`);
+      }
       observe(false, mapped.code);
       throw mapped;
     }
@@ -265,6 +272,8 @@ function noKey(): AiError {
   });
 }
 
+const API_FAILED_ACTION = 'Try again. If it keeps happening, try a different model in Settings.';
+
 /** Typed SDK errors, most specific first, to the app's own error codes. API error text is kept out of the message. */
 export function mapApiError(err: unknown): AiError {
   if (err instanceof AiError) return err;
@@ -289,11 +298,11 @@ export function mapApiError(err: unknown): AiError {
   if (err instanceof Anthropic.ContentTooLargeError) return new AiError('AI_INPUT_TOO_LARGE');
   if (err instanceof Anthropic.BadRequestError) {
     if (/prompt is too long|too many tokens|context/i.test(err.message)) return new AiError('AI_INPUT_TOO_LARGE');
-    return new AiError('AI_FAILED', { details: { apiStatus: 400 } });
+    return new AiError('AI_FAILED', { action: API_FAILED_ACTION, details: { apiStatus: 400 } });
   }
   if (err instanceof Anthropic.InternalServerError) return new AiError('AI_OVERLOADED');
-  if (err instanceof Anthropic.APIError) return new AiError('AI_FAILED', { details: { apiStatus: err.status ?? null } });
-  return new AiError('AI_FAILED', { cause: err });
+  if (err instanceof Anthropic.APIError) return new AiError('AI_FAILED', { action: API_FAILED_ACTION, details: { apiStatus: err.status ?? null } });
+  return new AiError('AI_FAILED', { action: API_FAILED_ACTION, cause: err });
 }
 
 function costOf(model: ModelChoice, input: number, output: number): number {

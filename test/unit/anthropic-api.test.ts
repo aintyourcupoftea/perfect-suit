@@ -153,6 +153,17 @@ describe('AnthropicApiProvider', () => {
     }
   });
 
+  it('logs a refusal it has no code for on the server, and tells people only to try again', async () => {
+    const api = fakeApi([apiError(400, 'invalid_request_error', 'output_config.format.schema: too many optional properties')]);
+    const warned: string[] = [];
+    const p = new AnthropicApiProvider({ apiKey: () => KEY, maxConcurrent: 1, fetch: api.fetchImpl, maxRetries: 0, log: { warn: (m: string) => void warned.push(m) } });
+    const err = await expectCode(p.generate(request()), 'AI_FAILED');
+    expect(warned.join('\n')).toContain('too many optional properties');
+    expect(warned.join('\n')).not.toContain(KEY);
+    expect(`${err.message} ${err.action}`).not.toMatch(/terminal|`claude/);
+    expect(JSON.stringify(err.toBody())).not.toContain('optional properties');
+  });
+
   it('needs a key, and never sends a request without one', async () => {
     const { p, sent } = provider([], { key: null });
     await expectCode(p.generate(request()), 'AI_NOT_AUTHENTICATED');

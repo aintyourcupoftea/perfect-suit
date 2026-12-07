@@ -100,6 +100,9 @@ export class TenantAi implements AiProvider {
       if (OPERATOR_PROBLEMS.has(out.code)) {
         this.log.warn(`Claude API problem for the operator to fix: ${out.code}`);
         out = unavailable();
+      } else if (out.code === 'AI_FAILED') {
+        // Its default advice is about Claude Code on the person's own computer; here only "try again" is theirs to do.
+        out = new AiError('AI_FAILED', { action: 'Try again in a few minutes. Nothing you entered was lost.' });
       }
       record(false, out.code);
       throw out;
