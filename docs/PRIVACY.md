@@ -41,6 +41,8 @@ In your system’s private app-data folder: `~/Library/Application Support/Perfe
 
 Each profile (Profiles in the sidebar) keeps all of the above separately: the first in the folder itself, any others in their own `workspaces/<id>/` folder inside it, listed in `workspaces.json`. A profile never reads another’s data, and a new one starts with nothing but a few copied preferences (model, documents, gap limit).
 
+Suits you save with "Save to folder" are written outside that folder, where you chose in Settings → *Saved suits* (by default `~/Documents/Perfect Suit/`): the resume and cover letter PDFs and the job posting's text. They are ordinary files of yours, with no special permissions, and deleting a suit or your data in Perfect Suit does not remove them. *Tidy Downloads* reads your Downloads folder only when you ask it to, and only moves files named the way Perfect Suit names them.
+
 Server logs (in the window Perfect Suit runs in) contain request outcomes and error codes, never resume or job text, prompts or AI output.
 
 ## Deleting
@@ -54,7 +56,7 @@ Server logs (in the window Perfect Suit runs in) contain request outcomes and er
 | Settings → Delete all my data | Everything above for the active profile, plus its settings and diagnostics, then compacts the database; other profiles are untouched |
 | Profiles → delete a profile (not the active one) | That profile’s whole database and files, and its entry in the profile list |
 
-Deleted rows are overwritten in the database (SQLite `secure_delete`) and the write-ahead log is checkpointed. Limits: copies in backups (Time Machine, cloud sync of your Library folder) are outside the app, and Anthropic’s copies of earlier requests follow your account’s retention settings above. To remove everything for every profile by hand, quit the app and delete the folder.
+Deleted rows are overwritten in the database (SQLite `secure_delete`) and the write-ahead log is checkpointed. Limits: copies in backups (Time Machine, cloud sync of your Library folder) are outside the app, and Anthropic’s copies of earlier requests follow your account’s retention settings above. To remove everything for every profile by hand, quit the app and delete the folder. None of these actions touch suits you saved to a folder: delete those in Finder or File Explorer like any other file.
 
 ## Security summary
 

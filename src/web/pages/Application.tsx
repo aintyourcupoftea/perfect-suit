@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Download, FileText, Loader2, Pencil, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileText, FolderDown, FolderOpen, Loader2, Pencil, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { AnyDocument, DocumentKind, TemplateId } from '../../shared/documents.ts';
@@ -10,9 +10,9 @@ import { DocumentSheet } from '../components/DocumentSheet.tsx';
 import { EvidenceMark, MeasureStrip, StateGlyph } from '../components/marks.tsx';
 import { ScreeningTab } from '../components/ScreeningTab.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice } from '../components/ui.tsx';
-import { api, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView } from '../lib/api.ts';
-import { BAND_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime, suitNumber } from '../lib/format.ts';
-import { qk, useApplication, useApplications } from '../lib/hooks.ts';
+import { api, ApiError, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView, type SavedFolder } from '../lib/api.ts';
+import { BAND_LABEL, IMPORTANCE_LABEL, STATUS_LABEL, fmtDateTime, revealLabel, suitNumber } from '../lib/format.ts';
+import { qk, useApplication, useApplications, useStatus } from '../lib/hooks.ts';
 
 type Tab = 'resume' | 'cover_letter' | 'screening' | 'fit' | 'checks';
 
@@ -32,10 +32,95 @@ function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
-function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: DocumentKind; paper: 'letter' | 'a4' }) {
+/**
+ * Saving puts the suit's latest resume and cover letter, as PDFs, in a folder
+ * of its own (company, then role). Saving again replaces them there, so the
+ * person keeps one current copy instead of a Downloads folder of duplicates.
+ */
+function SaveSuit({ app, template }: { app: ApplicationView; template: TemplateId }) {
+  const qc = useQueryClient();
+  const status = useStatus();
+  const [newer, setNewer] = useState<{ tailoredAt: string } | null>(null);
+  const refresh = (): void => {
+    void qc.invalidateQueries({ queryKey: qk.application(app.id) });
+    void qc.invalidateQueries({ queryKey: qk.applications });
+  };
+  const save = useMutation({
+    mutationFn: (replaceNewer: boolean) => api<SavedFolder>('POST', `/api/applications/${app.id}/folder`, { template, replaceNewer }),
+    onSuccess: () => {
+      setNewer(null);
+      refresh();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'NEWER_SUIT_IN_FOLDER') setNewer(err.details as { tailoredAt: string });
+    },
+  });
+  const reveal = useMutation({ mutationFn: () => api('POST', `/api/applications/${app.id}/folder/reveal`), onError: refresh });
+  const saved = app.saved ?? null;
+  const style = TEMPLATE_TOKENS[template].name;
+  const error = save.error instanceof ApiError && save.error.code === 'NEWER_SUIT_IN_FOLDER' ? null : (save.error ?? reveal.error);
+  return (
+    <section className="save-suit" aria-label="Save this suit">
+      <div className="save-suit-text">
+        {saved ? (
+          <>
+            <div className="small save-suit-path" title={saved.path}>
+              Saved in <strong>{saved.folder.split('/').join(' › ')}</strong>
+            </div>
+            <div className="xs faint">
+              {!saved.exists
+                ? 'That folder was moved or deleted. Save again to write it afresh.'
+                : saved.replaced
+                  ? 'Another suit for this job was saved here since, so the files there are that suit’s. Save again to put this one’s back.'
+                  : saved.editedSince
+                    ? `Edited since you saved it on ${fmtDateTime(saved.savedAt)}. Save again to update the files.`
+                    : `${fmtDateTime(saved.savedAt)} · the resume, cover letter and job posting.`}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="small">Keep this suit in a folder of its own, ready to attach.</div>
+            <div className="xs faint">The resume and cover letter as PDFs, with your latest edits in the {style} style, plus the job posting. Saving again replaces them: no duplicate copies.</div>
+          </>
+        )}
+      </div>
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        {saved?.exists && (
+          <button className="btn btn-sm btn-quiet" onClick={() => reveal.mutate()} disabled={reveal.isPending}>
+            <FolderOpen className="icon-sm" /> {revealLabel(status.data?.platform)}
+          </button>
+        )}
+        <button className="btn btn-sm btn-primary" onClick={() => save.mutate(false)} disabled={save.isPending}>
+          {save.isPending ? <Loader2 className="icon-sm spin" /> : <FolderDown className="icon-sm" />} {saved ? 'Save again' : 'Save to folder'}
+        </button>
+      </div>
+      {error && (
+        <div style={{ flexBasis: '100%' }}>
+          <ErrorNotice error={error} />
+        </div>
+      )}
+      <ConfirmDialog
+        open={newer !== null}
+        tone="primary"
+        title="Replace the newer suit’s files?"
+        confirmLabel="Replace them"
+        busy={save.isPending}
+        onClose={() => setNewer(null)}
+        onConfirm={() => save.mutate(true)}
+      >
+        <p>
+          You tailored this job again{newer ? ` on ${fmtDateTime(newer.tailoredAt)}` : ''}, and that newer suit is already saved in this folder. Saving this one puts its resume and cover letter there instead.
+        </p>
+        <p className="small">Both suits stay in your history, and you can save the newer one again at any time.</p>
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+function DocumentPane({ app, kind, paper, template, onTemplate }: { app: ApplicationView; kind: DocumentKind; paper: 'letter' | 'a4'; template: TemplateId; onTemplate: (t: TemplateId) => void }) {
   const qc = useQueryClient();
   const docs = app.documents[kind];
-  const [template, setTemplate] = useState<TemplateId>(app.template);
+  const setTemplate = onTemplate;
   const [which, setWhich] = useState<'latest' | 'original'>('latest');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AnyDocument>(docs.current.content);
@@ -123,7 +208,7 @@ function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: Docume
               <button className="btn btn-sm" onClick={openPdf} disabled={opening}>
                 {opening ? <Loader2 className="icon-sm spin" /> : <FileText className="icon-sm" />} View PDF
               </button>
-              <a className="btn btn-sm btn-primary" href={fileHref(app.id, kind, 'pdf', revision, template)} download>
+              <a className="btn btn-sm" href={fileHref(app.id, kind, 'pdf', revision, template)} download>
                 <Download className="icon-sm" /> PDF
               </a>
               <a className="btn btn-sm" href={fileHref(app.id, kind, 'docx', revision, template)} download>
@@ -175,7 +260,7 @@ function DocumentPane({ app, kind, paper }: { app: ApplicationView; kind: Docume
           <p className="xs faint" style={{ marginTop: 'var(--s-2)' }}>
             {pdfFailed || pdf.isError
               ? `Approximate preview of the ${label}; “View PDF” shows the exact file.`
-              : `The exact PDF you’ll download${pages ? `, ${pageWord(pages)}` : ''}${editing ? ', updated as you type' : ''}.`}
+              : `The exact PDF you’ll save or download${pages ? `, ${pageWord(pages)}` : ''}${editing ? ', updated as you type' : ''}.`}
             {which === 'original' ? ' Showing the version generated originally.' : docs.revisionCount > 1 ? ` Revision ${docs.current.revisionNo}, edited ${fmtDateTime(docs.current.createdAt)}.` : ''}
           </p>
         </div>
@@ -332,6 +417,8 @@ function Application({ id }: { id: string }) {
   const q = useApplication(id);
   const all = useApplications();
   const [tab, setTab] = useState<Tab>('resume');
+  // One style for the whole suit: the resume and cover letter match, and Save uses it.
+  const [chosenTemplate, setTemplate] = useState<TemplateId | null>(null);
   const [confirm, setConfirm] = useState<'delete' | 'regenerate' | null>(null);
   const remove = useMutation({
     mutationFn: () => api('DELETE', `/api/applications/${id}`),
@@ -353,6 +440,7 @@ function Application({ id }: { id: string }) {
   if (!app) return <div className="page"><LoadingBlock lines={6} /></div>;
   const index = all.data ? all.data.length - all.data.findIndex((a) => a.id === app.id) : null;
   const paper = (app.generation.paper as 'letter' | 'a4' | undefined) ?? 'letter';
+  const template = chosenTemplate ?? app.template;
   return (
     <div className="page">
       <header className="page-head">
@@ -375,10 +463,11 @@ function Application({ id }: { id: string }) {
       {params.get('new') && (
         <div style={{ marginBottom: 'var(--s-5)' }}>
           <Notice tone="ok" title="Your suit is ready and saved to history.">
-            Read it through once, make it sound like you, then download. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
+            Read it through once, make it sound like you, then save it to its folder. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
           </Notice>
         </div>
       )}
+      <SaveSuit app={app} template={template} />
       <div className="tabs" role="tablist">
         {(
           [
@@ -394,8 +483,8 @@ function Application({ id }: { id: string }) {
           </button>
         ))}
       </div>
-      {tab === 'resume' && <DocumentPane key="resume" app={app} kind="resume" paper={paper} />}
-      {tab === 'cover_letter' && <DocumentPane key="cover" app={app} kind="cover_letter" paper={paper} />}
+      {tab === 'resume' && <DocumentPane key="resume" app={app} kind="resume" paper={paper} template={template} onTemplate={setTemplate} />}
+      {tab === 'cover_letter' && <DocumentPane key="cover" app={app} kind="cover_letter" paper={paper} template={template} onTemplate={setTemplate} />}
       {tab === 'screening' && <ScreeningTab app={app} />}
       {tab === 'fit' && <FitTab app={app} />}
       {tab === 'checks' && <ChecksTab app={app} />}
@@ -424,7 +513,7 @@ function Application({ id }: { id: string }) {
         </div>
       </section>
       <ConfirmDialog open={confirm === 'delete'} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}>
-        <p>The resume, cover letter, their files, and the job analysis behind them are permanently removed from this computer.</p>
+        <p>The resume, cover letter, their stored files, and the job analysis behind them are permanently removed from Perfect Suit.{app.saved ? ' The copies you saved to its folder are yours and stay where they are.' : ''}</p>
         <p className="small">Copies Anthropic may hold from the AI requests follow your Claude account’s retention settings.</p>
       </ConfirmDialog>
       <ConfirmDialog

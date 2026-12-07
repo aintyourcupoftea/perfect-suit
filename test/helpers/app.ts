@@ -19,6 +19,11 @@ export interface TestApp {
   workspaces: Workspaces;
   ai: ScriptedAi;
   dataDir: string;
+  /** Stand-ins for ~/Documents/Perfect Suit and ~/Downloads: tests never touch the real ones. */
+  suitsDir: string;
+  downloadsDir: string;
+  /** Every folder the app asked the file manager to open. */
+  launched: Array<{ command: string; args: string[] }>;
   get(url: string): Promise<LightMyRequestResponse>;
   send(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<LightMyRequestResponse>;
   upload(url: string, filename: string, data: Buffer, mime: string): Promise<LightMyRequestResponse>;
@@ -29,9 +34,13 @@ export interface TestApp {
 export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string; maxParallel?: number } = {}): Promise<TestApp> {
   const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), 'perfect-suit-test-'));
   const ai = opts.ai ?? new ScriptedAi();
-  const config: AppConfig = { host: '127.0.0.1', port: PORT, dataDir, claudePath: null, webDistDir: null, logLevel: 'silent', maxParallel: opts.maxParallel };
+  const home = mkdtempSync(join(tmpdir(), 'perfect-suit-home-'));
+  const suitsDir = join(home, 'Documents', 'Perfect Suit');
+  const downloadsDir = join(home, 'Downloads');
+  const config: AppConfig = { host: '127.0.0.1', port: PORT, dataDir, claudePath: null, webDistDir: null, logLevel: 'silent', maxParallel: opts.maxParallel, suitsDir, downloadsDir };
   const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {} } as Console;
-  const workspaces = new Workspaces(config, { ai: () => ai, log: quiet });
+  const launched: TestApp['launched'] = [];
+  const workspaces = new Workspaces(config, { ai: () => ai, log: quiet, launch: (command, args) => void launched.push({ command, args }) });
   const ctx = workspaces.ctx;
   const app = await buildApp(workspaces, { logger: false });
   return {
@@ -40,6 +49,9 @@ export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string; max
     workspaces,
     ai,
     dataDir,
+    suitsDir,
+    downloadsDir,
+    launched,
     get: (url) => app.inject({ method: 'GET', url, headers: BROWSER }),
     send: (method, url, body) =>
       app.inject({ method, url, headers: { ...BROWSER, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, payload: body === undefined ? undefined : JSON.stringify(body) }),
@@ -57,6 +69,7 @@ export async function makeTestApp(opts: { ai?: ScriptedAi; dataDir?: string; max
       await app.close();
       await workspaces.close();
       if (!opts.dataDir) rmSync(dataDir, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
     },
   };
 }

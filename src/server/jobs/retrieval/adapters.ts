@@ -187,6 +187,48 @@ const workday: Adapter = {
 
 const ADAPTERS: Adapter[] = [greenhouse, lever, ashby, smartRecruiters, workable, recruitee, workday];
 
+/**
+ * The job board's own ID for a posting, read from its link: the same places
+ * the adapters above find it, plus LinkedIn and Naukri. Long UUIDs (Lever,
+ * Ashby) are shortened to their first eight characters, which is plenty to
+ * tell two postings apart.
+ */
+export function postingIdFromUrl(link: string | null): string | null {
+  if (!link) return null;
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^www\./, '');
+  const path = url.pathname;
+  const param = (...keys: string[]): string | null => {
+    for (const k of keys) {
+      const v = url.searchParams.get(k);
+      if (v && /^[\w-]{3,40}$/.test(v)) return v;
+    }
+    return null;
+  };
+  const uuid = /\/([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(path)?.[1];
+  if (/(^|\.)greenhouse\.io$/.test(host)) return /\/jobs\/(\d+)/.exec(path)?.[1] ?? param('token', 'gh_jid');
+  if (/(^|\.)lever\.co$/.test(host) || host === 'jobs.ashbyhq.com') return uuid ?? null;
+  if (/smartrecruiters\.com$/.test(host)) return /^\/[^/]+\/(\d+)/.exec(path)?.[1] ?? null;
+  if (host === 'apply.workable.com') return /\/j\/([0-9A-F]+)/i.exec(path)?.[1] ?? null;
+  // Workday ends the path with the requisition: ".../Senior-Engineer_R-104522".
+  if (/\.myworkdayjobs\.com$/.test(host)) return /_([A-Za-z]{0,4}-?\d[\w-]*)\/?$/.exec(path)?.[1] ?? null;
+  if (/(^|\.)linkedin\.com$/.test(host)) return /\/jobs\/view\/(?:[^/]*-)?(\d{6,})/.exec(path)?.[1] ?? param('currentJobId');
+  if (/(^|\.)naukri\.com$/.test(host)) return /-(\d{6,})\/?$/.exec(path)?.[1] ?? null;
+  // Company career pages and other boards: a job ID in the query, the usual way they link one posting,
+  // else the last ID-like part of a /job/ or /jobs/ path (".../job/JR0310656/Platform-Engineer").
+  const fromQuery = param('gh_jid', 'jobId', 'jobid', 'job_id', 'jid', 'reqId', 'requisitionId', 'req_id');
+  if (fromQuery) return fromQuery;
+  if (uuid) return uuid;
+  if (!/\/(jobs?|careers?|positions?|vacanc(y|ies)|openings?)\//i.test(path)) return null;
+  const parts = path.split('/').filter((p) => /^[A-Za-z]{0,5}-?\d{4,}[A-Za-z0-9-]*$/.test(p) && /^\D{0,5}-?\d/.test(p));
+  return parts.at(-1) ?? null;
+}
+
 export async function tryAdapters(url: URL, fetcher: SafeFetcher, signal?: AbortSignal): Promise<AdapterResult | null> {
   for (const adapter of ADAPTERS) {
     const candidates = adapter.match(url);

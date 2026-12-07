@@ -18,6 +18,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, work
     const settings = ctx.settings.get();
     return {
       version: APP_VERSION,
+      // So the interface can say "Finder" or "File Explorer".
+      platform: process.platform,
       ai,
       privacy: {
         acknowledged: ctx.settings.privacyAcknowledged(),

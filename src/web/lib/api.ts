@@ -6,6 +6,7 @@ export type { ProfileView, ProfileVersionView } from '../../server/profile/servi
 export type { FittingView, FittingSummary, StoredMatch } from '../../server/jobs/fittings.ts';
 export type { RetrievalResult } from '../../server/jobs/retrieval/service.ts';
 export type { ApplicationView, ApplicationSummary, DocumentRevision } from '../../server/applications/service.ts';
+export type { SavedFolder, DownloadCandidate } from '../../server/applications/suit-folders.ts';
 export type { WorkspaceView } from '../../server/workspaces.ts';
 import type { ProviderStatus } from '../../server/ai/types.ts';
 import type { OperationView } from '../../server/services/operations.ts';
@@ -13,6 +14,7 @@ import type { WorkspaceView } from '../../server/workspaces.ts';
 
 export interface SystemStatus {
   version: string;
+  platform: string;
   ai: ProviderStatus;
   privacy: { acknowledged: boolean; acknowledgedAt: string | null; noticeVersion: number };
   storage: { dataDir: string; profileDir: string };

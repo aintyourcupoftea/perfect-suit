@@ -166,6 +166,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .profile-card { align-self: start; padding: var(--s-5); border-radius: var(--radius); background: color-mix(in srgb, var(--tint-g1) 55%, var(--ground-1)); border: 1px solid color-mix(in srgb, var(--ok) 18%, var(--rule)); }
 .profile-card .fact { border-top-color: color-mix(in srgb, var(--ok) 25%, var(--rule)); }
 /* A white sheet on the map-white ground by day; a tonal step by night. */
+/* Save a suit to its folder: a panel between the suit's head and its tabs. */
+.save-suit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-5); margin-bottom: var(--s-5); padding: var(--s-4) var(--s-5); background: var(--ground-1); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow-panel); }
+.save-suit-text { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.save-suit-path { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .save-suit > .row { width: 100%; justify-content: flex-end; } }
 .panel { align-self: start; background: var(--ground-1); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow-panel); padding: var(--s-5); }
 
 /* ------------------------------------------------------------------ */

@@ -106,6 +106,8 @@ Perfect Suit/
 
 The first profile stays in the folder itself, so an install from before profiles existed keeps its data exactly where it was.
 
+**Saved suits** are the one thing kept elsewhere, because they are yours to attach and send. "Save to folder" on a suit writes its resume and cover letter as PDFs, plus the job posting, into `~/Documents/Perfect Suit/<Company>/<Role>/`: the role is named with the job ID when the posting has one (`DevOps Engineer - Pune (Job 4458213)`), otherwise with the date. Saving again replaces those files in place. Change the folder in Settings → *Saved suits*, where *Tidy Downloads* can also move resumes and cover letters you downloaded earlier into `Older downloads` (it moves them, never deletes them). Further profiles save to their own folder beside it, `~/Documents/Perfect Suit (Name)`. Deleting a suit or your data in the app leaves these files alone.
+
 - **See it:** Settings → *Your data* shows the active profile's folder and record counts.
 - **Back it up:** quit the app and copy the folder. Time Machine includes it on a Mac; on Windows it is in Local AppData, which is not synced to other machines.
 - **Delete it:** History → *Clear history*, delete individual suits or resume versions, Settings → *Delete all my data* (the active profile's data), or Profiles → delete a profile that isn't active. Deletion removes database rows (SQLite `secure_delete` overwrites them) and the files themselves. Copies in backups are outside the app’s control, and copies Anthropic holds from earlier AI requests follow your Claude account’s retention settings (30 days with model training off, up to 5 years with it on — [privacy controls](https://claude.ai/settings/data-privacy-controls)).

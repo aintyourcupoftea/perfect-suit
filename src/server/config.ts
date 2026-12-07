@@ -19,6 +19,19 @@ export interface AppConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'silent';
   /** How much AI work runs at once (each piece is one Claude Code process). Defaults to DEFAULT_MAX_PARALLEL. */
   maxParallel?: number;
+  /** Where saved suits go unless Settings says otherwise. Defaults to defaultSuitsDir(). */
+  suitsDir?: string;
+  /** The browser's download folder, looked through by "Tidy Downloads". Defaults to ~/Downloads. */
+  downloadsDir?: string;
+}
+
+/** Saved suits: a folder in Documents, where people look for files they made, on every system. */
+export function defaultSuitsDir(home: string = homedir()): string {
+  return join(home, 'Documents', APP_NAME);
+}
+
+export function defaultDownloadsDir(home: string = homedir()): string {
+  return join(home, 'Downloads');
 }
 
 /**
@@ -71,6 +84,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webDistDir: null,
     logLevel: level ?? 'info',
     maxParallel: parseParallel(env.PERFECT_SUIT_MAX_PARALLEL),
+    ...(env.PERFECT_SUIT_SUITS_DIR ? { suitsDir: env.PERFECT_SUIT_SUITS_DIR } : {}),
+    ...(env.PERFECT_SUIT_DOWNLOADS_DIR ? { downloadsDir: env.PERFECT_SUIT_DOWNLOADS_DIR } : {}),
   };
 }
 

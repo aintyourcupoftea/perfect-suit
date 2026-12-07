@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { FolderOpen, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { EffortChoice, ModelChoice } from '../../shared/common.ts';
 import type { TemplateId } from '../../shared/documents.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
-import { api, type AppSettings, type ProviderStatus } from '../lib/api.ts';
-import { fmtDateTime } from '../lib/format.ts';
+import { api, type AppSettings, type DownloadCandidate, type ProviderStatus } from '../lib/api.ts';
+import { fmtDate, fmtDateTime, pluralize, revealLabel } from '../lib/format.ts';
 import { qk, useFittings, useSettings, useStatus } from '../lib/hooks.ts';
 
 const MODELS: Array<{ id: ModelChoice; name: string; note: string }> = [
@@ -84,6 +84,137 @@ function Connection({ ai }: { ai: ProviderStatus }) {
           </li>
         </ol>
       </details>
+    </>
+  );
+}
+
+interface SuitFolderView {
+  path: string;
+  isDefault: boolean;
+  exists: boolean;
+  defaultPath: string;
+}
+
+/** Where saved suits go, and moving the Perfect Suit files already sitting in Downloads into it. */
+function SuitFolder({ platform }: { platform: string }) {
+  const qc = useQueryClient();
+  const folder = useQuery({ queryKey: qk.suitFolder, queryFn: () => api<SuitFolderView>('GET', '/api/suit-folder') });
+  const [editing, setEditing] = useState<string | null>(null);
+  const change = useMutation({
+    mutationFn: (path: string | null) => api<SuitFolderView>('PUT', '/api/suit-folder', { path }),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.suitFolder, next);
+      setEditing(null);
+    },
+  });
+  const open = useMutation({ mutationFn: () => api('POST', '/api/suit-folder/reveal') });
+  // Downloads is only looked at when asked: on a Mac, reading it can bring up a permission prompt.
+  const scan = useMutation({ mutationFn: () => api<{ folder: string; files: DownloadCandidate[] }>('GET', '/api/downloads/tidy') });
+  const tidy = useMutation({
+    mutationFn: (names: string[]) => api<{ moved: number; folder: string }>('POST', '/api/downloads/tidy', { names }),
+    onSuccess: () => scan.reset(),
+  });
+  const f = folder.data;
+  if (!f) return <LoadingBlock />;
+  const found = scan.data?.files ?? [];
+  return (
+    <>
+      <p className="muted small">
+        “Save to folder” on a suit puts its resume and cover letter, as PDFs, in a folder of their own: the company, then the role, named with the job ID when the
+        posting has one. Saving again replaces them, so there is one current copy of each suit, ready to attach.
+      </p>
+      {editing === null ? (
+        <dl className="kv">
+          <dt>Folder</dt>
+          <dd className="code" style={{ background: 'none', padding: 0, overflowWrap: 'anywhere' }}>
+            {f.path}
+          </dd>
+        </dl>
+      ) : (
+        <form
+          className="field"
+          onSubmit={(e) => {
+            e.preventDefault();
+            change.mutate(editing);
+          }}
+        >
+          <label htmlFor="suit-folder">Folder for saved suits</label>
+          <input id="suit-folder" className="input" value={editing} onChange={(e) => setEditing(e.target.value)} spellCheck={false} autoComplete="off" />
+          <p className="xs faint">The full path; “~/” is your home folder. Suits saved before stay where they are, and each moves to the new folder the next time you save it.</p>
+        </form>
+      )}
+      {(change.error || open.error) && <ErrorNotice error={change.error ?? open.error} />}
+      <div className="row">
+        {editing === null ? (
+          <>
+            <button className="btn btn-sm" onClick={() => open.mutate()} disabled={open.isPending}>
+              <FolderOpen className="icon-sm" /> {revealLabel(platform)}
+            </button>
+            <button className="btn btn-sm btn-quiet" onClick={() => setEditing(f.path)}>
+              Change folder
+            </button>
+            {!f.isDefault && (
+              <button className="btn btn-sm btn-quiet" onClick={() => change.mutate(null)} disabled={change.isPending}>
+                Use the default ({f.defaultPath})
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button className="btn btn-sm btn-primary" onClick={() => change.mutate(editing)} disabled={change.isPending || !editing.trim()}>
+              {change.isPending && <Loader2 className="icon-sm spin" />} Use this folder
+            </button>
+            <button className="btn btn-sm btn-quiet" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </>
+        )}
+      </div>
+
+      <h4 style={{ marginTop: 'var(--s-4)' }}>Tidy Downloads</h4>
+      <p className="muted small">
+        Resumes and cover letters you downloaded earlier are still in Downloads. Move them into <span className="code">Older downloads</span> in the folder above.
+        Only files Perfect Suit named are moved, nothing is deleted, and you see the list first.
+      </p>
+      {tidy.data && (
+        <Notice tone="ok" title={`Moved ${pluralize(tidy.data.moved, 'file')}.`}>
+          They’re in <span className="code">{tidy.data.folder}</span>.
+        </Notice>
+      )}
+      {(scan.error || tidy.error) && <ErrorNotice error={scan.error ?? tidy.error} />}
+      {scan.data && found.length === 0 && <p className="small">No Perfect Suit files in {scan.data.folder}. It’s tidy.</p>}
+      {found.length > 0 && (
+        <>
+          <details>
+            <summary className="small" style={{ cursor: 'pointer' }}>
+              {pluralize(found.length, 'Perfect Suit file')} in {scan.data!.folder}
+            </summary>
+            <ul className="list-plain small" style={{ marginTop: 'var(--s-2)', maxHeight: 260, overflowY: 'auto' }}>
+              {found.map((d) => (
+                <li key={d.name} className="row-between" style={{ padding: '4px 0', borderBottom: '1px solid var(--rule)', flexWrap: 'nowrap' }}>
+                  <span style={{ overflowWrap: 'anywhere' }}>{d.name}</span>
+                  <span className="faint tnum nowrap">{fmtDate(d.modifiedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <div className="row">
+            <button className="btn btn-sm btn-primary" onClick={() => tidy.mutate(found.map((d) => d.name))} disabled={tidy.isPending}>
+              {tidy.isPending && <Loader2 className="icon-sm spin" />} Move {pluralize(found.length, 'file')}
+            </button>
+            <button className="btn btn-sm btn-quiet" onClick={() => scan.reset()}>
+              Not now
+            </button>
+          </div>
+        </>
+      )}
+      {found.length === 0 && (
+        <div>
+          <button className="btn btn-sm" onClick={() => scan.mutate()} disabled={scan.isPending}>
+            {scan.isPending && <Loader2 className="icon-sm spin" />} Look in Downloads
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -255,6 +386,10 @@ export function Settings() {
         </div>
       </Row>
 
+      <Row label="Saved suits">
+        <SuitFolder platform={status.data.platform} />
+      </Row>
+
       <Row label="Privacy">
         <PrivacyNotice />
         <p className="xs faint">You accepted this notice on {fmtDateTime(status.data.privacy.acknowledgedAt)}.</p>
@@ -283,7 +418,7 @@ export function Settings() {
         </dl>
         <p className="small muted">
           {several ? `Everything for ${profile.name} lives in that folder` : 'Everything lives in that folder'}: a SQLite database plus uploaded resumes and generated
-          files.{' '}
+          files. Suits you save to a folder are the exception: they go where “Saved suits” above says.{' '}
           {several ? (
             <>
               All profiles are kept inside <span className="code">{status.data.storage.dataDir}</span>; back that folder up by copying it while the app is stopped.
@@ -355,8 +490,8 @@ export function Settings() {
         onConfirm={() => wipe.mutate()}
       >
         <p>
-          {several ? 'This profile’s' : 'Your'} resumes, profile versions, job analyses, every suit and its files, settings and diagnostics are permanently erased from
-          this computer.{several && ' The profile itself stays, empty, and other profiles are not touched.'}
+          {several ? 'This profile’s' : 'Your'} resumes, profile versions, job analyses, every suit and its stored files, settings and diagnostics are permanently erased from
+          Perfect Suit.{several && ' The profile itself stays, empty, and other profiles are not touched.'} Suits you saved to your suit folder are your own files and stay where they are.
         </p>
         <p className="small">Anthropic’s copies of earlier AI requests follow your Claude account’s retention settings; backups such as Time Machine keep their own copies.</p>
       </ConfirmDialog>

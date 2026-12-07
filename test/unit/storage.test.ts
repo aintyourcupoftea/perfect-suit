@@ -9,7 +9,7 @@ const version = (db: Database): number => (db.get<{ user_version: number }>('PRA
 describe('database migrations', () => {
   it('brings a new database to the same version as every existing one', () => {
     const db = new Database(':memory:');
-    expect(version(db)).toBe(2);
+    expect(version(db)).toBe(3);
     db.close();
   });
 
@@ -21,7 +21,9 @@ describe('database migrations', () => {
       first.raw.exec('ALTER TABLE fittings ADD COLUMN found_on TEXT');
       first.close();
       const db = new Database(path);
-      expect(version(db)).toBe(2);
+      expect(version(db)).toBe(3);
+      // The migration after it still ran: suits can be saved to folders.
+      expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'suit_folders'")?.n).toBe(1);
       db.run(
         `INSERT INTO fittings (id, status, source, job_text, job_text_sha256, answers, created_at, updated_at) VALUES ('f1', 'ready', 'text', 'x', 'y', '[]', 'now', 'now')`,
       );

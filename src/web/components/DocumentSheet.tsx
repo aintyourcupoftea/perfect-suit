@@ -141,7 +141,7 @@ function Letter({ t, doc }: { t: TemplateTokens; doc: CoverLetterDocument }) {
             {p}
           </p>
         ))}
-        <p style={{ marginBottom: gap * 2.4 }}>{doc.closing}</p>
+        <p>{doc.closing}</p>
         <p>{displayName(doc.signature)}</p>
       </div>
     </>

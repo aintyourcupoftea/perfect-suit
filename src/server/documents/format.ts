@@ -78,6 +78,8 @@ export function renderText(doc: AnyDocument): string {
 export function downloadName(doc: AnyDocument, company: string | null, ext: 'pdf' | 'docx' | 'txt'): string {
   const clean = (s: string): string =>
     s
+      // German spelling keeps umlauts apart: "Börse" is "Boerse", never "Borse".
+      .replace(/[äöüÄÖÜß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c]!)
       .normalize('NFKD')
       .replace(/[̀-ͯ]/g, '')
       .replace(/[^A-Za-z0-9]+/g, '-')

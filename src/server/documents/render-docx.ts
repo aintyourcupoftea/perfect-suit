@@ -218,7 +218,7 @@ function coverChildren(c: Ctx, doc: CoverLetterDocument): Paragraph[] {
     ...doc.recipient.map((r, i) => para(r, i === doc.recipient.length - 1 ? spec.space.paragraph + 2 : 0)),
     para(doc.salutation, spec.space.paragraph, { keepNext: true }),
     ...doc.paragraphs.map((p, i) => para(p, spec.space.paragraph, { keepNext: i === last })),
-    para(doc.closing, spec.space.paragraph * 2.4, { keepNext: true }),
+    para(doc.closing, 0, { keepNext: true }),
     para(displayName(doc.signature), 0),
   ];
 }

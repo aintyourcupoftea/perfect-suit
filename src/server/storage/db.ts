@@ -147,6 +147,19 @@ const MIGRATIONS: string[] = [
   // Empty on purpose. An experiment that was never merged used this number on some data folders,
   // adding a nullable column nothing here reads. Reserving it means the next real migration runs everywhere.
   /* v2 */ `-- reserved`,
+  /*
+   * v3: where each suit was saved on disk. The folder is relative to the suit
+   * folder chosen in Settings; the files are the ones Perfect Suit wrote there,
+   * so saving again replaces exactly those and nothing the person put beside them.
+   */ `
+  CREATE TABLE suit_folders (
+    application_id TEXT PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE,
+    folder TEXT NOT NULL,
+    files TEXT NOT NULL,
+    saved_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_suit_folders_folder ON suit_folders(folder);
+  `,
 ];
 
 export class Database {

@@ -14,11 +14,49 @@ const FileQuery = z.object({
 });
 
 export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext): void {
-  app.get('/api/applications', async () => ctx.applications.list());
+  app.get('/api/applications', async () => {
+    const saved = ctx.suitFolders.savedIds();
+    return ctx.applications.list().map((a) => ({ ...a, inFolder: saved.has(a.id) }));
+  });
 
   app.get('/api/applications/:id', async (req) => {
     const { id } = parseInput(IdParam, req.params);
-    return { ...ctx.applications.get(id), screeningOperation: ctx.operations.findActive('suit.screen', id) };
+    return { ...ctx.applications.get(id), screeningOperation: ctx.operations.findActive('suit.screen', id), saved: ctx.suitFolders.saved(id) };
+  });
+
+  // Save the suit's PDFs into its own folder on disk; saving again replaces them in place.
+  app.post('/api/applications/:id/folder', async (req) => {
+    const { id } = parseInput(IdParam, req.params);
+    const body = parseInput(z.object({ template: TemplateIdSchema.optional(), replaceNewer: z.boolean().optional() }).strict(), req.body ?? {});
+    return ctx.suitFolders.save(id, body);
+  });
+
+  app.post('/api/applications/:id/folder/reveal', async (req) => {
+    const { id } = parseInput(IdParam, req.params);
+    ctx.suitFolders.reveal(id);
+    return { ok: true };
+  });
+
+  // The suit folder itself: where it is, choosing another, and opening it.
+  app.get('/api/suit-folder', async () => ctx.suitFolders.rootView());
+
+  app.put('/api/suit-folder', async (req) => {
+    const body = parseInput(z.object({ path: z.string().trim().min(1).max(1024).nullable() }).strict(), req.body);
+    ctx.suitFolders.setRoot(body.path);
+    return ctx.suitFolders.rootView();
+  });
+
+  app.post('/api/suit-folder/reveal', async () => {
+    ctx.suitFolders.revealRoot();
+    return { ok: true };
+  });
+
+  // Perfect Suit files sitting in Downloads, and moving them into the suit folder.
+  app.get('/api/downloads/tidy', async () => ctx.suitFolders.downloads());
+
+  app.post('/api/downloads/tidy', async (req) => {
+    const body = parseInput(z.object({ names: z.array(z.string().min(1).max(255)).min(1).max(2000) }).strict(), req.body);
+    return ctx.suitFolders.tidyDownloads(body.names);
   });
 
   // Run the blind panel on the suit's latest resume: for suits made earlier, and after an edit.

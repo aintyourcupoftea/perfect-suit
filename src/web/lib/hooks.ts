@@ -31,6 +31,7 @@ export const qk = {
   activity: ['activity'] as const,
   diagnostics: ['diagnostics'] as const,
   workspaces: ['workspaces'] as const,
+  suitFolder: ['suit-folder'] as const,
 };
 
 export function useStatus() {

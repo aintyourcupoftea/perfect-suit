@@ -1,16 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download, Search, Trash2 } from 'lucide-react';
+import { Download, FolderOpen, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { MeasureStrip } from '../components/marks.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, PageHead } from '../components/ui.tsx';
 import { api, type ApplicationSummary } from '../lib/api.ts';
-import { fmtDate, suitNumber } from '../lib/format.ts';
-import { useApplications } from '../lib/hooks.ts';
+import { fmtDate, revealLabel, suitNumber } from '../lib/format.ts';
+import { useApplications, useStatus } from '../lib/hooks.ts';
 
 export function History() {
   const qc = useQueryClient();
   const apps = useApplications();
+  const status = useStatus();
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<ApplicationSummary | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -20,6 +21,9 @@ export function History() {
       void qc.invalidateQueries();
       setTarget(null);
     },
+  });
+  const reveal = useMutation({
+    mutationFn: (id: string) => api('POST', `/api/applications/${id}/folder/reveal`),
   });
   const clear = useMutation({
     mutationFn: () => api<{ deleted: number }>('DELETE', '/api/applications', { confirm: 'CLEAR HISTORY' }),
@@ -46,6 +50,7 @@ export function History() {
           )
         }
       />
+      {reveal.error && <ErrorNotice error={reveal.error} />}
       {apps.isLoading ? (
         <LoadingBlock lines={5} />
       ) : list.length === 0 ? (
@@ -112,6 +117,11 @@ export function History() {
                   </td>
                   <td className="hide-sm faint">v{a.profileVersionNo ?? '—'}</td>
                   <td className="r nowrap">
+                    {a.inFolder && (
+                      <button className="btn btn-quiet btn-sm" onClick={() => reveal.mutate(a.id)} title={revealLabel(status.data?.platform)} aria-label={`${revealLabel(status.data?.platform)}: ${a.title ?? 'this suit'}`}>
+                        <FolderOpen className="icon-sm" />
+                      </button>
+                    )}
                     <a className="btn btn-quiet btn-sm" href={`/api/applications/${a.id}/documents/resume/file?format=pdf&revision=latest`} download aria-label={`Download resume PDF for ${a.title ?? 'this role'}`}>
                       <Download className="icon-sm" />
                     </a>
@@ -134,11 +144,11 @@ export function History() {
       )}
       <ConfirmDialog open={target !== null} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setTarget(null)} onConfirm={() => target && remove.mutate(target.id)}>
         <p>
-          “{target?.title}” — its documents, files and job analysis are permanently removed from this computer.
+          “{target?.title}” — its documents, stored files and job analysis are permanently removed from Perfect Suit.{target?.inFolder ? ' The copies you saved to its folder are yours and stay where they are.' : ''}
         </p>
       </ConfirmDialog>
       <ConfirmDialog open={clearing} title="Clear your whole history?" confirmLabel="Clear history" requireText="clear history" busy={clear.isPending} onClose={() => setClearing(false)} onConfirm={() => clear.mutate()}>
-        <p>All {list.length} suits, their PDF and Word files, and the job analyses behind them are permanently deleted from this computer. Your profile is kept.</p>
+        <p>All {list.length} suits, their stored PDF and Word files, and the job analyses behind them are permanently deleted from Perfect Suit. Your profile is kept, and so are the copies you saved to suit folders.</p>
         <p className="small">Copies Anthropic may hold from earlier AI requests follow your Claude account’s retention settings, and Time Machine backups keep their own copies.</p>
       </ConfirmDialog>
     </div>

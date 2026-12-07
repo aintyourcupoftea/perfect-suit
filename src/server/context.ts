@@ -5,7 +5,8 @@ import { ClaudeCliProvider } from './ai/claude-cli.ts';
 import { locateClaude } from './ai/locate.ts';
 import type { AiCallObserver, AiProvider } from './ai/types.ts';
 import { ApplicationService } from './applications/service.ts';
-import { DEFAULT_MAX_PARALLEL, type AppConfig } from './config.ts';
+import { SuitFolders } from './applications/suit-folders.ts';
+import { DEFAULT_MAX_PARALLEL, defaultDownloadsDir, defaultSuitsDir, type AppConfig } from './config.ts';
 import { FittingService } from './jobs/fittings.ts';
 import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
 import { ProfileService } from './profile/service.ts';
@@ -27,6 +28,8 @@ export interface AppContext {
   fittings: FittingService;
   tailoring: TailoringService;
   applications: ApplicationService;
+  /** Saved suits on disk, and tidying the browser's download folder. */
+  suitFolders: SuitFolders;
   screening: ScreeningService;
   fetcher: SafeFetcher;
   diagnostics(): Record<string, unknown>;
@@ -39,6 +42,8 @@ export interface ContextOverrides {
   ai?: (deps: { observer: AiCallObserver; sandboxDir: string }) => AiProvider;
   fetcher?: SafeFetcher;
   log?: Console;
+  /** Opens folders in the file manager; tests record the call instead of opening Finder. */
+  launch?: (command: string, args: string[]) => void;
   /**
    * Services owned by the caller and shared by every profile: one Claude Code
    * connection and one fetcher. The context uses them but leaves them running
@@ -100,6 +105,14 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
   const tailoring = new TailoringService({ db, ai, settings, operations, profiles, fittings, documentsDir: paths.documents });
   const applications = new ApplicationService({ db, settings, documentsDir: paths.documents });
   const screening = new ScreeningService({ ai, settings, operations, applications });
+  const suitFolders = new SuitFolders({
+    db,
+    settings,
+    applications,
+    defaultRoot: config.suitsDir ?? defaultSuitsDir(),
+    downloadsDir: config.downloadsDir ?? defaultDownloadsDir(),
+    launch: overrides.launch,
+  });
   const fetcher = shared?.fetcher ?? overrides.fetcher ?? createSafeFetcher();
 
   return {
@@ -113,6 +126,7 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
     fittings,
     tailoring,
     applications,
+    suitFolders,
     screening,
     fetcher,
     diagnostics() {
@@ -129,7 +143,7 @@ export function createContext(config: AppConfig, overrides: ContextOverrides = {
     },
     deleteAllData() {
       db.transaction(() => {
-        for (const table of ['document_files', 'documents', 'applications', 'fittings', 'profile_revisions', 'profile_versions', 'resume_files', 'operations', 'ai_calls', 'settings']) {
+        for (const table of ['suit_folders', 'document_files', 'documents', 'applications', 'fittings', 'profile_revisions', 'profile_versions', 'resume_files', 'operations', 'ai_calls', 'settings']) {
           db.run(`DELETE FROM ${table}`);
         }
       });

@@ -605,9 +605,9 @@ function letterBlocks(c: Ctx, doc: CoverLetterDocument): Block[] {
   doc.paragraphs.forEach((p, i) => blocks.push(para(`p${i + 1}`, p, 0, spec.space.paragraph, true)));
   blocks[blocks.length - 1]!.keepWithNext = true;
   const closing = para('closing', doc.closing, 0, 0);
-  const gap: Row = { h: spec.space.paragraph * 2.4, paint: () => undefined, tag: 'Artifact' };
+  // The name sits on the line right below the closing.
   const signature = para('signature', displayName(doc.signature), 0, 0);
-  blocks.push({ id: 'closing', before: 0, rows: [...tagged(closing.rows, 'P', 'closing'), gap, ...tagged(signature.rows, 'P', 'signature')], after: 0, keepWithNext: false, splittable: false });
+  blocks.push({ id: 'closing', before: 0, rows: [...tagged(closing.rows, 'P', 'closing'), ...tagged(signature.rows, 'P', 'signature')], after: 0, keepWithNext: false, splittable: false });
   return blocks;
 }
 

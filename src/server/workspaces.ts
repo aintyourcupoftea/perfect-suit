@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
 import { firstName } from '../shared/names.ts';
 import { ClaudeCliProvider } from './ai/claude-cli.ts';
 import { locateClaude } from './ai/locate.ts';
 import type { AiCallObserver, AiProvider } from './ai/types.ts';
-import { DEFAULT_MAX_PARALLEL, type AppConfig } from './config.ts';
+import { folderSegment } from './applications/folders.ts';
+import { APP_NAME, DEFAULT_MAX_PARALLEL, defaultSuitsDir, type AppConfig } from './config.ts';
 import { createContext, recordAiCall, type AppContext, type ContextOverrides } from './context.ts';
 import { AppError } from './errors.ts';
 import { createSafeFetcher, type SafeFetcher } from './jobs/retrieval/safe-fetch.ts';
@@ -64,11 +65,13 @@ export class Workspaces {
   private readonly log: Console;
   private readonly ai: AiProvider;
   private readonly fetcher: SafeFetcher;
+  private readonly launch: ContextOverrides['launch'];
 
   constructor(config: AppConfig, overrides: Omit<ContextOverrides, 'shared'> = {}) {
     this.config = config;
     this.root = config.dataDir;
     this.log = overrides.log ?? console;
+    this.launch = overrides.launch;
     const rootPaths = resolveDataPaths(this.root);
     for (const dir of [this.root, join(this.root, FOLDER)]) mkdirSync(dir, { recursive: true, mode: 0o700 });
     cleanTmp(rootPaths);
@@ -196,7 +199,18 @@ export class Workspaces {
   }
 
   private open(entry: Entry): AppContext {
-    return createContext({ ...this.config, dataDir: this.dirOf(entry) }, { log: this.log, shared: { ai: this.ai, fetcher: this.fetcher, runtimeRoot: this.root } });
+    return createContext({ ...this.config, dataDir: this.dirOf(entry), suitsDir: this.suitsDirOf(entry) }, { log: this.log, launch: this.launch, shared: { ai: this.ai, fetcher: this.fetcher, runtimeRoot: this.root } });
+  }
+
+  /**
+   * Where a profile's suits are saved by default. The first profile uses the
+   * suit folder itself; each later one a folder of its own beside it
+   * ("Perfect Suit (Priya)"), so two people's suits never share a folder.
+   */
+  private suitsDirOf(entry: Entry): string {
+    const base = this.config.suitsDir ?? defaultSuitsDir();
+    if (entry.home === 'root') return base;
+    return join(dirname(base), folderSegment(`${basename(base) || APP_NAME} (${entry.name ?? entry.id.slice(0, 8)})`, entry.id));
   }
 
   private dirOf(entry: Entry): string {

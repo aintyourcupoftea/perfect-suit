@@ -73,3 +73,10 @@ export { firstName } from '../../shared/names.ts';
 export function pluralize(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** What the system calls showing a folder: "Show in Finder", "Show in File Explorer", or "Open folder". */
+export function revealLabel(platform: string | undefined): string {
+  if (platform === 'darwin') return 'Show in Finder';
+  if (platform === 'win32') return 'Show in File Explorer';
+  return 'Open folder';
+}

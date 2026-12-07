@@ -177,7 +177,7 @@ export function Profiles() {
         }}
         onConfirm={() => target && remove.mutate(target.id)}
       >
-        <p>Its resumes, profile versions, job analyses, every suit and its files, and its settings are permanently erased from this computer. Other profiles are not touched.</p>
+        <p>Its resumes, profile versions, job analyses, every suit and its stored files, and its settings are permanently erased from Perfect Suit. Other profiles are not touched, and suits saved to folders stay where they are.</p>
         {remove.error && <ErrorNotice error={remove.error} />}
       </ConfirmDialog>
     </div>

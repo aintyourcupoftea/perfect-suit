@@ -28,6 +28,8 @@ export interface AppSettings {
   privacyAcknowledgedAt: string | null;
   privacyNoticeVersion: number | null;
   activeProfileVersionId: string | null;
+  /** Where suits are saved; null means the default folder. */
+  suitsFolder: string | null;
 }
 
 const DEFAULTS: AppSettings = {
@@ -42,6 +44,7 @@ const DEFAULTS: AppSettings = {
   privacyAcknowledgedAt: null,
   privacyNoticeVersion: null,
   activeProfileVersionId: null,
+  suitsFolder: null,
 };
 
 export const SettingsPatchSchema = z
@@ -102,6 +105,11 @@ export class SettingsService {
   privacyAcknowledged(): boolean {
     const s = this.get();
     return s.privacyAcknowledgedAt !== null && s.privacyNoticeVersion === PRIVACY_NOTICE_VERSION;
+  }
+
+  /** Set through the suit folder, which checks the path first. */
+  setSuitsFolder(path: string | null): void {
+    this.set({ suitsFolder: path });
   }
 
   setActiveProfileVersion(id: string | null): void {
