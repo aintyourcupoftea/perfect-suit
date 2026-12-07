@@ -149,13 +149,11 @@ export function Shell({ children }: { children: ReactNode }) {
         <ActivityTray feed={feed} />
         <div className="sidebar-foot">
           <AiStatusLine />
-          {hosted ? (
+          {hosted && (
             <div className="foot-row">
               <span>Your data is kept in your account.</span>
               <SignOut />
             </div>
-          ) : (
-            <span>Runs on this computer. Your data stays local.</span>
           )}
           <div className="foot-row">
             <span>Appearance</span>
