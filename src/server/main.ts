@@ -40,7 +40,7 @@ let runtime: HostedRuntime | null = null;
 let workspaces: Workspaces | null = null;
 if (hosted) {
   try {
-    runtime = new HostedRuntime(config, loadHostedSecrets(process.env, true, config.hosted!.ai));
+    runtime = new HostedRuntime(config, loadHostedSecrets(process.env, true, config.hosted!.ai, { payments: config.hosted!.plans.dodo !== null }));
   } catch (err) {
     console.error(`Could not start in hosted mode: ${(err as Error).message}`);
     process.exit(1);
@@ -104,6 +104,11 @@ if (runtime) {
       listen: `${config.host}:${config.port}`,
       signup: runtime.hosted.signup,
       ai: `${status.service ?? 'Claude'}${status.models ? ` (${status.models.sonnet})` : ''}: ${status.ready ? 'ready' : `not ready (${status.problems.map((p) => p.code).join(', ') || 'unknown'})`}`,
+      plans: !runtime.billing.required
+        ? 'off (no pass needed)'
+        : runtime.billing.payments
+          ? `on, paid through ${runtime.billing.payments.name}${runtime.billing.payments.test ? ' in test mode' : ''}`
+          : 'on, passes added with the admin command (no online payment)',
       ui: config.webDistDir ? 'built' : 'not built (run npm run build)',
     },
     'Perfect Suit (hosted) is ready',

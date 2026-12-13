@@ -7,6 +7,7 @@ import { buildHostedApp } from '../../src/server/http/app.ts';
 import { HostedRuntime } from '../../src/server/hosted/runtime.ts';
 import { loadHostedSecrets } from '../../src/server/hosted/secrets.ts';
 import type { AiProvider } from '../../src/server/ai/types.ts';
+import { planById, type PlanId } from '../../src/shared/plans.ts';
 import { ScriptedAi } from './scripted-ai.ts';
 
 export const PUBLIC = 'https://suit.example.test';
@@ -29,12 +30,27 @@ export interface HostedTestApp {
   /** Every response body the server sent, to check none carries a secret. */
   bodies: string[];
   browser(): Browser;
-  /** A new browser that signs up (open sign-up) and has accepted the privacy notice. */
-  signedIn(email: string, password?: string): Promise<Browser>;
+  /**
+   * A new browser that signs up (open sign-up) and has accepted the privacy
+   * notice. It has a one-month pass, added the way the admin command adds
+   * one, unless `pass` says otherwise (false: none).
+   */
+  signedIn(email: string, password?: string, opts?: { pass?: PlanId | false }): Promise<Browser>;
+  /** The signed-in account's id. */
+  idOf(b: Browser): Promise<string>;
   close(): Promise<void>;
 }
 
-export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai?: ScriptedAi; provider?: AiProvider } = {}): Promise<HostedTestApp> {
+export interface HostedTestOptions {
+  ai?: ScriptedAi;
+  provider?: AiProvider;
+  /** More secret variables, such as Dodo Payments' keys. */
+  secrets?: Record<string, string>;
+  /** Answers Dodo Payments' API. */
+  paymentsFetch?: typeof fetch;
+}
+
+export async function makeHostedApp(env: Record<string, string> = {}, opts: HostedTestOptions = {}): Promise<HostedTestApp> {
   const dataDir = mkdtempSync(join(tmpdir(), 'perfect-suit-hosted-'));
   const config = loadConfig({
     PERFECT_SUIT_MODE: 'hosted',
@@ -44,10 +60,12 @@ export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai
     PERFECT_SUIT_LOG_LEVEL: 'silent',
     ...env,
   } as NodeJS.ProcessEnv);
-  const secrets = loadHostedSecrets({ ANTHROPIC_API_KEY: API_KEY, PERFECT_SUIT_SECRET: SECRET } as NodeJS.ProcessEnv);
+  const secrets = loadHostedSecrets({ ANTHROPIC_API_KEY: API_KEY, PERFECT_SUIT_SECRET: SECRET, ...opts.secrets } as NodeJS.ProcessEnv, false, config.hosted!.ai, {
+    payments: config.hosted!.plans.dodo !== null,
+  });
   const ai = opts.ai ?? new ScriptedAi();
-  const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {} } as Console;
-  const runtime = new HostedRuntime(config, secrets, { ai: opts.provider ?? ai, log: quiet });
+  const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {}, info: () => {} } as Console;
+  const runtime = new HostedRuntime(config, secrets, { ai: opts.provider ?? ai, log: quiet, paymentsFetch: opts.paymentsFetch });
   const routes: Array<{ method: string; url: string }> = [];
   const app = await buildHostedApp(runtime, { logger: false, collectRoutes: routes });
   const bodies: string[] = [];
@@ -93,12 +111,17 @@ export async function makeHostedApp(env: Record<string, string> = {}, opts: { ai
     routes,
     bodies,
     browser,
-    async signedIn(email, password = 'correct horse battery staple') {
+    async signedIn(email, password = 'correct horse battery staple', o = {}) {
       const b = browser();
       const res = await b.send('POST', '/api/auth/signup', { email, password });
       if (res.statusCode !== 200) throw new Error(`signup failed: ${res.body}`);
+      const plan = o.pass === undefined ? '1m' : o.pass;
+      if (plan) runtime.accounts.grantPass(res.json().account.id, { plan, days: planById(plan)!.days, source: 'admin' });
       await b.send('POST', '/api/privacy/acknowledge');
       return b;
+    },
+    async idOf(b) {
+      return (await b.get('/api/auth/session')).json().account.id as string;
     },
     async close() {
       await app.close();

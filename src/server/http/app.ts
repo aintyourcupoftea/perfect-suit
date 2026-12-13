@@ -8,6 +8,8 @@ import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import type { Account } from '../hosted/accounts.ts';
 import { registerHostedAuth } from '../hosted/auth-routes.ts';
+import { WEBHOOK_PATH } from '../hosted/billing.ts';
+import { registerBillingRoutes } from '../hosted/billing-routes.ts';
 import type { HostedRuntime } from '../hosted/runtime.ts';
 import type { Workspaces } from '../workspaces.ts';
 import { registerSecurity } from './security.ts';
@@ -90,7 +92,12 @@ async function build(host: AppHost, opts: BuildOptions): Promise<FastifyInstance
   app.decorateRequest('ctx', null as unknown as AppContext);
   app.decorateRequest('account', null);
 
-  registerSecurity(app, { port: config.port, extraOrigins: hosted ? [] : (opts.extraOrigins ?? []), publicOrigin: hosted ? config.hosted!.publicOrigin : undefined });
+  registerSecurity(app, {
+    port: config.port,
+    extraOrigins: hosted ? [] : (opts.extraOrigins ?? []),
+    publicOrigin: hosted ? config.hosted!.publicOrigin : undefined,
+    webhooks: host.mode === 'hosted' && host.runtime.billing.payments ? [WEBHOOK_PATH] : [],
+  });
 
   app.setErrorHandler((err: FastifyError | AppError, req, reply) => {
     if (err instanceof AppError) {
@@ -128,6 +135,8 @@ async function build(host: AppHost, opts: BuildOptions): Promise<FastifyInstance
   } else {
     // Sign-in, and the per-person context for every other API request.
     registerHostedAuth(app, host.runtime);
+    // Plans and passes, and the payment service's webhooks.
+    await registerBillingRoutes(app, host.runtime);
   }
   registerSystemRoutes(app, host);
   registerProfileRoutes(app);

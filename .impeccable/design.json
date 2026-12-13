@@ -1,24 +1,25 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T10:22:59.769Z",
+  "generatedAt": "2026-12-11T19:10:47.189Z",
   "title": "Design System: The Perfect Suit",
   "extensions": {
     "colorMeta": {
       "ground-0": {
         "role": "neutral",
-        "displayName": "Map White",
-        "canonical": "oklch(96.7% 0.008 121.6)",
+        "displayName": "Cool Canvas",
+        "canonical": "oklch(97.7% 0.005 275.0)",
         "tonalRamp": [
-          "oklch(15% 0.001 121.6)",
-          "oklch(26% 0.004 121.6)",
-          "oklch(37% 0.007 121.6)",
-          "oklch(48% 0.008 121.6)",
-          "oklch(59% 0.008 121.6)",
-          "oklch(70% 0.008 121.6)",
-          "oklch(82% 0.005 121.6)",
-          "oklch(95% 0.001 121.6)"
+          "oklch(15% 0.002 275.0)",
+          "oklch(26% 0.004 275.0)",
+          "oklch(37% 0.005 275.0)",
+          "oklch(48% 0.005 275.0)",
+          "oklch(59% 0.005 275.0)",
+          "oklch(70% 0.005 275.0)",
+          "oklch(82% 0.004 275.0)",
+          "oklch(95% 0.002 275.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ground-0"
       },
       "ground-1": {
         "role": "neutral",
@@ -34,347 +35,182 @@
           "oklch(82% 0.000 89.9)",
           "oklch(95% 0.000 89.9)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ground-1"
       },
       "ground-2": {
         "role": "neutral",
-        "displayName": "Field Ground",
-        "canonical": "oklch(94.7% 0.013 126.4)",
+        "displayName": "Quiet Fill",
+        "canonical": "oklch(96.4% 0.008 271.3)",
         "tonalRamp": [
-          "oklch(15% 0.002 126.4)",
-          "oklch(26% 0.007 126.4)",
-          "oklch(37% 0.011 126.4)",
-          "oklch(48% 0.013 126.4)",
-          "oklch(59% 0.013 126.4)",
-          "oklch(70% 0.013 126.4)",
-          "oklch(82% 0.008 126.4)",
-          "oklch(95% 0.002 126.4)"
+          "oklch(15% 0.003 271.3)",
+          "oklch(26% 0.005 271.3)",
+          "oklch(37% 0.008 271.3)",
+          "oklch(48% 0.008 271.3)",
+          "oklch(59% 0.008 271.3)",
+          "oklch(70% 0.008 271.3)",
+          "oklch(82% 0.006 271.3)",
+          "oklch(95% 0.003 271.3)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ground-2"
       },
       "ground-3": {
         "role": "neutral",
-        "displayName": "Field Ground Deep",
-        "canonical": "oklch(91.4% 0.019 127.2)",
+        "displayName": "Track Grey",
+        "canonical": "oklch(93.4% 0.013 271.3)",
         "tonalRamp": [
-          "oklch(15% 0.003 127.2)",
-          "oklch(26% 0.010 127.2)",
-          "oklch(37% 0.017 127.2)",
-          "oklch(48% 0.019 127.2)",
-          "oklch(59% 0.019 127.2)",
-          "oklch(70% 0.019 127.2)",
-          "oklch(82% 0.011 127.2)",
-          "oklch(95% 0.003 127.2)"
+          "oklch(15% 0.005 271.3)",
+          "oklch(26% 0.008 271.3)",
+          "oklch(37% 0.012 271.3)",
+          "oklch(48% 0.013 271.3)",
+          "oklch(59% 0.013 271.3)",
+          "oklch(70% 0.013 271.3)",
+          "oklch(82% 0.009 271.3)",
+          "oklch(95% 0.005 271.3)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ground-3"
       },
       "rule": {
         "role": "neutral",
-        "displayName": "Hairline Rule",
-        "canonical": "oklch(90.8% 0.019 127.2)",
+        "displayName": "Hairline",
+        "canonical": "oklch(92.8% 0.011 269.5)",
         "tonalRamp": [
-          "oklch(15% 0.003 127.2)",
-          "oklch(26% 0.010 127.2)",
-          "oklch(37% 0.017 127.2)",
-          "oklch(48% 0.019 127.2)",
-          "oklch(59% 0.019 127.2)",
-          "oklch(70% 0.019 127.2)",
-          "oklch(82% 0.011 127.2)",
-          "oklch(95% 0.003 127.2)"
+          "oklch(15% 0.004 269.5)",
+          "oklch(26% 0.007 269.5)",
+          "oklch(37% 0.011 269.5)",
+          "oklch(48% 0.011 269.5)",
+          "oklch(59% 0.011 269.5)",
+          "oklch(70% 0.011 269.5)",
+          "oklch(82% 0.008 269.5)",
+          "oklch(95% 0.004 269.5)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--rule"
       },
       "rule-strong": {
         "role": "neutral",
-        "displayName": "Strong Rule",
-        "canonical": "oklch(83.4% 0.024 131.2)",
+        "displayName": "Strong Hairline",
+        "canonical": "oklch(87.0% 0.017 267.8)",
         "tonalRamp": [
-          "oklch(15% 0.004 131.2)",
-          "oklch(26% 0.013 131.2)",
-          "oklch(37% 0.022 131.2)",
-          "oklch(48% 0.024 131.2)",
-          "oklch(59% 0.024 131.2)",
-          "oklch(70% 0.024 131.2)",
-          "oklch(82% 0.014 131.2)",
-          "oklch(95% 0.004 131.2)"
+          "oklch(15% 0.007 267.8)",
+          "oklch(26% 0.012 267.8)",
+          "oklch(37% 0.016 267.8)",
+          "oklch(48% 0.017 267.8)",
+          "oklch(59% 0.017 267.8)",
+          "oklch(70% 0.017 267.8)",
+          "oklch(82% 0.012 267.8)",
+          "oklch(95% 0.007 267.8)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--rule-strong"
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Survey Ink",
-        "canonical": "oklch(23.3% 0.016 160.5)",
+        "displayName": "Slate Ink",
+        "canonical": "oklch(21.0% 0.032 264.7)",
         "tonalRamp": [
-          "oklch(15% 0.003 160.5)",
-          "oklch(26% 0.009 160.5)",
-          "oklch(37% 0.015 160.5)",
-          "oklch(48% 0.016 160.5)",
-          "oklch(59% 0.016 160.5)",
-          "oklch(70% 0.016 160.5)",
-          "oklch(82% 0.010 160.5)",
-          "oklch(95% 0.003 160.5)"
+          "oklch(15% 0.012 264.7)",
+          "oklch(26% 0.021 264.7)",
+          "oklch(37% 0.030 264.7)",
+          "oklch(48% 0.032 264.7)",
+          "oklch(59% 0.032 264.7)",
+          "oklch(70% 0.032 264.7)",
+          "oklch(82% 0.023 264.7)",
+          "oklch(95% 0.012 264.7)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ink"
       },
       "ink-2": {
         "role": "neutral",
-        "displayName": "Secondary Ink",
-        "canonical": "oklch(43.1% 0.023 157.1)",
+        "displayName": "Slate Secondary",
+        "canonical": "oklch(44.0% 0.034 269.9)",
         "tonalRamp": [
-          "oklch(15% 0.004 157.1)",
-          "oklch(26% 0.012 157.1)",
-          "oklch(37% 0.021 157.1)",
-          "oklch(48% 0.023 157.1)",
-          "oklch(59% 0.023 157.1)",
-          "oklch(70% 0.023 157.1)",
-          "oklch(82% 0.014 157.1)",
-          "oklch(95% 0.004 157.1)"
+          "oklch(15% 0.013 269.9)",
+          "oklch(26% 0.023 269.9)",
+          "oklch(37% 0.032 269.9)",
+          "oklch(48% 0.034 269.9)",
+          "oklch(59% 0.034 269.9)",
+          "oklch(70% 0.034 269.9)",
+          "oklch(82% 0.024 269.9)",
+          "oklch(95% 0.013 269.9)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ink-2"
       },
       "ink-3": {
         "role": "neutral",
-        "displayName": "Faint Ink",
-        "canonical": "oklch(50.9% 0.023 154.4)",
+        "displayName": "Slate Muted",
+        "canonical": "oklch(52.7% 0.034 272.7)",
         "tonalRamp": [
-          "oklch(15% 0.004 154.4)",
-          "oklch(26% 0.012 154.4)",
-          "oklch(37% 0.021 154.4)",
-          "oklch(48% 0.023 154.4)",
-          "oklch(59% 0.023 154.4)",
-          "oklch(70% 0.023 154.4)",
-          "oklch(82% 0.014 154.4)",
-          "oklch(95% 0.004 154.4)"
+          "oklch(15% 0.013 272.7)",
+          "oklch(26% 0.022 272.7)",
+          "oklch(37% 0.032 272.7)",
+          "oklch(48% 0.034 272.7)",
+          "oklch(59% 0.034 272.7)",
+          "oklch(70% 0.034 272.7)",
+          "oklch(82% 0.024 272.7)",
+          "oklch(95% 0.013 272.7)"
         ],
-        "theme": "light"
-      },
-      "rail": {
-        "role": "tertiary",
-        "displayName": "Woodland Rail",
-        "canonical": "oklch(34.3% 0.047 155.7)",
-        "tonalRamp": [
-          "oklch(15% 0.008 155.7)",
-          "oklch(26% 0.025 155.7)",
-          "oklch(37% 0.043 155.7)",
-          "oklch(48% 0.047 155.7)",
-          "oklch(59% 0.047 155.7)",
-          "oklch(70% 0.047 155.7)",
-          "oklch(82% 0.028 155.7)",
-          "oklch(95% 0.008 155.7)"
-        ],
-        "theme": "both"
-      },
-      "rail-2": {
-        "role": "tertiary",
-        "displayName": "Deep Woodland",
-        "canonical": "oklch(28.5% 0.040 157.1)",
-        "tonalRamp": [
-          "oklch(15% 0.007 157.1)",
-          "oklch(26% 0.021 157.1)",
-          "oklch(37% 0.036 157.1)",
-          "oklch(48% 0.040 157.1)",
-          "oklch(59% 0.040 157.1)",
-          "oklch(70% 0.040 157.1)",
-          "oklch(82% 0.024 157.1)",
-          "oklch(95% 0.007 157.1)"
-        ],
-        "theme": "both"
-      },
-      "rail-hover": {
-        "role": "tertiary",
-        "displayName": "Woodland Hover",
-        "canonical": "oklch(38.2% 0.049 156.3)",
-        "tonalRamp": [
-          "oklch(15% 0.008 156.3)",
-          "oklch(26% 0.026 156.3)",
-          "oklch(37% 0.044 156.3)",
-          "oklch(48% 0.049 156.3)",
-          "oklch(59% 0.049 156.3)",
-          "oklch(70% 0.049 156.3)",
-          "oklch(82% 0.030 156.3)",
-          "oklch(95% 0.008 156.3)"
-        ],
-        "theme": "both"
-      },
-      "rail-ink": {
-        "role": "tertiary",
-        "displayName": "Rail Ink",
-        "canonical": "oklch(96.5% 0.009 134.9)",
-        "tonalRamp": [
-          "oklch(15% 0.001 134.9)",
-          "oklch(26% 0.005 134.9)",
-          "oklch(37% 0.008 134.9)",
-          "oklch(48% 0.009 134.9)",
-          "oklch(59% 0.009 134.9)",
-          "oklch(70% 0.009 134.9)",
-          "oklch(82% 0.005 134.9)",
-          "oklch(95% 0.001 134.9)"
-        ],
-        "theme": "both"
-      },
-      "rail-ink-2": {
-        "role": "tertiary",
-        "displayName": "Rail Ink Muted",
-        "canonical": "oklch(84.8% 0.025 151.1)",
-        "tonalRamp": [
-          "oklch(15% 0.004 151.1)",
-          "oklch(26% 0.013 151.1)",
-          "oklch(37% 0.022 151.1)",
-          "oklch(48% 0.025 151.1)",
-          "oklch(59% 0.025 151.1)",
-          "oklch(70% 0.025 151.1)",
-          "oklch(82% 0.015 151.1)",
-          "oklch(95% 0.004 151.1)"
-        ],
-        "theme": "both"
-      },
-      "rail-rule": {
-        "role": "tertiary",
-        "displayName": "Rail Rule",
-        "canonical": "oklch(43.6% 0.051 154.9)",
-        "tonalRamp": [
-          "oklch(15% 0.009 154.9)",
-          "oklch(26% 0.027 154.9)",
-          "oklch(37% 0.046 154.9)",
-          "oklch(48% 0.051 154.9)",
-          "oklch(59% 0.051 154.9)",
-          "oklch(70% 0.051 154.9)",
-          "oklch(82% 0.031 154.9)",
-          "oklch(95% 0.009 154.9)"
-        ],
-        "theme": "both"
-      },
-      "rail-mark": {
-        "role": "tertiary",
-        "displayName": "Rail Mark Apricot",
-        "canonical": "oklch(77.9% 0.112 62.8)",
-        "tonalRamp": [
-          "oklch(15% 0.019 62.8)",
-          "oklch(26% 0.060 62.8)",
-          "oklch(37% 0.100 62.8)",
-          "oklch(48% 0.112 62.8)",
-          "oklch(59% 0.112 62.8)",
-          "oklch(70% 0.112 62.8)",
-          "oklch(82% 0.067 62.8)",
-          "oklch(95% 0.019 62.8)"
-        ],
-        "theme": "both"
-      },
-      "rail-mark-ink": {
-        "role": "tertiary",
-        "displayName": "Rail Mark Ink",
-        "canonical": "oklch(21.0% 0.032 52.2)",
-        "tonalRamp": [
-          "oklch(15% 0.005 52.2)",
-          "oklch(26% 0.017 52.2)",
-          "oklch(37% 0.029 52.2)",
-          "oklch(48% 0.032 52.2)",
-          "oklch(59% 0.032 52.2)",
-          "oklch(70% 0.032 52.2)",
-          "oklch(82% 0.019 52.2)",
-          "oklch(95% 0.005 52.2)"
-        ],
-        "theme": "both"
-      },
-      "rail-ok": {
-        "role": "tertiary",
-        "displayName": "Rail Ready",
-        "canonical": "oklch(80.8% 0.098 152.6)",
-        "tonalRamp": [
-          "oklch(15% 0.016 152.6)",
-          "oklch(26% 0.052 152.6)",
-          "oklch(37% 0.088 152.6)",
-          "oklch(48% 0.098 152.6)",
-          "oklch(59% 0.098 152.6)",
-          "oklch(70% 0.098 152.6)",
-          "oklch(82% 0.059 152.6)",
-          "oklch(95% 0.016 152.6)"
-        ],
-        "theme": "both"
-      },
-      "rail-warn": {
-        "role": "tertiary",
-        "displayName": "Rail Caution",
-        "canonical": "oklch(84.1% 0.120 83.7)",
-        "tonalRamp": [
-          "oklch(15% 0.020 83.7)",
-          "oklch(26% 0.064 83.7)",
-          "oklch(37% 0.108 83.7)",
-          "oklch(48% 0.120 83.7)",
-          "oklch(59% 0.120 83.7)",
-          "oklch(70% 0.120 83.7)",
-          "oklch(82% 0.072 83.7)",
-          "oklch(95% 0.020 83.7)"
-        ],
-        "theme": "both"
-      },
-      "rail-bad": {
-        "role": "tertiary",
-        "displayName": "Rail Problem",
-        "canonical": "oklch(76.8% 0.137 25.6)",
-        "tonalRamp": [
-          "oklch(15% 0.023 25.6)",
-          "oklch(26% 0.073 25.6)",
-          "oklch(37% 0.123 25.6)",
-          "oklch(48% 0.137 25.6)",
-          "oklch(59% 0.137 25.6)",
-          "oklch(70% 0.137 25.6)",
-          "oklch(82% 0.082 25.6)",
-          "oklch(95% 0.023 25.6)"
-        ],
-        "theme": "both"
+        "theme": "light",
+        "cssVar": "--ink-3"
       },
       "accent": {
         "role": "primary",
-        "displayName": "Contour Sienna",
-        "canonical": "oklch(52.8% 0.123 49.3)",
+        "displayName": "Signal Indigo",
+        "canonical": "oklch(51.1% 0.230 277.0)",
         "tonalRamp": [
-          "oklch(15% 0.020 49.3)",
-          "oklch(26% 0.065 49.3)",
-          "oklch(37% 0.110 49.3)",
-          "oklch(48% 0.123 49.3)",
-          "oklch(59% 0.123 49.3)",
-          "oklch(70% 0.123 49.3)",
-          "oklch(82% 0.074 49.3)",
-          "oklch(95% 0.020 49.3)"
+          "oklch(15% 0.088 277.0)",
+          "oklch(26% 0.152 277.0)",
+          "oklch(37% 0.217 277.0)",
+          "oklch(48% 0.230 277.0)",
+          "oklch(59% 0.230 277.0)",
+          "oklch(70% 0.230 277.0)",
+          "oklch(82% 0.164 277.0)",
+          "oklch(95% 0.088 277.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent"
       },
       "accent-hover": {
         "role": "primary",
-        "displayName": "Sienna Hover",
-        "canonical": "oklch(47.9% 0.112 49.8)",
+        "displayName": "Pressed Indigo",
+        "canonical": "oklch(45.7% 0.215 277.0)",
         "tonalRamp": [
-          "oklch(15% 0.019 49.8)",
-          "oklch(26% 0.060 49.8)",
-          "oklch(37% 0.101 49.8)",
-          "oklch(48% 0.112 49.8)",
-          "oklch(59% 0.112 49.8)",
-          "oklch(70% 0.112 49.8)",
-          "oklch(82% 0.067 49.8)",
-          "oklch(95% 0.019 49.8)"
+          "oklch(15% 0.082 277.0)",
+          "oklch(26% 0.142 277.0)",
+          "oklch(37% 0.202 277.0)",
+          "oklch(48% 0.215 277.0)",
+          "oklch(59% 0.215 277.0)",
+          "oklch(70% 0.215 277.0)",
+          "oklch(82% 0.153 277.0)",
+          "oklch(95% 0.082 277.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-hover"
       },
       "accent-press": {
         "role": "primary",
-        "displayName": "Sienna Press",
-        "canonical": "oklch(42.9% 0.101 49.8)",
+        "displayName": "Deep Indigo",
+        "canonical": "oklch(39.8% 0.177 277.4)",
         "tonalRamp": [
-          "oklch(15% 0.017 49.8)",
-          "oklch(26% 0.054 49.8)",
-          "oklch(37% 0.091 49.8)",
-          "oklch(48% 0.101 49.8)",
-          "oklch(59% 0.101 49.8)",
-          "oklch(70% 0.101 49.8)",
-          "oklch(82% 0.060 49.8)",
-          "oklch(95% 0.017 49.8)"
+          "oklch(15% 0.068 277.4)",
+          "oklch(26% 0.117 277.4)",
+          "oklch(37% 0.167 277.4)",
+          "oklch(48% 0.177 277.4)",
+          "oklch(59% 0.177 277.4)",
+          "oklch(70% 0.177 277.4)",
+          "oklch(82% 0.126 277.4)",
+          "oklch(95% 0.068 277.4)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-press"
       },
       "accent-ink": {
         "role": "primary",
-        "displayName": "Sienna Ink",
+        "displayName": "On Indigo",
         "canonical": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
           "oklch(15% 0.000 89.9)",
@@ -386,1052 +222,921 @@
           "oklch(82% 0.000 89.9)",
           "oklch(95% 0.000 89.9)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-ink"
       },
       "accent-text": {
         "role": "primary",
-        "displayName": "Sienna Text",
-        "canonical": "oklch(49.8% 0.119 48.5)",
+        "displayName": "Indigo Text",
+        "canonical": "oklch(45.7% 0.215 277.0)",
         "tonalRamp": [
-          "oklch(15% 0.020 48.5)",
-          "oklch(26% 0.063 48.5)",
-          "oklch(37% 0.107 48.5)",
-          "oklch(48% 0.119 48.5)",
-          "oklch(59% 0.119 48.5)",
-          "oklch(70% 0.119 48.5)",
-          "oklch(82% 0.071 48.5)",
-          "oklch(95% 0.020 48.5)"
+          "oklch(15% 0.082 277.0)",
+          "oklch(26% 0.142 277.0)",
+          "oklch(37% 0.202 277.0)",
+          "oklch(48% 0.215 277.0)",
+          "oklch(59% 0.215 277.0)",
+          "oklch(70% 0.215 277.0)",
+          "oklch(82% 0.153 277.0)",
+          "oklch(95% 0.082 277.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-text"
       },
       "accent-wash": {
         "role": "primary",
-        "displayName": "Sienna Wash",
-        "canonical": "oklch(52.8% 0.123 49.3 / 0.09)",
+        "displayName": "Indigo Wash",
+        "canonical": "oklch(95.8% 0.020 279.9)",
         "tonalRamp": [
-          "oklch(15% 0.020 49.3)",
-          "oklch(26% 0.065 49.3)",
-          "oklch(37% 0.110 49.3)",
-          "oklch(48% 0.123 49.3)",
-          "oklch(59% 0.123 49.3)",
-          "oklch(70% 0.123 49.3)",
-          "oklch(82% 0.074 49.3)",
-          "oklch(95% 0.020 49.3)"
+          "oklch(15% 0.008 279.9)",
+          "oklch(26% 0.013 279.9)",
+          "oklch(37% 0.019 279.9)",
+          "oklch(48% 0.020 279.9)",
+          "oklch(59% 0.020 279.9)",
+          "oklch(70% 0.020 279.9)",
+          "oklch(82% 0.014 279.9)",
+          "oklch(95% 0.008 279.9)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-wash"
       },
-      "water": {
-        "role": "secondary",
-        "displayName": "Water Blue",
-        "canonical": "oklch(50.6% 0.099 244.2)",
+      "accent-wash-2": {
+        "role": "primary",
+        "displayName": "Indigo Wash Strong",
+        "canonical": "oklch(92.4% 0.037 279.0)",
         "tonalRamp": [
-          "oklch(15% 0.016 244.2)",
-          "oklch(26% 0.053 244.2)",
-          "oklch(37% 0.089 244.2)",
-          "oklch(48% 0.099 244.2)",
-          "oklch(59% 0.099 244.2)",
-          "oklch(70% 0.099 244.2)",
-          "oklch(82% 0.059 244.2)",
-          "oklch(95% 0.016 244.2)"
+          "oklch(15% 0.014 279.0)",
+          "oklch(26% 0.024 279.0)",
+          "oklch(37% 0.035 279.0)",
+          "oklch(48% 0.037 279.0)",
+          "oklch(59% 0.037 279.0)",
+          "oklch(70% 0.037 279.0)",
+          "oklch(82% 0.026 279.0)",
+          "oklch(95% 0.014 279.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--accent-wash-2"
       },
-      "water-wash": {
-        "role": "secondary",
-        "displayName": "Water Wash",
-        "canonical": "oklch(50.6% 0.099 244.2 / 0.1)",
+      "link": {
+        "role": "primary",
+        "displayName": "Link Indigo",
+        "canonical": "oklch(45.7% 0.215 277.0)",
         "tonalRamp": [
-          "oklch(15% 0.016 244.2)",
-          "oklch(26% 0.053 244.2)",
-          "oklch(37% 0.089 244.2)",
-          "oklch(48% 0.099 244.2)",
-          "oklch(59% 0.099 244.2)",
-          "oklch(70% 0.099 244.2)",
-          "oklch(82% 0.059 244.2)",
-          "oklch(95% 0.016 244.2)"
+          "oklch(15% 0.082 277.0)",
+          "oklch(26% 0.142 277.0)",
+          "oklch(37% 0.202 277.0)",
+          "oklch(48% 0.215 277.0)",
+          "oklch(59% 0.215 277.0)",
+          "oklch(70% 0.215 277.0)",
+          "oklch(82% 0.153 277.0)",
+          "oklch(95% 0.082 277.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--link"
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus Indigo",
+        "canonical": "oklch(58.5% 0.204 277.1)",
+        "tonalRamp": [
+          "oklch(15% 0.078 277.1)",
+          "oklch(26% 0.135 277.1)",
+          "oklch(37% 0.192 277.1)",
+          "oklch(48% 0.204 277.1)",
+          "oklch(59% 0.204 277.1)",
+          "oklch(70% 0.204 277.1)",
+          "oklch(82% 0.145 277.1)",
+          "oklch(95% 0.078 277.1)"
+        ],
+        "theme": "light",
+        "cssVar": "--focus"
       },
       "ok": {
-        "role": "state",
+        "role": "tertiary",
         "displayName": "Evidence Green",
-        "canonical": "oklch(47.1% 0.098 149.6)",
+        "canonical": "oklch(52.7% 0.137 150.1)",
         "tonalRamp": [
-          "oklch(15% 0.016 149.6)",
-          "oklch(26% 0.052 149.6)",
-          "oklch(37% 0.088 149.6)",
-          "oklch(48% 0.098 149.6)",
-          "oklch(59% 0.098 149.6)",
-          "oklch(70% 0.098 149.6)",
-          "oklch(82% 0.059 149.6)",
-          "oklch(95% 0.016 149.6)"
+          "oklch(15% 0.052 150.1)",
+          "oklch(26% 0.091 150.1)",
+          "oklch(37% 0.129 150.1)",
+          "oklch(48% 0.137 150.1)",
+          "oklch(59% 0.137 150.1)",
+          "oklch(70% 0.137 150.1)",
+          "oklch(82% 0.098 150.1)",
+          "oklch(95% 0.052 150.1)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ok"
+      },
+      "ok-fill": {
+        "role": "tertiary",
+        "displayName": "Evidence Green Fill",
+        "canonical": "oklch(62.7% 0.170 149.2)",
+        "tonalRamp": [
+          "oklch(15% 0.065 149.2)",
+          "oklch(26% 0.112 149.2)",
+          "oklch(37% 0.160 149.2)",
+          "oklch(48% 0.170 149.2)",
+          "oklch(59% 0.170 149.2)",
+          "oklch(70% 0.170 149.2)",
+          "oklch(82% 0.121 149.2)",
+          "oklch(95% 0.065 149.2)"
+        ],
+        "theme": "light",
+        "cssVar": "--ok-fill"
       },
       "ok-wash": {
-        "role": "state",
+        "role": "tertiary",
         "displayName": "Evidence Green Wash",
-        "canonical": "oklch(47.1% 0.098 149.6 / 0.09)",
+        "canonical": "oklch(97.9% 0.022 160.2)",
         "tonalRamp": [
-          "oklch(15% 0.016 149.6)",
-          "oklch(26% 0.052 149.6)",
-          "oklch(37% 0.088 149.6)",
-          "oklch(48% 0.098 149.6)",
-          "oklch(59% 0.098 149.6)",
-          "oklch(70% 0.098 149.6)",
-          "oklch(82% 0.059 149.6)",
-          "oklch(95% 0.016 149.6)"
+          "oklch(15% 0.008 160.2)",
+          "oklch(26% 0.015 160.2)",
+          "oklch(37% 0.021 160.2)",
+          "oklch(48% 0.022 160.2)",
+          "oklch(59% 0.022 160.2)",
+          "oklch(70% 0.022 160.2)",
+          "oklch(82% 0.016 160.2)",
+          "oklch(95% 0.008 160.2)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--ok-wash"
       },
       "warn": {
-        "role": "state",
-        "displayName": "Buff Caution",
-        "canonical": "oklch(48.9% 0.099 70.5)",
+        "role": "tertiary",
+        "displayName": "Caution Amber",
+        "canonical": "oklch(55.5% 0.146 49.0)",
         "tonalRamp": [
-          "oklch(15% 0.016 70.5)",
-          "oklch(26% 0.053 70.5)",
-          "oklch(37% 0.089 70.5)",
-          "oklch(48% 0.099 70.5)",
-          "oklch(59% 0.099 70.5)",
-          "oklch(70% 0.099 70.5)",
-          "oklch(82% 0.059 70.5)",
-          "oklch(95% 0.016 70.5)"
+          "oklch(15% 0.056 49.0)",
+          "oklch(26% 0.096 49.0)",
+          "oklch(37% 0.137 49.0)",
+          "oklch(48% 0.146 49.0)",
+          "oklch(59% 0.146 49.0)",
+          "oklch(70% 0.146 49.0)",
+          "oklch(82% 0.104 49.0)",
+          "oklch(95% 0.056 49.0)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--warn"
+      },
+      "warn-fill": {
+        "role": "tertiary",
+        "displayName": "Caution Amber Fill",
+        "canonical": "oklch(76.9% 0.165 70.1)",
+        "tonalRamp": [
+          "oklch(15% 0.063 70.1)",
+          "oklch(26% 0.109 70.1)",
+          "oklch(37% 0.155 70.1)",
+          "oklch(48% 0.165 70.1)",
+          "oklch(59% 0.165 70.1)",
+          "oklch(70% 0.165 70.1)",
+          "oklch(82% 0.117 70.1)",
+          "oklch(95% 0.063 70.1)"
+        ],
+        "theme": "light",
+        "cssVar": "--warn-fill"
       },
       "warn-wash": {
-        "role": "state",
-        "displayName": "Buff Wash",
-        "canonical": "oklch(67.9% 0.129 76.9 / 0.13)",
+        "role": "tertiary",
+        "displayName": "Caution Amber Wash",
+        "canonical": "oklch(97.8% 0.024 85.8)",
         "tonalRamp": [
-          "oklch(15% 0.021 76.9)",
-          "oklch(26% 0.069 76.9)",
-          "oklch(37% 0.116 76.9)",
-          "oklch(48% 0.129 76.9)",
-          "oklch(59% 0.129 76.9)",
-          "oklch(70% 0.129 76.9)",
-          "oklch(82% 0.077 76.9)",
-          "oklch(95% 0.021 76.9)"
+          "oklch(15% 0.009 85.8)",
+          "oklch(26% 0.016 85.8)",
+          "oklch(37% 0.023 85.8)",
+          "oklch(48% 0.024 85.8)",
+          "oklch(59% 0.024 85.8)",
+          "oklch(70% 0.024 85.8)",
+          "oklch(82% 0.017 85.8)",
+          "oklch(95% 0.009 85.8)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--warn-wash"
       },
       "bad": {
-        "role": "state",
-        "displayName": "Settlement Red",
-        "canonical": "oklch(51.3% 0.165 28.4)",
+        "role": "tertiary",
+        "displayName": "Verdict Red",
+        "canonical": "oklch(50.5% 0.190 27.5)",
         "tonalRamp": [
-          "oklch(15% 0.028 28.4)",
-          "oklch(26% 0.088 28.4)",
-          "oklch(37% 0.149 28.4)",
-          "oklch(48% 0.165 28.4)",
-          "oklch(59% 0.165 28.4)",
-          "oklch(70% 0.165 28.4)",
-          "oklch(82% 0.099 28.4)",
-          "oklch(95% 0.028 28.4)"
+          "oklch(15% 0.073 27.5)",
+          "oklch(26% 0.126 27.5)",
+          "oklch(37% 0.179 27.5)",
+          "oklch(48% 0.190 27.5)",
+          "oklch(59% 0.190 27.5)",
+          "oklch(70% 0.190 27.5)",
+          "oklch(82% 0.136 27.5)",
+          "oklch(95% 0.073 27.5)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--bad"
+      },
+      "bad-fill": {
+        "role": "tertiary",
+        "displayName": "Verdict Red Fill",
+        "canonical": "oklch(57.7% 0.215 27.3)",
+        "tonalRamp": [
+          "oklch(15% 0.082 27.3)",
+          "oklch(26% 0.142 27.3)",
+          "oklch(37% 0.203 27.3)",
+          "oklch(48% 0.215 27.3)",
+          "oklch(59% 0.215 27.3)",
+          "oklch(70% 0.215 27.3)",
+          "oklch(82% 0.153 27.3)",
+          "oklch(95% 0.082 27.3)"
+        ],
+        "theme": "light",
+        "cssVar": "--bad-fill"
       },
       "bad-wash": {
-        "role": "state",
-        "displayName": "Settlement Wash",
-        "canonical": "oklch(51.3% 0.165 28.4 / 0.08)",
+        "role": "tertiary",
+        "displayName": "Verdict Red Wash",
+        "canonical": "oklch(97.1% 0.013 17.4)",
         "tonalRamp": [
-          "oklch(15% 0.028 28.4)",
-          "oklch(26% 0.088 28.4)",
-          "oklch(37% 0.149 28.4)",
-          "oklch(48% 0.165 28.4)",
-          "oklch(59% 0.165 28.4)",
-          "oklch(70% 0.165 28.4)",
-          "oklch(82% 0.099 28.4)",
-          "oklch(95% 0.028 28.4)"
+          "oklch(15% 0.005 17.4)",
+          "oklch(26% 0.009 17.4)",
+          "oklch(37% 0.012 17.4)",
+          "oklch(48% 0.013 17.4)",
+          "oklch(59% 0.013 17.4)",
+          "oklch(70% 0.013 17.4)",
+          "oklch(82% 0.009 17.4)",
+          "oklch(95% 0.005 17.4)"
         ],
-        "theme": "light"
-      },
-      "tint-g1": {
-        "role": "tint",
-        "displayName": "Lowland Green 1",
-        "canonical": "oklch(93.1% 0.038 125.2)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-g2": {
-        "role": "tint",
-        "displayName": "Lowland Green 2",
-        "canonical": "oklch(89.2% 0.057 127.3)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-g3": {
-        "role": "tint",
-        "displayName": "Lowland Green 3",
-        "canonical": "oklch(84.4% 0.077 128.2)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-b1": {
-        "role": "tint",
-        "displayName": "Upland Buff 1",
-        "canonical": "oklch(91.2% 0.060 93.8)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-b2": {
-        "role": "tint",
-        "displayName": "Upland Buff 2",
-        "canonical": "oklch(85.6% 0.080 87.3)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-b3": {
-        "role": "tint",
-        "displayName": "Upland Brown 3",
-        "canonical": "oklch(78.3% 0.084 75.1)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-b4": {
-        "role": "tint",
-        "displayName": "Upland Brown 4",
-        "canonical": "oklch(70.6% 0.090 65.5)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "tint-b5": {
-        "role": "tint",
-        "displayName": "Upland Brown 5",
-        "canonical": "oklch(62.8% 0.090 59.3)",
-        "tonalRamp": [
-          "#e2edd2",
-          "#d1e3bb",
-          "#bdd6a0",
-          "#efe2b5",
-          "#e6cd93",
-          "#d8b17b",
-          "#c79563",
-          "#b17b4f"
-        ],
-        "theme": "light"
-      },
-      "profile-line": {
-        "role": "tint",
-        "displayName": "Profile Line",
-        "canonical": "oklch(43.5% 0.097 50.7)",
-        "tonalRamp": [
-          "oklch(15% 0.016 50.7)",
-          "oklch(26% 0.051 50.7)",
-          "oklch(37% 0.087 50.7)",
-          "oklch(48% 0.097 50.7)",
-          "oklch(59% 0.097 50.7)",
-          "oklch(70% 0.097 50.7)",
-          "oklch(82% 0.058 50.7)",
-          "oklch(95% 0.016 50.7)"
-        ],
-        "theme": "light"
-      },
-      "contour": {
-        "role": "tint",
-        "displayName": "Contour",
-        "canonical": "oklch(43.5% 0.097 50.7 / 0.28)",
-        "tonalRamp": [
-          "oklch(15% 0.016 50.7)",
-          "oklch(26% 0.051 50.7)",
-          "oklch(37% 0.087 50.7)",
-          "oklch(48% 0.097 50.7)",
-          "oklch(59% 0.097 50.7)",
-          "oklch(70% 0.097 50.7)",
-          "oklch(82% 0.058 50.7)",
-          "oklch(95% 0.016 50.7)"
-        ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--bad-wash"
       },
       "paper": {
         "role": "neutral",
-        "displayName": "Document Paper",
-        "canonical": "oklch(98.5% 0.004 91.4)",
+        "displayName": "Paper",
+        "canonical": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
-          "oklch(15% 0.001 91.4)",
-          "oklch(26% 0.002 91.4)",
-          "oklch(37% 0.004 91.4)",
-          "oklch(48% 0.004 91.4)",
-          "oklch(59% 0.004 91.4)",
-          "oklch(70% 0.004 91.4)",
-          "oklch(82% 0.002 91.4)",
-          "oklch(95% 0.001 91.4)"
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(59% 0.000 89.9)",
+          "oklch(70% 0.000 89.9)",
+          "oklch(82% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
         ],
-        "theme": "both"
+        "theme": "light",
+        "cssVar": "--paper"
       },
       "paper-ink": {
         "role": "neutral",
-        "displayName": "Document Ink",
+        "displayName": "Paper Ink",
         "canonical": "oklch(22.4% 0.008 285.8)",
         "tonalRamp": [
-          "oklch(15% 0.001 285.8)",
-          "oklch(26% 0.004 285.8)",
+          "oklch(15% 0.003 285.8)",
+          "oklch(26% 0.005 285.8)",
           "oklch(37% 0.007 285.8)",
           "oklch(48% 0.008 285.8)",
           "oklch(59% 0.008 285.8)",
           "oklch(70% 0.008 285.8)",
           "oklch(82% 0.005 285.8)",
-          "oklch(95% 0.001 285.8)"
+          "oklch(95% 0.003 285.8)"
         ],
-        "theme": "both"
+        "theme": "light",
+        "cssVar": "--paper-ink"
       },
       "paper-frame": {
         "role": "neutral",
         "displayName": "Paper Frame",
-        "canonical": "oklch(92.1% 0.016 126.8)",
+        "canonical": "oklch(94.3% 0.010 267.4)",
         "tonalRamp": [
-          "oklch(15% 0.003 126.8)",
-          "oklch(26% 0.008 126.8)",
-          "oklch(37% 0.014 126.8)",
-          "oklch(48% 0.016 126.8)",
-          "oklch(59% 0.016 126.8)",
-          "oklch(70% 0.016 126.8)",
-          "oklch(82% 0.009 126.8)",
-          "oklch(95% 0.003 126.8)"
+          "oklch(15% 0.004 267.4)",
+          "oklch(26% 0.007 267.4)",
+          "oklch(37% 0.009 267.4)",
+          "oklch(48% 0.010 267.4)",
+          "oklch(59% 0.010 267.4)",
+          "oklch(70% 0.010 267.4)",
+          "oklch(82% 0.007 267.4)",
+          "oklch(95% 0.004 267.4)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--paper-frame"
       },
       "backdrop": {
         "role": "neutral",
-        "displayName": "Dialog Backdrop",
-        "canonical": "oklch(19.9% 0.016 157.2 / 0.45)",
+        "displayName": "Scrim",
+        "canonical": "oklch(20.8% 0.040 265.8 / 0.45)",
         "tonalRamp": [
-          "oklch(15% 0.003 157.2)",
-          "oklch(26% 0.008 157.2)",
-          "oklch(37% 0.014 157.2)",
-          "oklch(48% 0.016 157.2)",
-          "oklch(59% 0.016 157.2)",
-          "oklch(70% 0.016 157.2)",
-          "oklch(82% 0.009 157.2)",
-          "oklch(95% 0.003 157.2)"
+          "oklch(15% 0.015 265.8)",
+          "oklch(26% 0.026 265.8)",
+          "oklch(37% 0.038 265.8)",
+          "oklch(48% 0.040 265.8)",
+          "oklch(59% 0.040 265.8)",
+          "oklch(70% 0.040 265.8)",
+          "oklch(82% 0.028 265.8)",
+          "oklch(95% 0.015 265.8)"
         ],
-        "theme": "light"
+        "theme": "light",
+        "cssVar": "--backdrop"
       },
-      "ground-0-night": {
+      "ground-0-dark": {
         "role": "neutral",
-        "displayName": "Map White (night)",
-        "canonical": "oklch(20.0% 0.013 159.9)",
+        "displayName": "Cool Canvas (Night)",
+        "canonical": "oklch(17.7% 0.034 269.6)",
         "tonalRamp": [
-          "oklch(15% 0.002 159.9)",
-          "oklch(26% 0.007 159.9)",
-          "oklch(37% 0.012 159.9)",
-          "oklch(48% 0.013 159.9)",
-          "oklch(59% 0.013 159.9)",
-          "oklch(70% 0.013 159.9)",
-          "oklch(82% 0.008 159.9)",
-          "oklch(95% 0.002 159.9)"
+          "oklch(15% 0.013 269.6)",
+          "oklch(26% 0.023 269.6)",
+          "oklch(37% 0.032 269.6)",
+          "oklch(48% 0.034 269.6)",
+          "oklch(59% 0.034 269.6)",
+          "oklch(70% 0.034 269.6)",
+          "oklch(82% 0.024 269.6)",
+          "oklch(95% 0.013 269.6)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ground-0"
       },
-      "ground-1-night": {
+      "ground-1-dark": {
         "role": "neutral",
-        "displayName": "Panel White (night)",
-        "canonical": "oklch(24.0% 0.018 158.3)",
+        "displayName": "Panel White (Night)",
+        "canonical": "oklch(21.2% 0.035 268.5)",
         "tonalRamp": [
-          "oklch(15% 0.003 158.3)",
-          "oklch(26% 0.010 158.3)",
-          "oklch(37% 0.016 158.3)",
-          "oklch(48% 0.018 158.3)",
-          "oklch(59% 0.018 158.3)",
-          "oklch(70% 0.018 158.3)",
-          "oklch(82% 0.011 158.3)",
-          "oklch(95% 0.003 158.3)"
+          "oklch(15% 0.013 268.5)",
+          "oklch(26% 0.023 268.5)",
+          "oklch(37% 0.033 268.5)",
+          "oklch(48% 0.035 268.5)",
+          "oklch(59% 0.035 268.5)",
+          "oklch(70% 0.035 268.5)",
+          "oklch(82% 0.025 268.5)",
+          "oklch(95% 0.013 268.5)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ground-1"
       },
-      "ground-2-night": {
+      "ground-2-dark": {
         "role": "neutral",
-        "displayName": "Field Ground (night)",
-        "canonical": "oklch(27.6% 0.020 156.9)",
+        "displayName": "Quiet Fill (Night)",
+        "canonical": "oklch(25.1% 0.039 268.7)",
         "tonalRamp": [
-          "oklch(15% 0.003 156.9)",
-          "oklch(26% 0.011 156.9)",
-          "oklch(37% 0.018 156.9)",
-          "oklch(48% 0.020 156.9)",
-          "oklch(59% 0.020 156.9)",
-          "oklch(70% 0.020 156.9)",
-          "oklch(82% 0.012 156.9)",
-          "oklch(95% 0.003 156.9)"
+          "oklch(15% 0.015 268.7)",
+          "oklch(26% 0.026 268.7)",
+          "oklch(37% 0.037 268.7)",
+          "oklch(48% 0.039 268.7)",
+          "oklch(59% 0.039 268.7)",
+          "oklch(70% 0.039 268.7)",
+          "oklch(82% 0.028 268.7)",
+          "oklch(95% 0.015 268.7)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ground-2"
       },
-      "ground-3-night": {
+      "ground-3-dark": {
         "role": "neutral",
-        "displayName": "Field Ground Deep (night)",
-        "canonical": "oklch(32.2% 0.022 157.9)",
+        "displayName": "Track Grey (Night)",
+        "canonical": "oklch(29.3% 0.044 268.9)",
         "tonalRamp": [
-          "oklch(15% 0.004 157.9)",
-          "oklch(26% 0.012 157.9)",
-          "oklch(37% 0.020 157.9)",
-          "oklch(48% 0.022 157.9)",
-          "oklch(59% 0.022 157.9)",
-          "oklch(70% 0.022 157.9)",
-          "oklch(82% 0.013 157.9)",
-          "oklch(95% 0.004 157.9)"
+          "oklch(15% 0.017 268.9)",
+          "oklch(26% 0.029 268.9)",
+          "oklch(37% 0.041 268.9)",
+          "oklch(48% 0.044 268.9)",
+          "oklch(59% 0.044 268.9)",
+          "oklch(70% 0.044 268.9)",
+          "oklch(82% 0.031 268.9)",
+          "oklch(95% 0.017 268.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ground-3"
       },
-      "rule-night": {
+      "rule-dark": {
         "role": "neutral",
-        "displayName": "Hairline Rule (night)",
-        "canonical": "oklch(30.3% 0.022 155.7)",
+        "displayName": "Hairline (Night)",
+        "canonical": "oklch(29.2% 0.040 267.9)",
         "tonalRamp": [
-          "oklch(15% 0.004 155.7)",
-          "oklch(26% 0.012 155.7)",
-          "oklch(37% 0.019 155.7)",
-          "oklch(48% 0.022 155.7)",
-          "oklch(59% 0.022 155.7)",
-          "oklch(70% 0.022 155.7)",
-          "oklch(82% 0.013 155.7)",
-          "oklch(95% 0.004 155.7)"
+          "oklch(15% 0.015 267.9)",
+          "oklch(26% 0.027 267.9)",
+          "oklch(37% 0.038 267.9)",
+          "oklch(48% 0.040 267.9)",
+          "oklch(59% 0.040 267.9)",
+          "oklch(70% 0.040 267.9)",
+          "oklch(82% 0.029 267.9)",
+          "oklch(95% 0.015 267.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--rule"
       },
-      "rule-strong-night": {
+      "rule-strong-dark": {
         "role": "neutral",
-        "displayName": "Strong Rule (night)",
-        "canonical": "oklch(37.8% 0.026 155.8)",
+        "displayName": "Strong Hairline (Night)",
+        "canonical": "oklch(36.0% 0.047 269.3)",
         "tonalRamp": [
-          "oklch(15% 0.004 155.8)",
-          "oklch(26% 0.014 155.8)",
-          "oklch(37% 0.023 155.8)",
-          "oklch(48% 0.026 155.8)",
-          "oklch(59% 0.026 155.8)",
-          "oklch(70% 0.026 155.8)",
-          "oklch(82% 0.015 155.8)",
-          "oklch(95% 0.004 155.8)"
+          "oklch(15% 0.018 269.3)",
+          "oklch(26% 0.031 269.3)",
+          "oklch(37% 0.044 269.3)",
+          "oklch(48% 0.047 269.3)",
+          "oklch(59% 0.047 269.3)",
+          "oklch(70% 0.047 269.3)",
+          "oklch(82% 0.033 269.3)",
+          "oklch(95% 0.018 269.3)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--rule-strong"
       },
-      "ink-night": {
+      "ink-dark": {
         "role": "neutral",
-        "displayName": "Survey Ink (night)",
-        "canonical": "oklch(93.6% 0.012 137.8)",
+        "displayName": "Slate Ink (Night)",
+        "canonical": "oklch(93.8% 0.011 274.9)",
         "tonalRamp": [
-          "oklch(15% 0.002 137.8)",
-          "oklch(26% 0.007 137.8)",
-          "oklch(37% 0.011 137.8)",
-          "oklch(48% 0.012 137.8)",
-          "oklch(59% 0.012 137.8)",
-          "oklch(70% 0.012 137.8)",
-          "oklch(82% 0.007 137.8)",
-          "oklch(95% 0.002 137.8)"
+          "oklch(15% 0.004 274.9)",
+          "oklch(26% 0.007 274.9)",
+          "oklch(37% 0.010 274.9)",
+          "oklch(48% 0.011 274.9)",
+          "oklch(59% 0.011 274.9)",
+          "oklch(70% 0.011 274.9)",
+          "oklch(82% 0.008 274.9)",
+          "oklch(95% 0.004 274.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ink"
       },
-      "ink-2-night": {
+      "ink-2-dark": {
         "role": "neutral",
-        "displayName": "Secondary Ink (night)",
-        "canonical": "oklch(76.6% 0.021 150.0)",
+        "displayName": "Slate Secondary (Night)",
+        "canonical": "oklch(76.2% 0.031 271.0)",
         "tonalRamp": [
-          "oklch(15% 0.004 150.0)",
-          "oklch(26% 0.011 150.0)",
-          "oklch(37% 0.019 150.0)",
-          "oklch(48% 0.021 150.0)",
-          "oklch(59% 0.021 150.0)",
-          "oklch(70% 0.021 150.0)",
-          "oklch(82% 0.013 150.0)",
-          "oklch(95% 0.004 150.0)"
+          "oklch(15% 0.012 271.0)",
+          "oklch(26% 0.021 271.0)",
+          "oklch(37% 0.029 271.0)",
+          "oklch(48% 0.031 271.0)",
+          "oklch(59% 0.031 271.0)",
+          "oklch(70% 0.031 271.0)",
+          "oklch(82% 0.022 271.0)",
+          "oklch(95% 0.012 271.0)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ink-2"
       },
-      "ink-3-night": {
+      "ink-3-dark": {
         "role": "neutral",
-        "displayName": "Faint Ink (night)",
-        "canonical": "oklch(67.9% 0.021 152.6)",
+        "displayName": "Slate Muted (Night)",
+        "canonical": "oklch(67.4% 0.032 270.9)",
         "tonalRamp": [
-          "oklch(15% 0.003 152.6)",
-          "oklch(26% 0.011 152.6)",
-          "oklch(37% 0.019 152.6)",
-          "oklch(48% 0.021 152.6)",
-          "oklch(59% 0.021 152.6)",
-          "oklch(70% 0.021 152.6)",
-          "oklch(82% 0.012 152.6)",
-          "oklch(95% 0.003 152.6)"
+          "oklch(15% 0.012 270.9)",
+          "oklch(26% 0.021 270.9)",
+          "oklch(37% 0.030 270.9)",
+          "oklch(48% 0.032 270.9)",
+          "oklch(59% 0.032 270.9)",
+          "oklch(70% 0.032 270.9)",
+          "oklch(82% 0.023 270.9)",
+          "oklch(95% 0.012 270.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ink-3"
       },
-      "accent-night": {
+      "accent-dark": {
         "role": "primary",
-        "displayName": "Contour Sienna (night)",
-        "canonical": "oklch(70.7% 0.125 54.8)",
+        "displayName": "Signal Indigo (Night)",
+        "canonical": "oklch(53.8% 0.226 277.9)",
         "tonalRamp": [
-          "oklch(15% 0.021 54.8)",
-          "oklch(26% 0.067 54.8)",
-          "oklch(37% 0.113 54.8)",
-          "oklch(48% 0.125 54.8)",
-          "oklch(59% 0.125 54.8)",
-          "oklch(70% 0.125 54.8)",
-          "oklch(82% 0.075 54.8)",
-          "oklch(95% 0.021 54.8)"
+          "oklch(15% 0.086 277.9)",
+          "oklch(26% 0.150 277.9)",
+          "oklch(37% 0.213 277.9)",
+          "oklch(48% 0.226 277.9)",
+          "oklch(59% 0.226 277.9)",
+          "oklch(70% 0.226 277.9)",
+          "oklch(82% 0.161 277.9)",
+          "oklch(95% 0.086 277.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent"
       },
-      "accent-hover-night": {
+      "accent-hover-dark": {
         "role": "primary",
-        "displayName": "Sienna Hover (night)",
-        "canonical": "oklch(75.4% 0.113 56.2)",
+        "displayName": "Pressed Indigo (Night)",
+        "canonical": "oklch(58.4% 0.205 280.2)",
         "tonalRamp": [
-          "oklch(15% 0.019 56.2)",
-          "oklch(26% 0.060 56.2)",
-          "oklch(37% 0.102 56.2)",
-          "oklch(48% 0.113 56.2)",
-          "oklch(59% 0.113 56.2)",
-          "oklch(70% 0.113 56.2)",
-          "oklch(82% 0.068 56.2)",
-          "oklch(95% 0.019 56.2)"
+          "oklch(15% 0.078 280.2)",
+          "oklch(26% 0.136 280.2)",
+          "oklch(37% 0.193 280.2)",
+          "oklch(48% 0.205 280.2)",
+          "oklch(59% 0.205 280.2)",
+          "oklch(70% 0.205 280.2)",
+          "oklch(82% 0.146 280.2)",
+          "oklch(95% 0.078 280.2)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent-hover"
       },
-      "accent-press-night": {
+      "accent-press-dark": {
         "role": "primary",
-        "displayName": "Sienna Press (night)",
-        "canonical": "oklch(64.4% 0.127 54.6)",
+        "displayName": "Deep Indigo (Night)",
+        "canonical": "oklch(45.7% 0.215 277.0)",
         "tonalRamp": [
-          "oklch(15% 0.021 54.6)",
-          "oklch(26% 0.068 54.6)",
-          "oklch(37% 0.115 54.6)",
-          "oklch(48% 0.127 54.6)",
-          "oklch(59% 0.127 54.6)",
-          "oklch(70% 0.127 54.6)",
-          "oklch(82% 0.076 54.6)",
-          "oklch(95% 0.021 54.6)"
+          "oklch(15% 0.082 277.0)",
+          "oklch(26% 0.142 277.0)",
+          "oklch(37% 0.202 277.0)",
+          "oklch(48% 0.215 277.0)",
+          "oklch(59% 0.215 277.0)",
+          "oklch(70% 0.215 277.0)",
+          "oklch(82% 0.153 277.0)",
+          "oklch(95% 0.082 277.0)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent-press"
       },
-      "accent-ink-night": {
+      "accent-text-dark": {
         "role": "primary",
-        "displayName": "Sienna Ink (night)",
-        "canonical": "oklch(18.2% 0.027 58.7)",
+        "displayName": "Indigo Text (Night)",
+        "canonical": "oklch(78.5% 0.104 274.7)",
         "tonalRamp": [
-          "oklch(15% 0.005 58.7)",
-          "oklch(26% 0.014 58.7)",
-          "oklch(37% 0.024 58.7)",
-          "oklch(48% 0.027 58.7)",
-          "oklch(59% 0.027 58.7)",
-          "oklch(70% 0.027 58.7)",
-          "oklch(82% 0.016 58.7)",
-          "oklch(95% 0.005 58.7)"
+          "oklch(15% 0.040 274.7)",
+          "oklch(26% 0.069 274.7)",
+          "oklch(37% 0.098 274.7)",
+          "oklch(48% 0.104 274.7)",
+          "oklch(59% 0.104 274.7)",
+          "oklch(70% 0.104 274.7)",
+          "oklch(82% 0.074 274.7)",
+          "oklch(95% 0.040 274.7)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent-text"
       },
-      "accent-text-night": {
+      "accent-wash-dark": {
         "role": "primary",
-        "displayName": "Sienna Text (night)",
-        "canonical": "oklch(76.9% 0.106 53.6)",
+        "displayName": "Indigo Wash (Night)",
+        "canonical": "oklch(68.0% 0.158 276.9 / 0.13)",
         "tonalRamp": [
-          "oklch(15% 0.018 53.6)",
-          "oklch(26% 0.057 53.6)",
-          "oklch(37% 0.095 53.6)",
-          "oklch(48% 0.106 53.6)",
-          "oklch(59% 0.106 53.6)",
-          "oklch(70% 0.106 53.6)",
-          "oklch(82% 0.064 53.6)",
-          "oklch(95% 0.018 53.6)"
+          "oklch(15% 0.060 276.9)",
+          "oklch(26% 0.105 276.9)",
+          "oklch(37% 0.149 276.9)",
+          "oklch(48% 0.158 276.9)",
+          "oklch(59% 0.158 276.9)",
+          "oklch(70% 0.158 276.9)",
+          "oklch(82% 0.113 276.9)",
+          "oklch(95% 0.060 276.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent-wash"
       },
-      "accent-wash-night": {
+      "accent-wash-2-dark": {
         "role": "primary",
-        "displayName": "Sienna Wash (night)",
-        "canonical": "oklch(70.7% 0.125 54.8 / 0.12)",
+        "displayName": "Indigo Wash Strong (Night)",
+        "canonical": "oklch(68.0% 0.158 276.9 / 0.22)",
         "tonalRamp": [
-          "oklch(15% 0.021 54.8)",
-          "oklch(26% 0.067 54.8)",
-          "oklch(37% 0.113 54.8)",
-          "oklch(48% 0.125 54.8)",
-          "oklch(59% 0.125 54.8)",
-          "oklch(70% 0.125 54.8)",
-          "oklch(82% 0.075 54.8)",
-          "oklch(95% 0.021 54.8)"
+          "oklch(15% 0.060 276.9)",
+          "oklch(26% 0.105 276.9)",
+          "oklch(37% 0.149 276.9)",
+          "oklch(48% 0.158 276.9)",
+          "oklch(59% 0.158 276.9)",
+          "oklch(70% 0.158 276.9)",
+          "oklch(82% 0.113 276.9)",
+          "oklch(95% 0.060 276.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--accent-wash-2"
       },
-      "water-night": {
-        "role": "secondary",
-        "displayName": "Water Blue (night)",
-        "canonical": "oklch(78.2% 0.078 241.4)",
+      "link-dark": {
+        "role": "primary",
+        "displayName": "Link Indigo (Night)",
+        "canonical": "oklch(78.5% 0.104 274.7)",
         "tonalRamp": [
-          "oklch(15% 0.013 241.4)",
-          "oklch(26% 0.042 241.4)",
-          "oklch(37% 0.070 241.4)",
-          "oklch(48% 0.078 241.4)",
-          "oklch(59% 0.078 241.4)",
-          "oklch(70% 0.078 241.4)",
-          "oklch(82% 0.047 241.4)",
-          "oklch(95% 0.013 241.4)"
+          "oklch(15% 0.040 274.7)",
+          "oklch(26% 0.069 274.7)",
+          "oklch(37% 0.098 274.7)",
+          "oklch(48% 0.104 274.7)",
+          "oklch(59% 0.104 274.7)",
+          "oklch(70% 0.104 274.7)",
+          "oklch(82% 0.074 274.7)",
+          "oklch(95% 0.040 274.7)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--link"
       },
-      "water-wash-night": {
-        "role": "secondary",
-        "displayName": "Water Wash (night)",
-        "canonical": "oklch(78.2% 0.078 241.4 / 0.12)",
+      "focus-dark": {
+        "role": "primary",
+        "displayName": "Focus Indigo (Night)",
+        "canonical": "oklch(68.0% 0.158 276.9)",
         "tonalRamp": [
-          "oklch(15% 0.013 241.4)",
-          "oklch(26% 0.042 241.4)",
-          "oklch(37% 0.070 241.4)",
-          "oklch(48% 0.078 241.4)",
-          "oklch(59% 0.078 241.4)",
-          "oklch(70% 0.078 241.4)",
-          "oklch(82% 0.047 241.4)",
-          "oklch(95% 0.013 241.4)"
+          "oklch(15% 0.060 276.9)",
+          "oklch(26% 0.105 276.9)",
+          "oklch(37% 0.149 276.9)",
+          "oklch(48% 0.158 276.9)",
+          "oklch(59% 0.158 276.9)",
+          "oklch(70% 0.158 276.9)",
+          "oklch(82% 0.113 276.9)",
+          "oklch(95% 0.060 276.9)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--focus"
       },
-      "ok-night": {
-        "role": "state",
-        "displayName": "Evidence Green (night)",
-        "canonical": "oklch(76.8% 0.103 152.7)",
+      "ok-dark": {
+        "role": "tertiary",
+        "displayName": "Evidence Green (Night)",
+        "canonical": "oklch(80.0% 0.182 151.7)",
         "tonalRamp": [
-          "oklch(15% 0.017 152.7)",
-          "oklch(26% 0.055 152.7)",
-          "oklch(37% 0.093 152.7)",
-          "oklch(48% 0.103 152.7)",
-          "oklch(59% 0.103 152.7)",
-          "oklch(70% 0.103 152.7)",
-          "oklch(82% 0.062 152.7)",
-          "oklch(95% 0.017 152.7)"
+          "oklch(15% 0.070 151.7)",
+          "oklch(26% 0.120 151.7)",
+          "oklch(37% 0.171 151.7)",
+          "oklch(48% 0.182 151.7)",
+          "oklch(59% 0.182 151.7)",
+          "oklch(70% 0.182 151.7)",
+          "oklch(82% 0.130 151.7)",
+          "oklch(95% 0.070 151.7)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ok"
       },
-      "ok-wash-night": {
-        "role": "state",
-        "displayName": "Evidence Green Wash (night)",
-        "canonical": "oklch(76.8% 0.103 152.7 / 0.1)",
+      "ok-fill-dark": {
+        "role": "tertiary",
+        "displayName": "Evidence Green Fill (Night)",
+        "canonical": "oklch(72.3% 0.192 149.6)",
         "tonalRamp": [
-          "oklch(15% 0.017 152.7)",
-          "oklch(26% 0.055 152.7)",
-          "oklch(37% 0.093 152.7)",
-          "oklch(48% 0.103 152.7)",
-          "oklch(59% 0.103 152.7)",
-          "oklch(70% 0.103 152.7)",
-          "oklch(82% 0.062 152.7)",
-          "oklch(95% 0.017 152.7)"
+          "oklch(15% 0.073 149.6)",
+          "oklch(26% 0.127 149.6)",
+          "oklch(37% 0.181 149.6)",
+          "oklch(48% 0.192 149.6)",
+          "oklch(59% 0.192 149.6)",
+          "oklch(70% 0.192 149.6)",
+          "oklch(82% 0.137 149.6)",
+          "oklch(95% 0.073 149.6)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ok-fill"
       },
-      "warn-night": {
-        "role": "state",
-        "displayName": "Buff Caution (night)",
-        "canonical": "oklch(80.2% 0.113 81.6)",
+      "ok-wash-dark": {
+        "role": "tertiary",
+        "displayName": "Evidence Green Wash (Night)",
+        "canonical": "oklch(80.0% 0.182 151.7 / 0.11)",
         "tonalRamp": [
-          "oklch(15% 0.019 81.6)",
-          "oklch(26% 0.060 81.6)",
-          "oklch(37% 0.101 81.6)",
-          "oklch(48% 0.113 81.6)",
-          "oklch(59% 0.113 81.6)",
-          "oklch(70% 0.113 81.6)",
-          "oklch(82% 0.068 81.6)",
-          "oklch(95% 0.019 81.6)"
+          "oklch(15% 0.070 151.7)",
+          "oklch(26% 0.120 151.7)",
+          "oklch(37% 0.171 151.7)",
+          "oklch(48% 0.182 151.7)",
+          "oklch(59% 0.182 151.7)",
+          "oklch(70% 0.182 151.7)",
+          "oklch(82% 0.130 151.7)",
+          "oklch(95% 0.070 151.7)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--ok-wash"
       },
-      "warn-wash-night": {
-        "role": "state",
-        "displayName": "Buff Wash (night)",
-        "canonical": "oklch(80.2% 0.113 81.6 / 0.11)",
+      "warn-dark": {
+        "role": "tertiary",
+        "displayName": "Caution Amber (Night)",
+        "canonical": "oklch(83.7% 0.164 84.4)",
         "tonalRamp": [
-          "oklch(15% 0.019 81.6)",
-          "oklch(26% 0.060 81.6)",
-          "oklch(37% 0.101 81.6)",
-          "oklch(48% 0.113 81.6)",
-          "oklch(59% 0.113 81.6)",
-          "oklch(70% 0.113 81.6)",
-          "oklch(82% 0.068 81.6)",
-          "oklch(95% 0.019 81.6)"
+          "oklch(15% 0.063 84.4)",
+          "oklch(26% 0.109 84.4)",
+          "oklch(37% 0.155 84.4)",
+          "oklch(48% 0.164 84.4)",
+          "oklch(59% 0.164 84.4)",
+          "oklch(70% 0.164 84.4)",
+          "oklch(82% 0.117 84.4)",
+          "oklch(95% 0.063 84.4)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--warn"
       },
-      "bad-night": {
-        "role": "state",
-        "displayName": "Settlement Red (night)",
-        "canonical": "oklch(73.1% 0.137 25.8)",
+      "warn-wash-dark": {
+        "role": "tertiary",
+        "displayName": "Caution Amber Wash (Night)",
+        "canonical": "oklch(83.7% 0.164 84.4 / 0.11)",
         "tonalRamp": [
-          "oklch(15% 0.023 25.8)",
-          "oklch(26% 0.073 25.8)",
-          "oklch(37% 0.124 25.8)",
-          "oklch(48% 0.137 25.8)",
-          "oklch(59% 0.137 25.8)",
-          "oklch(70% 0.137 25.8)",
-          "oklch(82% 0.082 25.8)",
-          "oklch(95% 0.023 25.8)"
+          "oklch(15% 0.063 84.4)",
+          "oklch(26% 0.109 84.4)",
+          "oklch(37% 0.155 84.4)",
+          "oklch(48% 0.164 84.4)",
+          "oklch(59% 0.164 84.4)",
+          "oklch(70% 0.164 84.4)",
+          "oklch(82% 0.117 84.4)",
+          "oklch(95% 0.063 84.4)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--warn-wash"
       },
-      "bad-wash-night": {
-        "role": "state",
-        "displayName": "Settlement Wash (night)",
-        "canonical": "oklch(73.1% 0.137 25.8 / 0.1)",
+      "bad-dark": {
+        "role": "tertiary",
+        "displayName": "Verdict Red (Night)",
+        "canonical": "oklch(71.1% 0.166 22.2)",
         "tonalRamp": [
-          "oklch(15% 0.023 25.8)",
-          "oklch(26% 0.073 25.8)",
-          "oklch(37% 0.124 25.8)",
-          "oklch(48% 0.137 25.8)",
-          "oklch(59% 0.137 25.8)",
-          "oklch(70% 0.137 25.8)",
-          "oklch(82% 0.082 25.8)",
-          "oklch(95% 0.023 25.8)"
+          "oklch(15% 0.063 22.2)",
+          "oklch(26% 0.110 22.2)",
+          "oklch(37% 0.156 22.2)",
+          "oklch(48% 0.166 22.2)",
+          "oklch(59% 0.166 22.2)",
+          "oklch(70% 0.166 22.2)",
+          "oklch(82% 0.118 22.2)",
+          "oklch(95% 0.063 22.2)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--bad"
       },
-      "tint-g1-night": {
-        "role": "tint",
-        "displayName": "Lowland Green 1 (night)",
-        "canonical": "oklch(35.1% 0.055 151.0)",
+      "bad-fill-dark": {
+        "role": "tertiary",
+        "displayName": "Verdict Red Fill (Night)",
+        "canonical": "oklch(63.7% 0.208 25.3)",
         "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
+          "oklch(15% 0.079 25.3)",
+          "oklch(26% 0.138 25.3)",
+          "oklch(37% 0.196 25.3)",
+          "oklch(48% 0.208 25.3)",
+          "oklch(59% 0.208 25.3)",
+          "oklch(70% 0.208 25.3)",
+          "oklch(82% 0.148 25.3)",
+          "oklch(95% 0.079 25.3)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--bad-fill"
       },
-      "tint-g2-night": {
-        "role": "tint",
-        "displayName": "Lowland Green 2 (night)",
-        "canonical": "oklch(41.4% 0.071 149.5)",
+      "bad-wash-dark": {
+        "role": "tertiary",
+        "displayName": "Verdict Red Wash (Night)",
+        "canonical": "oklch(71.1% 0.166 22.2 / 0.11)",
         "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
+          "oklch(15% 0.063 22.2)",
+          "oklch(26% 0.110 22.2)",
+          "oklch(37% 0.156 22.2)",
+          "oklch(48% 0.166 22.2)",
+          "oklch(59% 0.166 22.2)",
+          "oklch(70% 0.166 22.2)",
+          "oklch(82% 0.118 22.2)",
+          "oklch(95% 0.063 22.2)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--bad-wash"
       },
-      "tint-g3-night": {
-        "role": "tint",
-        "displayName": "Lowland Green 3 (night)",
-        "canonical": "oklch(47.7% 0.087 148.1)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "tint-b1-night": {
-        "role": "tint",
-        "displayName": "Upland Buff 1 (night)",
-        "canonical": "oklch(39.8% 0.052 101.0)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "tint-b2-night": {
-        "role": "tint",
-        "displayName": "Upland Buff 2 (night)",
-        "canonical": "oklch(45.2% 0.060 87.7)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "tint-b3-night": {
-        "role": "tint",
-        "displayName": "Upland Brown 3 (night)",
-        "canonical": "oklch(48.1% 0.071 68.5)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "tint-b4-night": {
-        "role": "tint",
-        "displayName": "Upland Brown 4 (night)",
-        "canonical": "oklch(49.0% 0.092 48.7)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "tint-b5-night": {
-        "role": "tint",
-        "displayName": "Upland Brown 5 (night)",
-        "canonical": "oklch(49.8% 0.120 34.9)",
-        "tonalRamp": [
-          "#24432c",
-          "#2d5636",
-          "#376a40",
-          "#4d4826",
-          "#64542d",
-          "#78562f",
-          "#8a4f2e",
-          "#9b4530"
-        ],
-        "theme": "dark"
-      },
-      "profile-line-night": {
-        "role": "tint",
-        "displayName": "Profile Line (night)",
-        "canonical": "oklch(76.9% 0.095 61.5)",
-        "tonalRamp": [
-          "oklch(15% 0.016 61.5)",
-          "oklch(26% 0.051 61.5)",
-          "oklch(37% 0.085 61.5)",
-          "oklch(48% 0.095 61.5)",
-          "oklch(59% 0.095 61.5)",
-          "oklch(70% 0.095 61.5)",
-          "oklch(82% 0.057 61.5)",
-          "oklch(95% 0.016 61.5)"
-        ],
-        "theme": "dark"
-      },
-      "contour-night": {
-        "role": "tint",
-        "displayName": "Contour (night)",
-        "canonical": "oklch(76.9% 0.095 61.5 / 0.22)",
-        "tonalRamp": [
-          "oklch(15% 0.016 61.5)",
-          "oklch(26% 0.051 61.5)",
-          "oklch(37% 0.085 61.5)",
-          "oklch(48% 0.095 61.5)",
-          "oklch(59% 0.095 61.5)",
-          "oklch(70% 0.095 61.5)",
-          "oklch(82% 0.057 61.5)",
-          "oklch(95% 0.016 61.5)"
-        ],
-        "theme": "dark"
-      },
-      "paper-frame-night": {
+      "paper-frame-dark": {
         "role": "neutral",
-        "displayName": "Paper Frame (night)",
-        "canonical": "oklch(16.6% 0.010 158.8)",
+        "displayName": "Paper Frame (Night)",
+        "canonical": "oklch(15.1% 0.025 267.1)",
         "tonalRamp": [
-          "oklch(15% 0.002 158.8)",
-          "oklch(26% 0.005 158.8)",
-          "oklch(37% 0.009 158.8)",
-          "oklch(48% 0.010 158.8)",
-          "oklch(59% 0.010 158.8)",
-          "oklch(70% 0.010 158.8)",
-          "oklch(82% 0.006 158.8)",
-          "oklch(95% 0.002 158.8)"
+          "oklch(15% 0.009 267.1)",
+          "oklch(26% 0.016 267.1)",
+          "oklch(37% 0.023 267.1)",
+          "oklch(48% 0.025 267.1)",
+          "oklch(59% 0.025 267.1)",
+          "oklch(70% 0.025 267.1)",
+          "oklch(82% 0.018 267.1)",
+          "oklch(95% 0.009 267.1)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--paper-frame"
       },
-      "backdrop-night": {
+      "backdrop-dark": {
         "role": "neutral",
-        "displayName": "Dialog Backdrop (night)",
-        "canonical": "oklch(12.7% 0.011 165.2 / 0.66)",
+        "displayName": "Scrim (Night)",
+        "canonical": "oklch(12.2% 0.021 261.2 / 0.66)",
         "tonalRamp": [
-          "oklch(15% 0.002 165.2)",
-          "oklch(26% 0.006 165.2)",
-          "oklch(37% 0.010 165.2)",
-          "oklch(48% 0.011 165.2)",
-          "oklch(59% 0.011 165.2)",
-          "oklch(70% 0.011 165.2)",
-          "oklch(82% 0.006 165.2)",
-          "oklch(95% 0.002 165.2)"
+          "oklch(15% 0.008 261.2)",
+          "oklch(26% 0.014 261.2)",
+          "oklch(37% 0.020 261.2)",
+          "oklch(48% 0.021 261.2)",
+          "oklch(59% 0.021 261.2)",
+          "oklch(70% 0.021 261.2)",
+          "oklch(82% 0.015 261.2)",
+          "oklch(95% 0.008 261.2)"
         ],
-        "theme": "dark"
+        "theme": "dark",
+        "cssVar": "--backdrop"
       }
     },
     "typographyMeta": {
-      "figure": {
-        "displayName": "Gap Figure",
-        "purpose": "The gap percentage on the fit report, condensed to width 70%. One per screen; never animated."
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only; one phrase may be solid indigo."
+      },
+      "section-display": {
+        "displayName": "Section Display",
+        "purpose": "Centred landing section heads."
+      },
+      "feature-title": {
+        "displayName": "Feature Title",
+        "purpose": "Landing feature headings."
+      },
+      "standalone-title": {
+        "displayName": "Standalone Title",
+        "purpose": "Heads of screens outside the app shell (Plans, Onboarding)."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles; 32px under 900px."
+        "purpose": "App page h1."
+      },
+      "headline-compact": {
+        "displayName": "Headline Compact",
+        "purpose": "h1 at 900px and below, the auth card heading, the fit-report job title."
+      },
+      "headline-sm": {
+        "displayName": "Headline Small",
+        "purpose": "h2."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Decision sentence and second-level headings."
+        "purpose": "h3, in-page section heads, dialog titles, the band word."
       },
       "title-sm": {
         "displayName": "Title Small",
-        "purpose": "Section heads and dialog titles."
+        "purpose": "Card titles, plan names, the fit-card role."
       },
-      "fact": {
-        "displayName": "Fact Value",
-        "purpose": "Profile facts and summary numbers."
+      "brand": {
+        "displayName": "Brand Name",
+        "purpose": "The wordmark beside the brand tile."
       },
-      "band-word": {
-        "displayName": "Band Word",
-        "purpose": "The fit band under the figure, coloured by band."
+      "landing-sub": {
+        "displayName": "Landing Sub-copy",
+        "purpose": "The hero paragraph under the display headline."
       },
       "lead": {
         "displayName": "Lead",
-        "purpose": "Page introductions, ink-2, max 60ch."
+        "purpose": "Page intros in secondary ink, max 62ch."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Running text and controls."
-      },
-      "control": {
-        "displayName": "Control",
-        "purpose": "Buttons, tabs, segmented choices."
+        "purpose": "Base text, nav and buttons, max 68ch."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Field labels and ledger body text."
+        "purpose": "Field labels, table text, small buttons."
       },
       "caption": {
         "displayName": "Caption",
-        "purpose": "Hints, ledger headers, scale ticks."
+        "purpose": "Hints, meta, meter ticks, table headers, tags."
       },
-      "document-serif": {
-        "displayName": "Doc Serif (Source Serif 4)",
-        "purpose": "Generated documents only; same files the PDF renderer embeds."
+      "figure-price": {
+        "displayName": "Price Figure",
+        "purpose": "Landing price amounts."
       },
-      "document-sans": {
+      "figure-plan": {
+        "displayName": "Plan Figure",
+        "purpose": "In-app plan amounts."
+      },
+      "figure-fact": {
+        "displayName": "Fact Figure",
+        "purpose": "Fact values in report summaries."
+      },
+      "grade": {
+        "displayName": "Grade Letter",
+        "purpose": "The screening grade on its tile."
+      },
+      "doc-sans": {
         "displayName": "Doc Sans (Source Sans 3)",
-        "purpose": "Generated documents only; same files the PDF renderer embeds."
+        "purpose": "Resume and cover-letter sheets only."
+      },
+      "doc-serif": {
+        "displayName": "Doc Serif (Source Serif 4)",
+        "purpose": "Resume and cover-letter sheets only."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Inline code chips."
       }
     },
     "shadows": [
       {
         "name": "shadow-panel",
-        "value": "0 1px 2px rgba(23, 32, 27, 0.05), 0 4px 14px rgba(23, 32, 27, 0.04)",
-        "night": "0 1px 2px rgba(0, 0, 0, 0.3)",
-        "purpose": "Panels, terrain panel and ledgers."
+        "value": "0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05)",
+        "dark": "0 1px 2px rgba(0, 0, 0, 0.3)",
+        "purpose": "Panels, ledgers, price cards, the save-suit bar."
       },
       {
-        "name": "shadow-float",
-        "value": "0 12px 40px rgba(23, 32, 27, 0.18)",
-        "night": "0 16px 48px rgba(0, 0, 0, 0.5)",
-        "purpose": "Dialogs and finished-work notices."
+        "name": "shadow-raised",
+        "value": "0 2px 6px rgba(16, 24, 40, 0.05), 0 12px 32px rgba(16, 24, 40, 0.08)",
+        "dark": "0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35)",
+        "purpose": "Auth card, landing product cards, the suggested plan or price card."
       },
       {
         "name": "shadow-paper",
-        "value": "0 1px 3px rgba(23, 32, 27, 0.14), 0 14px 40px rgba(23, 32, 27, 0.14)",
-        "night": "0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 48px rgba(0, 0, 0, 0.45)",
-        "purpose": "Document sheets only."
+        "value": "0 1px 3px rgba(16, 24, 40, 0.1), 0 12px 36px rgba(16, 24, 40, 0.1)",
+        "dark": "0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 48px rgba(0, 0, 0, 0.45)",
+        "purpose": "The document sheet on its frame."
       },
       {
-        "name": "trig-drop",
-        "value": "drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18))",
-        "purpose": "Lifts the trig point off the slope."
+        "name": "shadow-float",
+        "value": "0 16px 48px rgba(16, 24, 40, 0.16)",
+        "dark": "0 16px 48px rgba(0, 0, 0, 0.5)",
+        "purpose": "Dialogs and finish announcements."
+      },
+      {
+        "name": "shadow-control",
+        "value": "0 1px 2px rgba(16, 24, 40, 0.05)",
+        "purpose": "Buttons and inputs at rest (inputs at 0.04)."
+      },
+      {
+        "name": "shadow-primary",
+        "value": "0 1px 2px rgba(55, 48, 163, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+        "purpose": "The primary button: indigo-tinted lift and inner top highlight."
       },
       {
         "name": "focus-ring",
-        "value": "outline: 2px solid var(--water); outline-offset: 2px",
-        "purpose": "Keyboard focus everywhere; rail-mark apricot inside the rail."
+        "value": "outline: 2px solid var(--focus); outline-offset: 2px",
+        "purpose": "Every interactive element on keyboard focus."
       },
       {
-        "name": "input-focus",
-        "value": "0 0 0 3px var(--water-wash)",
-        "purpose": "Halo on focused inputs."
+        "name": "focus-halo-field",
+        "value": "0 0 0 4px var(--accent-wash-2)",
+        "purpose": "Focused inputs, with an indigo border."
       }
     ],
     "motion": [
       {
         "name": "ease",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "All transitions; settles, never bounces."
+        "purpose": "The one ease-out for every transition and draw."
       },
       {
         "name": "dur",
         "value": "180ms",
-        "purpose": "Default state transitions."
+        "purpose": "Hover, press and state transitions."
       },
       {
         "name": "theme-change",
@@ -1439,51 +1144,67 @@
         "purpose": "Background and text colour when the theme switches."
       },
       {
-        "name": "dialog-rise",
+        "name": "rise",
         "value": "220ms",
-        "purpose": "Dialogs rise 8px and fade in."
+        "purpose": "Dialog entrance: 8px rise and 0.985 scale to rest."
       },
       {
         "name": "reveal",
         "value": "260ms",
-        "purpose": "New content rises 6px and fades in."
+        "purpose": "Content reveal: 6px rise with fade."
       },
       {
-        "name": "trig-settle",
+        "name": "ring-draw",
         "value": "900ms, 120ms delay",
-        "purpose": "The trig point settles onto the slope once; skipped under reduced motion."
+        "purpose": "Gap ring arc draws once, only when motion is allowed."
+      },
+      {
+        "name": "meter-draw",
+        "value": "800ms, 120ms delay",
+        "purpose": "Gap meter fill scales in once, only when motion is allowed."
       },
       {
         "name": "stage-draw",
         "value": "2.4s loop",
-        "purpose": "Active stage line draws left to right."
+        "purpose": "Indigo underline sweeping the active stage of a running operation."
       },
       {
         "name": "reduced-motion",
         "value": "1ms",
-        "purpose": "All animation and transition durations under prefers-reduced-motion."
+        "purpose": "prefers-reduced-motion collapses every animation and transition."
       }
     ],
     "breakpoints": [
       {
-        "name": "compact",
-        "value": "1100px",
-        "purpose": "Page padding drops to 32px."
+        "name": "small-phone",
+        "value": "480px",
+        "purpose": "Hide nav Sign in; fit card stacks."
       },
       {
         "name": "phone",
+        "value": "640px",
+        "purpose": "Landing ring drops to 136px."
+      },
+      {
+        "name": "tablet",
         "value": "900px",
-        "purpose": "Rail becomes a 56px top bar with overlay menu; grid collapses to one column; ledgers show mini terrain rows."
+        "purpose": "Sidebar becomes an overlay under a 56px top bar; grids collapse to one column."
+      },
+      {
+        "name": "laptop",
+        "value": "1100px",
+        "purpose": "Page padding tightens; landing hero and features stack."
+      },
+      {
+        "name": "short-laptop",
+        "value": "min-width 1101px and max-height 860px",
+        "purpose": "Hero top padding tightens to keep the sample card above the fold."
       }
     ],
-    "theme": {
-      "attribute": "data-theme on html (light | dark); absent follows prefers-color-scheme",
-      "storageKey": "perfect-suit.theme",
-      "choices": [
-        "light",
-        "dark",
-        "system"
-      ]
+    "themes": {
+      "light": ":root",
+      "dark": "@media (prefers-color-scheme: dark) :root:not([data-theme='light']), and :root[data-theme='dark']",
+      "darkKeySuffix": "-dark"
     }
   },
   "components": [
@@ -1491,144 +1212,147 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one forward action on a screen, in contour sienna.",
-      "html": "<button class=\"ds-btn ds-btn-primary\">Tailor My Suit <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
-      "css": ".ds-btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:var(--radius, 6px); font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight:620; font-size:15px; line-height:1; cursor:pointer; transition:background 180ms cubic-bezier(0.16,1,0.3,1), border-color 180ms cubic-bezier(0.16,1,0.3,1), transform 180ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-primary { background:var(--accent, #a2521f); border:1px solid var(--accent, #a2521f); color:var(--accent-ink, #fff); box-shadow:0 1px 2px rgba(0,0,0,0.12); } .ds-btn-primary:hover { background:var(--accent-hover, #8e4718); border-color:var(--accent-hover, #8e4718); } .ds-btn-primary:active { background:var(--accent-press, #7a3c13); transform:translateY(1px); } .ds-btn-primary:focus-visible { outline:2px solid var(--water, #2b6a99); outline-offset:2px; }"
+      "description": "The one forward action per view (\"Tailor My Suit\", \"Get started\").",
+      "html": "<button class=\"ds-btn-primary\">Tailor My Suit <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--radius-md,10px);font-family:var(--font-ui);font-weight:600;font-size:var(--t-md,15px);line-height:1;cursor:pointer;transition:background var(--dur,180ms) var(--ease),border-color var(--dur,180ms) var(--ease),color var(--dur,180ms) var(--ease),transform var(--dur,180ms) var(--ease);background:var(--accent);border:1px solid var(--accent);color:var(--accent-ink);box-shadow:0 1px 2px rgba(55,48,163,0.25),inset 0 1px 0 rgba(255,255,255,0.12);}.ds-btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);}.ds-btn-primary:active{background:var(--accent-press);transform:translateY(1px);}.ds-btn-primary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Every other action: a panel-white button with a strong rule.",
-      "html": "<button class=\"ds-btn-2\">Add missing experience</button>",
-      "css": ".ds-btn-2 { display:inline-flex; align-items:center; height:40px; padding:0 18px; border-radius:var(--radius, 6px); border:1px solid var(--rule-strong, #c3ccbc); background:var(--ground-1, #fff); color:var(--ink, #17201b); font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight:620; font-size:15px; line-height:1; cursor:pointer; transition:background 180ms cubic-bezier(0.16,1,0.3,1), border-color 180ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-2:hover { background:var(--ground-2, #ebefe6); border-color:var(--ink-3, #5c6a60); } .ds-btn-2:active { transform:translateY(1px); } .ds-btn-2:focus-visible { outline:2px solid var(--water, #2b6a99); outline-offset:2px; }"
-    },
-    {
-      "name": "Danger Button",
-      "kind": "button",
-      "refersTo": "button-danger",
-      "description": "Destructive actions: red outline, isolated from other actions.",
-      "html": "<button class=\"ds-btn-danger\">Discard this job</button>",
-      "css": ".ds-btn-danger { display:inline-flex; align-items:center; height:40px; padding:0 18px; border-radius:var(--radius, 6px); background:transparent; border:1px solid color-mix(in srgb, var(--bad, #b2332a) 55%, transparent); color:var(--bad, #b2332a); font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight:620; font-size:15px; cursor:pointer; transition:background 180ms; } .ds-btn-danger:hover { background:var(--bad-wash, rgba(178,51,42,0.08)); border-color:var(--bad, #b2332a); } .ds-btn-danger:focus-visible { outline:2px solid var(--water, #2b6a99); outline-offset:2px; }"
+      "description": "Every other action: white, hairline border.",
+      "html": "<button class=\"ds-btn\">Edit job details</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--radius-md,10px);font-family:var(--font-ui);font-weight:600;font-size:var(--t-md,15px);line-height:1;cursor:pointer;transition:background var(--dur,180ms) var(--ease),border-color var(--dur,180ms) var(--ease),color var(--dur,180ms) var(--ease),transform var(--dur,180ms) var(--ease);background:var(--ground-1);border:1px solid var(--rule-strong);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,0.05);}.ds-btn:hover{background:var(--ground-2);}.ds-btn:active{transform:translateY(1px);}.ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Labelled input; focus turns the border water blue with a wash halo.",
-      "html": "<label class=\"ds-field\"><span>Job link</span><input class=\"ds-input\" placeholder=\"https://jobs.example.com/platform-engineer\"></label>",
-      "css": ".ds-field { display:grid; gap:6px; font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; } .ds-field span { font-size:13.5px; font-weight:620; color:var(--ink-2, #46544b); } .ds-input { height:44px; padding:0 14px; background:var(--ground-1, #fff); color:var(--ink, #17201b); border:1px solid var(--rule-strong, #c3ccbc); border-radius:var(--radius, 6px); font:inherit; font-size:15px; transition:border-color 180ms, box-shadow 180ms; } .ds-input::placeholder { color:var(--ink-3, #5c6a60); } .ds-input:hover { border-color:var(--ink-3, #5c6a60); } .ds-input:focus { outline:none; border-color:var(--water, #2b6a99); box-shadow:0 0 0 3px var(--water-wash, rgba(43,106,153,0.1)); }"
+      "description": "44px field with label; indigo border and wash halo on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Email</span><input class=\"ds-input\" placeholder=\"you@example.com\"/><span class=\"ds-hint\">We only use it to sign you in.</span></label>",
+      "css": ".ds-field{display:grid;gap:6px;font-family:var(--font-ui);max-width:360px;}.ds-label{font-size:var(--t-sm,13.5px);font-weight:600;color:var(--ink);}.ds-hint{font-size:var(--t-xs,12px);color:var(--ink-3);}.ds-input{height:44px;padding:0 14px;background:var(--ground-1);color:var(--ink);border:1px solid var(--rule-strong);border-radius:var(--radius-md,10px);font:inherit;font-size:var(--t-md,15px);box-shadow:0 1px 2px rgba(16,24,40,0.04);transition:border-color var(--dur,180ms) var(--ease),box-shadow var(--dur,180ms) var(--ease);}.ds-input::placeholder{color:var(--ink-3);}.ds-input:hover{border-color:color-mix(in srgb,var(--ink-3) 60%,var(--rule-strong));}.ds-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-wash-2);}"
     },
     {
-      "name": "Woodland Rail Navigation",
+      "name": "Sidebar Navigation",
       "kind": "nav",
-      "refersTo": "rail",
-      "description": "The green rail, identical in both themes, with brand mark and nav items.",
-      "html": "<nav class=\"ds-rail\"><a class=\"ds-brand\" href=\"#\"><svg class=\"ds-brand-mark\" viewBox=\"0 0 30 30\" aria-hidden=\"true\"><path d=\"M2 25.5c5.5-2.6 9.8-2.4 14.6-.6 4.4 1.6 7.6 1.4 11.4-.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\"0.5\"/><path d=\"M5 21.2c4-1.8 7.6-1.6 11-.3 3.2 1.2 5.8 1 9-.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\"0.75\"/><path d=\"M15 3.2 24 19H6Z\" fill=\"none\" stroke=\"var(--rail-mark, #eaa769)\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><circle cx=\"15\" cy=\"13.6\" r=\"2.3\" fill=\"var(--rail-mark, #eaa769)\"/></svg><span>Perfect Suit</span></a><a class=\"ds-nav\" href=\"#\" aria-current=\"page\">Dashboard</a><a class=\"ds-nav\" href=\"#\">My Profile</a><a class=\"ds-nav\" href=\"#\">Tailor a Suit</a><a class=\"ds-nav\" href=\"#\">History</a></nav>",
-      "css": ".ds-rail { display:flex; flex-direction:column; gap:2px; width:248px; padding:24px 12px; background:var(--rail, #23402e); color:var(--rail-ink, #f1f5ef); font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; } .ds-brand { display:flex; align-items:center; gap:11px; padding:0 12px 24px; color:var(--rail-ink, #f1f5ef); text-decoration:none; font-weight:780; font-size:18px; letter-spacing:-0.02em; font-stretch:90%; } .ds-brand-mark { width:30px; height:30px; } .ds-nav { padding:9px 12px; border-radius:var(--radius, 6px); color:var(--rail-ink-2, #c2d2c5); text-decoration:none; font-weight:550; font-size:15px; transition:background 180ms, color 180ms; } .ds-nav:hover { background:var(--rail-hover, #2c4b38); color:var(--rail-ink, #f1f5ef); } .ds-nav[aria-current='page'] { background:var(--rail-2, #183022); color:var(--rail-ink, #f1f5ef); font-weight:650; } .ds-nav:focus-visible { outline:2px solid var(--rail-mark, #eaa769); outline-offset:2px; }"
+      "refersTo": "nav-item",
+      "description": "Sidebar items; the current page sits on indigo wash.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg>Dashboard</a><a href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/></svg>My Profile</a><a href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>History</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:232px;padding:12px;background:var(--ground-1);font-family:var(--font-ui);}.ds-nav a{display:flex;align-items:center;gap:11px;height:40px;padding:0 12px;border-radius:var(--radius-sm,8px);color:var(--ink-2);text-decoration:none;font-weight:560;font-size:var(--t-md,15px);transition:background var(--dur,180ms) var(--ease),color var(--dur,180ms) var(--ease);}.ds-nav a svg{color:var(--ink-3);}.ds-nav a:hover{background:var(--ground-2);color:var(--ink);}.ds-nav a[aria-current=page]{background:var(--accent-wash);color:var(--accent-text);font-weight:650;}.ds-nav a[aria-current=page] svg{color:var(--accent);}.ds-nav a:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
     },
     {
-      "name": "Evidence Tags",
+      "name": "Tags",
       "kind": "chip",
       "refersTo": "tag",
-      "description": "Pill tags on a wash with matching ink, one per evidence state.",
-      "html": "<span class=\"ds-tag ds-tag-ok\">Demonstrated</span> <span class=\"ds-tag ds-tag-buff\">Partly evidenced</span> <span class=\"ds-tag ds-tag-sienna\">Mandatory</span> <span class=\"ds-tag ds-tag-bad\">Not met</span>",
-      "css": ".ds-tag { display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:99px; font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size:12px; font-weight:650; background:var(--ground-2, #ebefe6); color:var(--ink-2, #46544b); } .ds-tag-ok { background:var(--ok-wash, rgba(44,106,60,0.09)); color:var(--ok, #2c6a3c); } .ds-tag-buff { background:var(--warn-wash, rgba(196,140,40,0.13)); color:var(--warn, #835511); } .ds-tag-sienna { background:var(--accent-wash, rgba(162,82,31,0.09)); color:var(--accent-text, #974a1a); } .ds-tag-bad { background:var(--bad-wash, rgba(178,51,42,0.08)); color:var(--bad, #b2332a); }"
-    },
-    {
-      "name": "Panel",
-      "kind": "card",
-      "refersTo": "panel",
-      "description": "A white sheet on the map-white ground by day, a tonal step by night.",
-      "html": "<div class=\"ds-panel\"><h3>In the fitting room</h3><p>Jobs you have measured but not tailored yet.</p></div>",
-      "css": ".ds-panel { background:var(--ground-1, #fff); border:1px solid var(--rule, #dde3d6); border-radius:var(--radius, 6px); box-shadow:var(--shadow-panel, 0 1px 2px rgba(23,32,27,0.05), 0 4px 14px rgba(23,32,27,0.04)); padding:24px; font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; color:var(--ink, #17201b); } .ds-panel h3 { margin:0 0 6px; font-size:22px; font-weight:700; letter-spacing:-0.01em; } .ds-panel p { margin:0; font-size:13.5px; color:var(--ink-2, #46544b); }"
-    },
-    {
-      "name": "Terrain Strip",
-      "kind": "custom",
-      "refersTo": "terrain-panel",
-      "description": "The signature instrument: gap as a layer-tinted cross-section, the limit as a sienna index contour, the score as a trig point.",
-      "html": "<div class=\"ds-terrain\"><div class=\"ds-terrain-wrap\"><span class=\"ds-limit\" style=\"left:30%\">Your limit 30%</span><svg class=\"ds-strip\" viewBox=\"0 0 1000 112\" preserveAspectRatio=\"none\"><defs><clipPath id=\"ds-t\"><path d=\"M0 98 L200 85 L400 69 L600 48 L800 25 L1000 4 L1000 112 L0 112 Z\"/></clipPath></defs><g clip-path=\"url(#ds-t)\"><rect x=\"0\" y=\"0\" width=\"100\" height=\"112\" fill=\"var(--tint-g1, #e2edd2)\"/><rect x=\"100\" y=\"0\" width=\"100\" height=\"112\" fill=\"var(--tint-g2, #d1e3bb)\"/><rect x=\"200\" y=\"0\" width=\"100\" height=\"112\" fill=\"var(--tint-g3, #bdd6a0)\"/><rect x=\"300\" y=\"0\" width=\"140\" height=\"112\" fill=\"var(--tint-b1, #efe2b5)\"/><rect x=\"440\" y=\"0\" width=\"140\" height=\"112\" fill=\"var(--tint-b2, #e6cd93)\"/><rect x=\"580\" y=\"0\" width=\"140\" height=\"112\" fill=\"var(--tint-b3, #d8b17b)\"/><rect x=\"720\" y=\"0\" width=\"140\" height=\"112\" fill=\"var(--tint-b4, #c79563)\"/><rect x=\"860\" y=\"0\" width=\"140\" height=\"112\" fill=\"var(--tint-b5, #b17b4f)\"/></g><path d=\"M0 98 L200 85 L400 69 L600 48 L800 25 L1000 4\" fill=\"none\" stroke=\"var(--profile-line, #7a3f18)\" stroke-width=\"1.6\" vector-effect=\"non-scaling-stroke\"/><line x1=\"300\" x2=\"300\" y1=\"0\" y2=\"112\" stroke=\"var(--accent, #a2521f)\" stroke-width=\"3.5\" vector-effect=\"non-scaling-stroke\"/></svg><span class=\"ds-trig\" style=\"left:34%;top:52px\"><svg viewBox=\"0 0 22 20\" width=\"22\" height=\"20\" aria-hidden=\"true\"><path d=\"M11 1.5 20.5 18.5H1.5Z\" fill=\"currentColor\" stroke=\"var(--ground-1, #fff)\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"11\" cy=\"12.4\" r=\"2.2\" fill=\"var(--ground-1, #fff)\"/></svg></span></div></div>",
-      "css": ".ds-terrain { background:var(--ground-1, #fff); border:1px solid var(--rule, #dde3d6); border-radius:var(--radius, 6px); box-shadow:var(--shadow-panel, 0 1px 2px rgba(23,32,27,0.05)); padding:16px 24px 12px; font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; } .ds-terrain-wrap { position:relative; padding:22px 0 8px; } .ds-strip { display:block; width:100%; height:112px; overflow:visible; } .ds-limit { position:absolute; top:0; margin-left:9px; font-size:12px; font-weight:700; color:var(--accent-text, #974a1a); line-height:1; } .ds-trig { position:absolute; width:22px; height:20px; margin-left:-11px; color:var(--bad, #b2332a); filter:drop-shadow(0 1px 1px rgba(0,0,0,0.18)); }"
+      "description": "Pill tags; colour only when it means evidence or status.",
+      "html": "<div class=\"ds-tags\"><span class=\"ds-tag ds-tag-ok\">Demonstrated</span><span class=\"ds-tag ds-tag-warn\">Partly evidenced</span><span class=\"ds-tag ds-tag-bad\">Not met</span><span class=\"ds-tag ds-tag-indigo\">Not in your profile</span><span class=\"ds-tag\">1 to ask about</span></div>",
+      "css": ".ds-tags{display:flex;flex-wrap:wrap;gap:6px;font-family:var(--font-ui);}.ds-tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:99px;background:var(--ground-2);color:var(--ink-2);font-size:var(--t-xs,12px);font-weight:620;}.ds-tag-ok{background:var(--ok-wash);color:var(--ok);}.ds-tag-warn{background:var(--warn-wash);color:var(--warn);}.ds-tag-bad{background:var(--bad-wash);color:var(--bad);}.ds-tag-indigo{background:var(--accent-wash);color:var(--accent-text);}"
     },
     {
       "name": "Segmented Answer",
       "kind": "custom",
       "refersTo": "segmented",
-      "description": "Yes / Some / No / Not sure answers on a field-ground track.",
-      "html": "<div class=\"ds-seg\" role=\"group\"><button aria-pressed=\"true\" class=\"ds-yes\">Yes</button><button aria-pressed=\"false\">Some</button><button aria-pressed=\"false\">No</button><button aria-pressed=\"false\">Not sure</button></div>",
-      "css": ".ds-seg { display:inline-flex; gap:2px; padding:3px; background:var(--ground-2, #ebefe6); border:1px solid var(--rule, #dde3d6); border-radius:var(--radius, 6px); font-family:'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; } .ds-seg button { height:32px; padding:0 14px; border:0; border-radius:4px; background:transparent; color:var(--ink-2, #46544b); font:inherit; font-weight:620; font-size:13.5px; cursor:pointer; transition:background 180ms, color 180ms; } .ds-seg button:hover { color:var(--ink, #17201b); } .ds-seg button[aria-pressed='true'] { background:var(--ground-1, #fff); color:var(--ink, #17201b); box-shadow:0 1px 2px rgba(0,0,0,0.14); } .ds-seg button[aria-pressed='true'].ds-yes { background:var(--ok, #2c6a3c); color:var(--ground-1, #fff); } .ds-seg button:focus-visible { outline:2px solid var(--water, #2b6a99); outline-offset:2px; }"
+      "description": "Yes / some / no answers; Yes selected fills green.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Have you used Terraform?\"><button aria-pressed=\"true\" class=\"ds-yes\">Yes</button><button aria-pressed=\"false\">Some</button><button aria-pressed=\"false\">No</button><button aria-pressed=\"false\">Not sure</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;background:var(--ground-2);border:1px solid var(--rule);border-radius:var(--radius-md,10px);font-family:var(--font-ui);}.ds-seg button{height:32px;padding:0 14px;border:0;border-radius:var(--radius-sm,8px);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;font-size:var(--t-sm,13.5px);cursor:pointer;}.ds-seg button:hover{color:var(--ink);}.ds-seg button[aria-pressed=true]{background:var(--ground-1);color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,0.14);}.ds-seg button[aria-pressed=true].ds-yes{background:var(--ok-fill);color:#fff;}.ds-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "White panel on the cool canvas: hairline, 12px corners, soft panel shadow.",
+      "html": "<section class=\"ds-panel\"><h3>This one fits you well.</h3><p>Strong match: your evidenced experience covers most of what this role asks for.</p></section>",
+      "css": ".ds-panel{max-width:420px;padding:24px;background:var(--ground-1);border:1px solid var(--rule);border-radius:var(--radius,12px);box-shadow:var(--shadow-panel);font-family:var(--font-ui);color:var(--ink);}.ds-panel h3{margin:0;font-size:var(--t-xl,20px);font-weight:700;letter-spacing:-0.018em;}.ds-panel p{margin:8px 0 0;color:var(--ink-2);font-size:var(--t-md,15px);line-height:1.55;}"
+    },
+    {
+      "name": "Gap Ring",
+      "kind": "custom",
+      "refersTo": "gap-bar",
+      "description": "Signature: the gap on its 0–100 scale as a ring, arc in band colour, the limit as an ink tick.",
+      "html": "<div class=\"ds-ring\" role=\"img\" aria-label=\"Gap 18%, within your 30% limit.\"><svg viewBox=\"0 0 100 100\" aria-hidden=\"true\"><circle class=\"ds-ring-track\" cx=\"50\" cy=\"50\" r=\"42\" fill=\"none\" stroke-width=\"9\"/><circle class=\"ds-ring-arc\" cx=\"50\" cy=\"50\" r=\"42\" fill=\"none\" stroke-width=\"9\" stroke-linecap=\"round\" stroke-dasharray=\"47.50 263.89\"/><path class=\"ds-ring-limit\" d=\"M39.65 81.86 L34.39 98.03\" stroke-width=\"2.6\" stroke-linecap=\"round\"/></svg><div class=\"ds-ring-text\"><div class=\"ds-ring-value\">18<sup>%</sup></div><div class=\"ds-ring-label\">gap</div></div></div>",
+      "css": ".ds-ring{position:relative;display:grid;place-items:center;width:148px;height:148px;font-family:var(--font-ui);color:var(--ink);}.ds-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg);overflow:visible;}.ds-ring-track{stroke:var(--ground-3);}.ds-ring-arc{stroke:var(--accent);}.ds-ring-limit{stroke:var(--ink);}.ds-ring-text{position:absolute;inset:0;display:grid;place-content:center;text-align:center;}.ds-ring-value{font-size:40px;font-weight:720;letter-spacing:-0.035em;line-height:1;}.ds-ring-value sup{font-size:0.48em;font-weight:650;vertical-align:0.8em;}.ds-ring-label{font-size:var(--t-xs,12px);color:var(--ink-3);font-weight:600;margin-top:4px;}"
+    },
+    {
+      "name": "Gap Meter",
+      "kind": "custom",
+      "refersTo": "gap-meter-track",
+      "description": "Signature: the same scale as a line, zone to the limit tinted, limit tick labelled, plausible range bracketed.",
+      "html": "<div class=\"ds-meter\" role=\"img\" aria-label=\"Gap 11%, within your 30% limit.\"><span class=\"ds-meter-limit-label\" style=\"left:30%\">Your limit 30%</span><div class=\"ds-meter-track\"><span class=\"ds-meter-zone\" style=\"width:30%\"></span><span class=\"ds-meter-fill\" style=\"width:11%\"></span></div><span class=\"ds-meter-range\" style=\"left:5%;width:12%\"></span><span class=\"ds-meter-limit\" style=\"left:30%\"></span><span class=\"ds-meter-score\" style=\"left:11%\"></span><div class=\"ds-meter-ticks\"><span style=\"left:0\">0</span><span style=\"left:30%;transform:translateX(-50%)\" class=\"is-limit\">30</span><span style=\"left:50%;transform:translateX(-50%)\">50</span><span style=\"left:100%;transform:translateX(-100%)\">100</span></div></div>",
+      "css": ".ds-meter{position:relative;width:420px;padding:26px 0 22px;font-family:var(--font-ui);}.ds-meter-track{position:relative;height:12px;border-radius:99px;background:var(--ground-3);overflow:hidden;}.ds-meter-zone{position:absolute;top:0;bottom:0;left:0;background:color-mix(in srgb,var(--ok-fill) 18%,var(--ground-2));}.ds-meter-fill{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:var(--ok-fill);}.ds-meter-limit{position:absolute;top:18px;bottom:16px;width:2px;margin-left:-1px;background:var(--ink);border-radius:99px;}.ds-meter-limit-label{position:absolute;top:0;margin-left:8px;font-size:var(--t-xs,12px);font-weight:650;color:var(--ink);line-height:1;}.ds-meter-range{position:absolute;top:20px;height:4px;border:1.5px solid var(--ink-3);border-bottom:0;border-radius:3px 3px 0 0;}.ds-meter-score{position:absolute;top:23px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--ground-1);border:4px solid var(--ok-fill);box-shadow:0 1px 3px rgba(16,24,40,0.2);}.ds-meter-ticks{position:absolute;left:0;right:0;bottom:0;height:14px;}.ds-meter-ticks span{position:absolute;top:0;font-size:var(--t-xs,12px);color:var(--ink-3);line-height:1;}.ds-meter-ticks .is-limit{color:var(--ink);font-weight:650;}"
+    },
+    {
+      "name": "Price Card (suggested)",
+      "kind": "card",
+      "refersTo": "price-card",
+      "description": "Pass card; the suggested one has a 2px indigo border and the raised shadow.",
+      "html": "<article class=\"ds-price\"><div class=\"ds-price-head\"><h3>1 month</h3><span class=\"ds-price-tag\">A good place to start</span></div><div class=\"ds-price-amount\">US$39</div><div class=\"ds-price-per\">US$1.30 a day, for 30 days</div><button class=\"ds-price-btn\">Get started</button></article>",
+      "css": ".ds-price{display:flex;flex-direction:column;width:300px;padding:31px;background:var(--ground-1);border:2px solid var(--accent);border-radius:16px;box-shadow:var(--shadow-raised);font-family:var(--font-ui);color:var(--ink);}.ds-price-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}.ds-price h3{margin:0;font-size:var(--t-lg,17px);font-weight:700;}.ds-price-tag{height:24px;display:inline-flex;align-items:center;padding:0 10px;border-radius:99px;background:var(--accent-wash);color:var(--accent-text);font-size:12px;font-weight:620;}.ds-price-amount{margin-top:16px;font-size:52px;font-weight:740;letter-spacing:-0.04em;line-height:1;}.ds-price-per{margin-top:8px;font-size:var(--t-sm,13.5px);color:var(--ink-3);}.ds-price-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--radius-md,10px);font-family:var(--font-ui);font-weight:600;font-size:var(--t-md,15px);line-height:1;cursor:pointer;transition:background var(--dur,180ms) var(--ease),border-color var(--dur,180ms) var(--ease),color var(--dur,180ms) var(--ease),transform var(--dur,180ms) var(--ease);margin-top:32px;width:100%;background:var(--accent);border:1px solid var(--accent);color:var(--accent-ink);}.ds-price-btn:hover{background:var(--accent-hover);}.ds-price-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
     }
   ],
   "narrative": {
-    "northStar": "The Survey Sheet",
-    "overview": "Every role is terrain. The app is drawn as a topographic survey sheet in the colours of a Survey of India map: a woodland-green rail down the left, a map-white ground by day and a green-black ground under a lamp by night, and one measuring instrument that recurs everywhere. The gap between the owner's evidence and a role is a cross-section that climbs away from a perfect fit, layer-tinted green up to the owner's limit and buff to brown above it. The limit itself is a bold sienna index contour; where the owner stands is a trig point on the slope; the growth plan is a numbered route back down to the contour.\n\nDensity is moderate and working: ruled ledgers, a 12-column grid, generous section breaks marked by hairlines. One condensed, heavy figure owns the fit report; headings narrow only slightly, body and controls stay at normal width, headings and sentences are set in sentence case, flush left, and nothing in the interface is set in capitals or tracked out. The day sheet lifts white panels off the map-white ground with soft shadows; the night sheet steps panels up tonally. The two themes are a matched pair, chosen from a three-way switch (light, dark, match this computer) in the rail.\n\nIt refuses white SaaS cards with score rings, and it refuses the graphite-plus-one-accent console it replaced.",
+    "northStar": "The Clear Reading",
+    "overview": "The Perfect Suit is built to look like the best product in its category: a bright, calm resume tool where the measured gap to a role and the honest verdict are always in plain view, and each screen offers one obvious next step. It plays the category standard straight. Panels sit on a cool grey canvas, corners are gently rounded, borders are hairlines, and shadows are soft and low. Indigo carries the one forward action, selection, focus and the score. Everything else stays in slate ink on white, so the reading of the gap is the brightest thing on the page.\n\nDensity is working rather than airy. The app has a white sidebar beside a 12-column canvas, ruled ledgers for requirement-by-requirement evidence, and generous section breaks. The public pages are roomier: white ground, large tightly tracked headlines, and product visuals built in HTML from the app's own components on indigo-wash stages. Light and dark are a matched pair. Dark is a deep navy with panels stepped up tonally, chosen from a three-way switch (light, dark, follow the computer).\n\nThe system refuses themed costumes (maps, survey sheets, terrain, contour motifs), clutter, invented social proof, and the dark-glow \"premium\" look. Documents are the one place a different voice is allowed: resumes and cover letters render in their own document faces on their own paper.",
     "keyCharacteristics": [
-      "One 0 to 100 terrain scale on every surface, full on reports and mini in lists.",
-      "Woodland rail identical in both themes; ground, panels and tints change.",
-      "Contour sienna marks the limit and every forward step; water blue marks links, focus and the owner's own answers; settlement red marks only out of stock, errors and denials.",
-      "Archivo Variable with its width axis: condensed only for figures, normal width for the interface.",
-      "Soft 6px corners, hairline rules, drawn SVG marks instead of glyphs.",
-      "Documents live on their own paper in their own print faces."
+      "Cool grey canvas, white panels, hairline rules, soft low shadows.",
+      "Indigo for the one primary action, selection, focus and the score; status colours only where they mean something.",
+      "One 0–100 gap scale on every surface, with the user's limit drawn as a dark tick.",
+      "Archivo at normal width throughout the interface, headings near 700 with negative tracking.",
+      "Pill tags, drawn SVG state marks and lucide line icons; no glyph stand-ins.",
+      "Public samples are fictional and carry a \"Sample\" label."
     ],
     "rules": [
       {
-        "name": "The Rail Stays Green Rule",
-        "body": "The rail tokens never change with the theme. Only the ground, panels, ink, accents and tints switch between day and night (the -night tokens).",
+        "name": "The One Forward Action Rule",
+        "body": "Each view has one primary action in filled indigo. The landing page's sticky nav may repeat the hero's \"Get started\", and that repetition is the only exception. Every other action is a secondary (white, hairline), quiet or danger button.",
         "section": "colors"
       },
       {
-        "name": "The Sienna Means Forward Rule",
-        "body": "Sienna is a line, a mark or a wash. It fills a whole surface only on the primary button and on the linked segment of the composition bar.",
+        "name": "The Meaningful Colour Rule",
+        "body": "Green, amber and red always mean something: evidence, a verdict or band, an answer, system status, an error, or a destructive action. They are never decoration, accents or brand colour.",
         "section": "colors"
       },
       {
-        "name": "The Settlement Red Rule",
-        "body": "Red (bad) is for out of stock, errors, denied or contradicted evidence (including denied segments of the composition bar), the \"No\" answer and destructive actions. Never for emphasis or decoration.",
+        "name": "The One Band Rule",
+        "body": "A gap's colour comes from one rule only, the band for the score against the user's limit. Above the limit is outside (red). Within a tenth of the limit, and at least one point, is at the limit (amber). Half the limit or less is strong (green). Anything between is a stretch (indigo). The ring, the meter, the mini bar, the band word and the grade tile all read from this rule.",
         "section": "colors"
       },
       {
-        "name": "The Day and Night Pair Rule",
-        "body": "Every new colour token ships as a day value and a night value tuned to the same role and AA contrast; the theme is set by `data-theme` on the root or, when following the computer, by `prefers-color-scheme`.",
-        "section": "colors"
-      },
-      {
-        "name": "The Condensed Figure Rule",
-        "body": "Width below 90% is for the gap figure (70%), the limit value (80%), fact values (82%) and the brand name (90%). Headings narrow only slightly (92 to 94%); body text and controls stay at 100%.",
+        "name": "The Sentence Case Rule",
+        "body": "Interface text is set in sentence case, flush left, at normal tracking or tighter. Nothing in the interface chrome is uppercase or tracked out. Uppercase, tracked section heads belong to the resume document's own typography, not the UI.",
         "section": "typography"
       },
       {
-        "name": "The Figures Hold Still Rule",
-        "body": "Numbers render at their true value immediately. They never count up or animate.",
+        "name": "The Document Voice Rule",
+        "body": "Doc Sans and Doc Serif appear only on document paper: the resume and cover-letter sheets, and the landing's sample resume card. The interface never borrows them.",
         "section": "typography"
       },
       {
-        "name": "The Paper Rule",
-        "body": "Doc Serif and Doc Sans appear only on document sheets. The interface never borrows them, and document content never borrows Archivo (only the preview's page-break labels do).",
-        "section": "typography"
-      },
-      {
-        "name": "The Sheets Not Cards Rule",
-        "body": "A panel is a sheet: 1px rule border, 6px corners, panel shadow. Nothing hovers, tilts or glows at rest.",
+        "name": "The Soft Lift Rule",
+        "body": "Depth comes from soft, low, diffuse shadows and tonal steps. Never use a hard offset shadow, a glow, or a coloured shadow on a surface.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do draw every gap on the same 0 to 100 terrain, full on reports and mini in lists, with the limit as the sienna index contour.",
-      "Do keep the rail woodland green in both themes and give every new colour a day and a night value that passes AA.",
-      "Do keep motion short and settling: 180ms on the ease cubic-bezier(0.16, 1, 0.3, 1), dialogs rise in 220ms, content reveals in 260ms, and the trig point settles once. Honour reduced motion by cutting all of it.",
-      "Do draw icons and states as line SVG (1.7px stroke at 18px), and evidence with the evidence marks.",
-      "Do set headings and sentences in sentence case and never use all-caps or tracked labels in the interface; nav names and the fixed action label keep their title case. Reserve condensed width for figures.",
-      "Do keep \"Tailor My Suit\" as the primary button label and \"This suit is currently out of stock.\" as the out-of-range headline."
+      "**Do** keep one filled indigo primary action per view (the landing nav's repeat of \"Get started\" is the one exception).",
+      "**Do** colour every gap through the one band rule: green strong, indigo stretch, amber at the limit, red outside.",
+      "**Do** draw the limit as a dark ink tick on the same 0–100 scale wherever a gap appears: ring, meter or mini bar.",
+      "**Do** label every public product visual \"Sample\" and fill it with the fictional fixture, never real or invented customer data.",
+      "**Do** set panels white on Cool Canvas (#f6f7fb) with a 1px hairline, 12px corners and the soft Panel shadow.",
+      "**Do** use Archivo Variable at normal width for all interface text, with headings near 700 and negative tracking.",
+      "**Do** use drawn SVG state glyphs and lucide line icons for status marks.",
+      "**Do** keep the fixed copy exactly: \"Tailor My Suit\" and \"This suit is currently out of stock.\"",
+      "**Do** design light and dark as a pair and honour reduced motion (every draw and reveal collapses to an instant)."
     ],
     "donts": [
-      "Don't use score rings, donuts, dials or white SaaS cards to show fit.",
-      "Don't return to a graphite console with a single accent.",
-      "Don't count figures up or animate a number toward its value.",
-      "Don't mark notices with a thick coloured side stripe.",
-      "Don't use Unicode characters as status icons.",
-      "Don't use red for anything but out of stock, errors, denied or contradicted evidence, the \"No\" answer and destructive actions.",
-      "Don't put Doc Serif or Doc Sans, the paper colour or the paper shadow in the interface."
+      "**Don't** use green, amber or red as decoration, brand accents or generic check marks; they mean evidence, verdicts, answers, status, errors or destruction.",
+      "**Don't** put eyebrow kickers or tracked uppercase labels above headings in the interface.",
+      "**Don't** use gradient text or decorative gradient fills; gradients are only mechanics (the select chevron, the loading shimmer).",
+      "**Don't** mark notices or cards with thick side-stripe borders; tint the panel and use an icon.",
+      "**Don't** bring back map, terrain, contour or survey-sheet motifs, or any themed costume.",
+      "**Don't** use hard offset shadows, glows or the dark-glow \"premium\" look.",
+      "**Don't** use unicode or emoji glyphs as icons.",
+      "**Don't** use the document faces outside document paper.",
+      "**Don't** invent testimonials, logos, user counts or outcome claims on public pages."
     ]
   }
 }

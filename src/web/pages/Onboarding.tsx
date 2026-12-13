@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Loader2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { BrandMark } from '../components/marks.tsx';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ErrorNotice, Notice, OperationProgress } from '../components/ui.tsx';
@@ -88,47 +88,51 @@ export function Onboarding({ status }: { status: SystemStatus }) {
   const [opId, setOpId] = useState<string | null>(null);
   // Accepted before, for another AI service: this is a change to agree to, not a first visit.
   const changed = !status.privacy.acknowledged && status.privacy.acknowledgedAt !== null;
+  // Once the notice is accepted, the redirect below takes a person who already has a profile on
+  // to it; navigating from here would race the status refetch and bounce back to this page.
   const ack = useMutation({
     mutationFn: () => api('POST', '/api/privacy/acknowledge'),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: qk.status });
-      if (changed && status.profile.hasProfile) nav('/', { replace: true });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.status }),
   });
   const op = useOperation(opId);
   const finished = op.data && !['queued', 'running'].includes(op.data.status);
   const step = !status.privacy.acknowledged ? 1 : 2;
 
+  // A resume is already on file: use it, instead of asking for one again. An analysis that didn't
+  // finish is retried from the profile page. (opId is set while a first upload is being read here.)
+  if (step === 2 && !opId && status.profile.hasProfile) return <Navigate to={status.profile.ready ? '/' : '/profile'} replace />;
+
   return (
-    <div style={{ minHeight: '100vh' }}>
-      <div className="page" style={{ maxWidth: 880 }}>
-        <div className="row" style={{ marginBottom: 'var(--s-7)' }}>
+    <div className="auth">
+      <header className="auth-top">
+        <span className="brand">
           <BrandMark />
-          <strong style={{ fontSize: 17, letterSpacing: '-0.02em' }}>The Perfect Suit</strong>
-          {status.workspace.count > 1 && (
-            <>
-              <span className="spacer" />
-              <span className="small muted">
-                Setting up <strong style={{ color: 'var(--ink)' }}>{status.workspace.name}</strong>
-              </span>
-              <Link to="/profiles" className="btn btn-quiet btn-sm">
-                Switch profile
-              </Link>
-            </>
-          )}
-        </div>
+          <span className="brand-name">Perfect Suit</span>
+        </span>
+        {status.workspace.count > 1 && (
+          <div className="row" style={{ gap: 'var(--s-2)' }}>
+            <span className="small muted">
+              Setting up <strong style={{ color: 'var(--ink)' }}>{status.workspace.name}</strong>
+            </span>
+            <Link to="/profiles" className="btn btn-quiet btn-sm">
+              Switch profile
+            </Link>
+          </div>
+        )}
+      </header>
+      <main className="page standalone" id="main" style={{ maxWidth: 880, width: '100%' }}>
         {step === 1 && (
           <div className="stack-lg reveal">
             {changed ? (
               <header>
-                <h1 style={{ fontSize: 'clamp(32px, 4.5vw, 48px)' }}>Your AI service has changed.</h1>
+                <h1 style={{ fontSize: 'clamp(32px, 4vw, 44px)', letterSpacing: '-0.034em' }}>Your AI service has changed.</h1>
                 <p className="lead" style={{ marginTop: 'var(--s-4)' }}>
                   Perfect Suit now sends its AI requests to {serviceName(status.ai)}. Read what that means for your resume before you go on.
                 </p>
               </header>
             ) : (
               <header>
-                <h1 style={{ fontSize: 'clamp(36px, 5vw, 56px)' }}>A suit made for one job at a time.</h1>
+                <h1 style={{ fontSize: 'clamp(34px, 4.4vw, 52px)', letterSpacing: '-0.036em' }}>A suit made for one job at a time.</h1>
                 <p className="lead" style={{ marginTop: 'var(--s-4)' }}>
                   You bring a role you want. Perfect Suit measures how well your real experience fits it, asks about anything unclear, and — when the fit is within
                   reach — tailors a resume and cover letter that tell your true story at its strongest. When it isn’t, you get a plan to close the gap.
@@ -161,9 +165,6 @@ export function Onboarding({ status }: { status: SystemStatus }) {
                 application after that reuses it.
               </p>
             </header>
-            {status.profile.hasProfile && status.profile.status !== 'ready' ? (
-              <Notice title="Your last upload didn’t finish analysing.">Upload it again, or go to your profile to retry.</Notice>
-            ) : null}
             <ResumeUpload
               onStarted={(r) => {
                 void qc.invalidateQueries({ queryKey: qk.status });
@@ -207,7 +208,7 @@ export function Onboarding({ status }: { status: SystemStatus }) {
             )}
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

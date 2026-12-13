@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { formatPrice } from '../../shared/plans.ts';
 import { BrandMark } from '../components/marks.tsx';
 import { ErrorNotice } from '../components/ui.tsx';
 import { api, type SessionInfo } from '../lib/api.ts';
@@ -9,25 +11,29 @@ import { qk } from '../lib/hooks.ts';
 const MIN_PASSWORD = 12;
 
 /** Hosted only: sign in, or create an account when sign-up is open or by invite. */
-export function SignIn({ session }: { session: SessionInfo }) {
+export function SignIn({ session, mode: asked }: { session: SessionInfo; mode: 'in' | 'up' }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
   const canSignUp = session.signup === 'open' || session.signup === 'invite';
+  const params = new URLSearchParams(location.search);
   // An invite link (?invite=CODE) opens on the sign-up form with the code filled in.
-  const [mode, setMode] = useState<'in' | 'up'>(() => (canSignUp && new URLSearchParams(window.location.search).has('invite') ? 'up' : 'in'));
-  const [email, setEmail] = useState('');
+  const mode: 'in' | 'up' = canSignUp && (asked === 'up' || params.has('invite')) ? 'up' : 'in';
+  const fromLanding = (location.state as { email?: unknown } | null)?.email;
+  const [email, setEmail] = useState(typeof fromLanding === 'string' ? fromLanding : '');
   const [password, setPassword] = useState('');
-  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? '');
+  const [invite, setInvite] = useState(() => params.get('invite') ?? '');
   const submit = useMutation({
     mutationFn: () =>
       mode === 'in'
         ? api('POST', '/api/auth/login', { email, password })
         : api('POST', '/api/auth/signup', { email, password, ...(session.signup === 'invite' ? { invite } : {}) }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setPassword('');
-      // Everything cached so far was asked without a session.
-      void qc.resetQueries();
-      void qc.invalidateQueries({ queryKey: qk.session });
-      window.history.replaceState(null, '', '/');
+      // Everything cached so far was asked without a session; once the session knows the account, the app opens at its start.
+      await qc.resetQueries();
+      await qc.invalidateQueries({ queryKey: qk.session });
+      navigate('/', { replace: true });
     },
   });
   const onSubmit = (e: FormEvent): void => {
@@ -36,72 +42,82 @@ export function SignIn({ session }: { session: SessionInfo }) {
   };
   const signingUp = mode === 'up';
   const tooShort = signingUp && password.length > 0 && password.length < MIN_PASSWORD;
+  const cheapest = session.pricing?.plans.length ? session.pricing.plans.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+  const switchTo = (next: 'in' | 'up'): void => {
+    submit.reset();
+    navigate(next === 'up' ? '/signup' : '/signin', { replace: true, state: email ? { email } : null });
+  };
   return (
-    <div className="full-center">
-      <form className="stack" style={{ width: '100%', maxWidth: 420 }} onSubmit={onSubmit} noValidate>
-        <div className="row" style={{ alignItems: 'center' }}>
+    <div className="auth">
+      <header className="auth-top">
+        <Link to="/" className="brand" aria-label="Perfect Suit, home">
           <BrandMark />
-          <strong style={{ fontSize: 17, letterSpacing: '-0.02em' }}>The Perfect Suit</strong>
-        </div>
-        <header>
-          <h1 style={{ fontSize: 'clamp(30px, 4vw, 40px)' }}>{signingUp ? 'Create your account' : 'Sign in'}</h1>
-          <p className="lead" style={{ marginTop: 'var(--s-3)' }}>
-            {signingUp ? 'Your resume, job analyses and suits are kept in your account only.' : 'Welcome back. Your suits are where you left them.'}
-          </p>
-        </header>
-        <div className="field">
-          <label htmlFor="email">Email</label>
-          <input id="email" className="input" type="email" autoComplete={signingUp ? 'email' : 'username'} required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            className="input"
-            type="password"
-            autoComplete={signingUp ? 'new-password' : 'current-password'}
-            required
-            minLength={signingUp ? MIN_PASSWORD : undefined}
-            aria-invalid={tooShort}
-            aria-describedby={signingUp ? 'password-hint' : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {signingUp && (
-            <p id="password-hint" className="xs faint">
-              At least {MIN_PASSWORD} characters. A short sentence you’ll remember works well.
+          <span className="brand-name">Perfect Suit</span>
+        </Link>
+        <Link to="/" className="btn btn-quiet btn-sm">
+          <ArrowLeft className="icon-sm" aria-hidden="true" /> Home
+        </Link>
+      </header>
+      <main className="auth-main" id="main">
+        <form className="auth-card stack" onSubmit={onSubmit} noValidate>
+          <header>
+            <h1>{signingUp ? 'Create your account' : 'Welcome back'}</h1>
+            <p className="muted" style={{ marginTop: 'var(--s-2)' }}>
+              {signingUp ? 'Your resume, job reports and suits are kept in your account only.' : 'Sign in to pick up where you left off.'}
             </p>
-          )}
-        </div>
-        {signingUp && session.signup === 'invite' && (
+          </header>
           <div className="field">
-            <label htmlFor="invite">Invite code</label>
-            <input id="invite" className="input" autoComplete="off" spellCheck={false} required value={invite} onChange={(e) => setInvite(e.target.value)} />
+            <label htmlFor="email">Email</label>
+            <input id="email" className="input" type="email" autoComplete={signingUp ? 'email' : 'username'} required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-        )}
-        {submit.error && <ErrorNotice error={submit.error} />}
-        <div className="row">
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              className="input"
+              type="password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+              required
+              minLength={signingUp ? MIN_PASSWORD : undefined}
+              aria-invalid={tooShort}
+              aria-describedby={signingUp ? 'password-hint' : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {signingUp && (
+              <p id="password-hint" className="hint">
+                At least {MIN_PASSWORD} characters. A short sentence you’ll remember works well.
+              </p>
+            )}
+          </div>
+          {signingUp && session.signup === 'invite' && (
+            <div className="field">
+              <label htmlFor="invite">Invite code</label>
+              <input id="invite" className="input" autoComplete="off" spellCheck={false} required value={invite} onChange={(e) => setInvite(e.target.value)} />
+            </div>
+          )}
+          {submit.error && <ErrorNotice error={submit.error} />}
           <button className="btn btn-primary btn-lg" type="submit" disabled={submit.isPending || !email || !password || tooShort}>
             {submit.isPending && <Loader2 className="icon spin" />} {signingUp ? 'Create account' : 'Sign in'}
           </button>
-        </div>
-        {canSignUp && (
-          <p className="small muted">
-            {signingUp ? 'Already have an account?' : 'New here?'}{' '}
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              onClick={() => {
-                setMode(signingUp ? 'in' : 'up');
-                submit.reset();
-              }}
-            >
-              {signingUp ? 'Sign in' : 'Create an account'}
-            </button>
-          </p>
-        )}
-        {!signingUp && <p className="xs faint">Forgotten your password? Ask the person who runs this service to reset it.</p>}
-      </form>
+          {canSignUp && (
+            <p className="auth-switch">
+              {signingUp ? 'Already have an account?' : 'New to Perfect Suit?'}{' '}
+              <button type="button" onClick={() => switchTo(signingUp ? 'in' : 'up')}>
+                {signingUp ? 'Sign in' : 'Create an account'}
+              </button>
+            </p>
+          )}
+          {!signingUp && <p className="xs faint" style={{ textAlign: 'center' }}>Forgotten your password? Ask the people who run this service to reset it.</p>}
+          {signingUp && cheapest && (
+            <p className="xs faint" style={{ textAlign: 'center' }}>
+              After this you choose a pass, from {formatPrice(cheapest.price, cheapest.currency)} for {cheapest.name}. One payment, nothing renews.{' '}
+              <Link to="/#passes">See passes</Link>
+            </p>
+          )}
+        </form>
+      </main>
+      <footer className="auth-foot">© {new Date().getFullYear()} Perfect Suit</footer>
     </div>
   );
 }

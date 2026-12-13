@@ -163,10 +163,14 @@ export function ScreeningTab({ app }: { app: ApplicationView }) {
           This report is about the earlier version.
         </Notice>
       )}
-      <div className="grid" style={{ alignItems: 'end' }}>
-        <div className="c-4">
-          <div className="figure" style={{ fontSize: 96 }}>{report.grade}</div>
-          <div className={`band-word ${VERDICT_BAND[report.verdict]}`}>{VERDICT_LABEL[report.verdict]}</div>
+      <div className="grid" style={{ alignItems: 'center' }}>
+        <div className="c-4 row" style={{ gap: 'var(--s-4)', flexWrap: 'nowrap' }}>
+          <div className={`grade-tile ${VERDICT_BAND[report.verdict]}`} role="img" aria-label={`Grade ${report.grade}`}>
+            {report.grade}
+          </div>
+          <div className={`band-word ${VERDICT_BAND[report.verdict]}`} style={{ marginTop: 0 }}>
+            {VERDICT_LABEL[report.verdict]}
+          </div>
         </div>
         <div className="c-8 stack-sm">
           <p className="lead">{report.verdictReason}</p>

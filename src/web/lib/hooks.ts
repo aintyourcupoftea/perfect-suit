@@ -8,6 +8,7 @@ import {
   switchedProfile,
   type ActivityItem,
   type AppSettings,
+  type BillingView,
   type ApplicationSummary,
   type ApplicationView,
   type FittingSummary,
@@ -36,6 +37,7 @@ export const qk = {
   diagnostics: ['diagnostics'] as const,
   workspaces: ['workspaces'] as const,
   suitFolder: ['suit-folder'] as const,
+  billing: ['billing'] as const,
 };
 
 /** Which kind of server this is, and who is signed in. Asked before anything else. */
@@ -77,6 +79,11 @@ export function useSwitchProfile() {
       void qc.resetQueries();
     },
   });
+}
+
+/** Hosted: the plans, this person's passes, and how to pay. */
+export function useBilling() {
+  return useQuery({ queryKey: qk.billing, queryFn: () => api<BillingView>('GET', '/api/billing') });
 }
 
 export function useSettings() {

@@ -1,8 +1,9 @@
-import { Archive, ChevronsUpDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Scissors, Settings2, Sun, UserRound, UsersRound, X } from 'lucide-react';
+import { Archive, ChevronsUpDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Scissors, Settings2, Sun, Ticket, UserRound, UsersRound, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { api } from '../lib/api.ts';
 import { serviceName } from '../lib/ai-names.ts';
+import { fmtDate } from '../lib/format.ts';
 import { useStatus } from '../lib/hooks.ts';
 import { useTheme, type ThemeChoice } from '../lib/theme.ts';
 import { ActivityNotices, ActivityTray, useActivityFeed } from './Activity.tsx';
@@ -14,8 +15,25 @@ const NAV = [
   { to: '/tailor', label: 'Tailor a Suit', icon: Scissors },
   { to: '/suits', label: 'History', icon: Archive },
   { to: '/profiles', label: 'Profiles', icon: UsersRound },
+  { to: '/plans', label: 'Plans', icon: Ticket },
   { to: '/settings', label: 'Settings', icon: Settings2 },
 ];
+
+/** Hosted with passes for sale: until when this person's pass runs. It opens the Plans page. */
+function PassLine() {
+  const { data } = useStatus();
+  const pass = data?.account?.pass;
+  if (!pass?.required) return null;
+  const short = (iso: string | null): string => fmtDate(iso, { day: 'numeric', month: 'short' });
+  const soon = pass.active && pass.until !== null && Date.parse(pass.until) - Date.now() < 3 * 24 * 3600_000;
+  const text = pass.active ? `Pass until ${short(pass.until)}` : pass.until ? `Pass ended ${short(pass.until)}` : 'No pass';
+  return (
+    <NavLink to="/plans" className="status-line" title="Your pass">
+      <span className={`dot ${pass.active && !soon ? 'ok' : 'warn'}`} aria-hidden="true" />
+      <span>{text}</span>
+    </NavLink>
+  );
+}
 
 /** Hosted: who is signed in; it opens Settings, where the account is managed. */
 function AccountLine({ email }: { email: string }) {
@@ -95,7 +113,7 @@ const THEMES: Array<{ value: ThemeChoice; label: string; icon: typeof Sun }> = [
   { value: 'system', label: 'Match this computer', icon: Monitor },
 ];
 
-/** Day sheet, night sheet, or follow the computer. */
+/** Light, dark, or follow the computer. */
 function ThemeSwitch() {
   const [theme, setTheme] = useTheme();
   return (
@@ -112,8 +130,10 @@ function ThemeSwitch() {
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  const hosted = useStatus().data?.mode === 'hosted';
-  const nav = hosted ? NAV.filter((n) => n.to !== '/profiles') : NAV;
+  const status = useStatus().data;
+  const hosted = status?.mode === 'hosted';
+  // Profiles are for one computer; plans only where passes are sold.
+  const nav = NAV.filter((n) => (n.to === '/profiles' ? !hosted : n.to === '/plans' ? Boolean(status?.account?.pass.required) : true));
   const feed = useActivityFeed();
   const underWay = feed.active.length + feed.finished.length;
   useEffect(() => setOpen(false), [location.pathname]);
@@ -132,10 +152,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
         <NavLink to="/" className="brand">
           <BrandMark />
-          <span className="brand-name">
-            Perfect Suit
-            <span>Tailored, truthfully.</span>
-          </span>
+          <span className="brand-name">Perfect Suit</span>
         </NavLink>
         <ProfileLine />
         <nav className="nav">
@@ -149,14 +166,9 @@ export function Shell({ children }: { children: ReactNode }) {
         <ActivityTray feed={feed} />
         <div className="sidebar-foot">
           <AiStatusLine />
-          {hosted && (
-            <div className="foot-row">
-              <span>Your data is kept in your account.</span>
-              <SignOut />
-            </div>
-          )}
+          <PassLine />
           <div className="foot-row">
-            <span>Appearance</span>
+            {hosted ? <SignOut /> : <span>Appearance</span>}
             <ThemeSwitch />
           </div>
         </div>

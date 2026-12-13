@@ -12,11 +12,11 @@ const unavailable = (): AiError =>
   new AiError('AI_FAILED', { message: 'The AI service is unavailable right now.', action: 'Try again later. Nothing you entered was lost.' });
 
 /**
- * One person's view of the server's AI connection: it counts their
- * requests against a daily allowance, keeps them to a few at once so one
- * person can't take every slot, records diagnostics in their own database,
- * and hides problems with the operator's API account behind a plain
- * "unavailable".
+ * One person's view of the server's AI connection: it refuses requests
+ * without a pass, counts their requests against a daily allowance, keeps
+ * them to a few at once so one person can't take every slot, records
+ * diagnostics in their own database, and hides problems with the
+ * operator's API account behind a plain "unavailable".
  */
 export class TenantAi implements AiProvider {
   readonly id = 'hosted';
@@ -25,15 +25,26 @@ export class TenantAi implements AiProvider {
   private readonly userId: string;
   private readonly dailyLimit: number;
   private readonly slots: Semaphore;
+  private readonly gate: () => void;
   private readonly log: Pick<Console, 'warn'>;
   private db: Database | null = null;
 
-  constructor(opts: { inner: AiProvider; accounts: AccountStore; userId: string; dailyLimit: number; parallel: number; log: Pick<Console, 'warn'> }) {
+  constructor(opts: {
+    inner: AiProvider;
+    accounts: AccountStore;
+    userId: string;
+    dailyLimit: number;
+    parallel: number;
+    /** Throws when the person may not use the AI service now (no pass). */
+    gate?: () => void;
+    log: Pick<Console, 'warn'>;
+  }) {
     this.inner = opts.inner;
     this.accounts = opts.accounts;
     this.userId = opts.userId;
     this.dailyLimit = opts.dailyLimit;
     this.slots = new Semaphore(opts.parallel);
+    this.gate = opts.gate ?? (() => {});
     this.log = opts.log;
   }
 
@@ -91,6 +102,12 @@ export class TenantAi implements AiProvider {
         /* the database may have closed with the person's context */
       }
     };
+    try {
+      this.gate();
+    } catch (err) {
+      record(false, (err as { code?: string }).code ?? 'REFUSED');
+      throw err;
+    }
     // Counted before the request is made, so a failing request still uses the allowance and can't be repeated for free.
     if (!this.accounts.takeAiCall(this.userId, this.dailyLimit)) {
       record(false, 'AI_DAILY_LIMIT');

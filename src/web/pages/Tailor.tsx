@@ -1,14 +1,19 @@
 import { Link } from 'react-router';
+import { bandFor } from '../../shared/band.ts';
 import { JobIntake } from '../components/JobIntake.tsx';
+import { MeasureStrip } from '../components/marks.tsx';
 import { LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
 import { DECISION_LABEL, fmtDateTime } from '../lib/format.ts';
-import { useFittings, useProfile, useStatus } from '../lib/hooks.ts';
+import { useFittings, useProfile, useSettings, useStatus } from '../lib/hooks.ts';
+import { PassNotice } from './Plans.tsx';
 
 export function Tailor() {
   const status = useStatus();
   const profile = useProfile();
   const fittings = useFittings();
-  const ready = Boolean(profile.data?.profile?.facts) && Boolean(status.data?.ai.ready);
+  const threshold = useSettings().data?.gapThreshold ?? 30;
+  const pass = status.data?.account?.pass;
+  const ready = Boolean(profile.data?.profile?.facts) && Boolean(status.data?.ai.ready) && (!pass?.required || pass.active);
   return (
     <div className="page">
       <PageHead
@@ -16,7 +21,8 @@ export function Tailor() {
         lead="Start with the job. A link works for most company career pages and job boards; if a site blocks automated reading, paste the description instead."
       />
       <div className="grid">
-        <div className="c-8">
+        <div className="c-8 stack">
+          <PassNotice />
           {!profile.data?.profile?.facts && profile.data ? (
             <Notice title="Upload your resume first." actions={<Link className="btn btn-sm" to="/profile">Go to My Profile</Link>}>
               Every measurement compares the job with your profile.
@@ -56,7 +62,7 @@ export function Tailor() {
             <thead>
               <tr>
                 <th>Role</th>
-                <th className="r">Gap</th>
+                <th style={{ width: '30%' }}>Gap</th>
                 <th>Status</th>
                 <th className="hide-sm">Updated</th>
               </tr>
@@ -70,8 +76,15 @@ export function Tailor() {
                       <div className="req-meta">{f.company ?? ''}</div>
                     </Link>
                   </td>
-                  <td className="r" style={{ fontWeight: 700 }}>
-                    {f.score !== null ? `${f.score}%` : '—'}
+                  <td>
+                    {f.score !== null ? (
+                      <div className="gap-cell">
+                        <span className="tnum">{f.score}%</span>
+                        <MeasureStrip score={f.score} threshold={threshold} band={bandFor(f.score, threshold)} size="mini" />
+                      </div>
+                    ) : (
+                      <span className="faint">—</span>
+                    )}
                   </td>
                   <td className="small">
                     {f.generating ? 'Tailoring…' : f.analyzing ? 'Measuring…' : f.applicationCount > 0 ? `Tailored${f.applicationCount > 1 ? ` ×${f.applicationCount}` : ''}` : f.status === 'failed' ? 'Needs attention' : f.decision ? DECISION_LABEL[f.decision] : '—'}

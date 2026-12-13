@@ -9,7 +9,11 @@ export type { ApplicationView, ApplicationSummary, DocumentRevision } from '../.
 export type { SavedFolder, DownloadCandidate } from '../../server/applications/suit-folders.ts';
 export type { WorkspaceView } from '../../server/workspaces.ts';
 export type { ConnectionView } from '../../server/ai/connection.ts';
+export type { BillingView, ConfirmResult, PassState, PassView } from '../../server/hosted/billing.ts';
+export type { PlanId, PlanOffer } from '../../shared/plans.ts';
 import type { ProviderStatus } from '../../server/ai/types.ts';
+import type { PassState } from '../../server/hosted/billing.ts';
+import type { PlanOffer } from '../../shared/plans.ts';
 import type { OperationView } from '../../server/services/operations.ts';
 import type { WorkspaceView } from '../../server/workspaces.ts';
 
@@ -21,6 +25,8 @@ export interface SessionInfo {
   mode: AppMode;
   signup: 'open' | 'invite' | 'closed' | null;
   account: { id: string; email: string } | null;
+  /** Hosted with passes for sale: the plans and their prices, shown before signing in. */
+  pricing?: { plans: PlanOffer[]; contact: string | null; /** AI requests each account may make a day. */ dailyAiCalls: number } | null;
 }
 
 export interface SystemStatus {
@@ -31,8 +37,8 @@ export interface SystemStatus {
   privacy: { acknowledged: boolean; acknowledgedAt: string | null; noticeVersion: number };
   /** Local only: where the data lives on this computer. */
   storage: { dataDir: string; profileDir: string } | null;
-  /** Hosted only: the signed-in person and their AI allowance today. */
-  account: { email: string; aiCallsToday: number; dailyAiCalls: number } | null;
+  /** Hosted only: the signed-in person, their AI allowance today, and their pass. */
+  account: { email: string; aiCallsToday: number; dailyAiCalls: number; pass: PassState } | null;
   /** The active profile (a "workspace" on the server) and how many there are. */
   workspace: WorkspaceView & { count: number };
   profile: {

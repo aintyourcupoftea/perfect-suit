@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { AppError } from '../errors.ts';
 import { parseInput } from '../http/validate.ts';
 import { normalizeEmail, type Account } from './accounts.ts';
+import { needsPass, passRequired, WEBHOOK_PATH } from './billing.ts';
 import { dummyHash, hashPassword, MAX_PASSWORD, passwordProblem, verifyPassword } from './passwords.ts';
 import type { HostedRuntime } from './runtime.ts';
 
-/** API paths anyone may call without signing in. Everything else under /api/ needs a session. */
-const PUBLIC_API = new Set(['/api/health', '/api/auth/session', '/api/auth/login', '/api/auth/signup']);
+/** API paths anyone may call without signing in. Everything else under /api/ needs a session. The webhook checks its sender's signature instead. */
+const PUBLIC_API = new Set(['/api/health', '/api/auth/session', '/api/auth/login', '/api/auth/signup', WEBHOOK_PATH]);
 
 const MINUTE = 60_000;
 /** Tighter limits for the requests that cost the most (AI work, uploads, fetching other sites). */
@@ -95,6 +96,10 @@ export function registerHostedAuth(app: FastifyInstance, runtime: HostedRuntime)
       reply.header('retry-after', String(wait));
       return reply.code(429).send(tooMany(wait).toBody());
     }
+    // No pass, no new AI work: refused before anything is stored or started.
+    if (runtime.billing.required && needsPass(req.method, path) && !runtime.accounts.hasAccess(id)) {
+      return reply.code(402).send(passRequired(runtime.accounts.access(id).until !== null).toBody());
+    }
     req.ctx = runtime.acquire(id);
     holding.set(req, id);
     req.account = session.account;
@@ -106,6 +111,8 @@ export function registerHostedAuth(app: FastifyInstance, runtime: HostedRuntime)
     mode: 'hosted' as const,
     signup: runtime.hosted.signup,
     account: req.account ? { id: req.account.id, email: req.account.email } : null,
+    // The prices, for anyone deciding whether to sign up.
+    pricing: runtime.billing.required ? { plans: runtime.billing.offers(), contact: runtime.billing.contact, dailyAiCalls: runtime.hosted.dailyAiCalls } : null,
   }));
 
   app.post('/api/auth/signup', async (req, reply) => {

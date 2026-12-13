@@ -39,6 +39,7 @@ export function registerSystemRoutes(app: FastifyInstance, host: AppHost): void 
           email: account.email,
           aiCallsToday: host.runtime.accounts.aiCallsToday(account.id),
           dailyAiCalls: host.runtime.hosted.dailyAiCalls,
+          pass: host.runtime.billing.state(account.id),
         },
         profile: req.ctx.profiles.summary(),
         activeOperations: req.ctx.operations.listActive(),

@@ -109,7 +109,8 @@ describe('hosted server', () => {
   it('requires a session for every API route except health and sign-in', async () => {
     t = await makeHostedApp();
     const anon = t.browser();
-    const open = new Set(['/api/health', '/api/auth/session', '/api/auth/login', '/api/auth/signup']);
+    // The payment service's webhook is checked by its signature instead (see plans.test.ts).
+    const open = new Set(['/api/health', '/api/auth/session', '/api/auth/login', '/api/auth/signup', '/api/billing/webhook']);
     const guarded = t.routes.filter((r) => r.url.startsWith('/api/') && !open.has(r.url) && r.method !== 'HEAD');
     expect(guarded.length).toBeGreaterThan(30);
     for (const r of guarded) {

@@ -5,9 +5,10 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 /*
  * Accounts for the hosted server, in a database of their own (auth.db),
- * apart from every person's data. It holds only what signing in needs:
- * email, password hash, sessions, invite codes, and a count of each
- * person's AI requests per day.
+ * apart from every person's data. It holds only what signing in and paying
+ * need: email, password hash, sessions, invite codes, a count of each
+ * person's AI requests per day, their passes, and the checkout sessions
+ * they started.
  *
  * Session tokens and invite codes are stored only as keyed hashes
  * (HMAC-SHA256 with the server secret), so a copy of this file can't be
@@ -25,6 +26,41 @@ export interface SessionInfo {
   account: Account;
   expiresAt: string;
 }
+
+/** One pass: bought through the payment service, or added by the operator. */
+export interface PassRecord {
+  id: string;
+  /** A plan id (14d, 1m, 3m), or `days` for a pass the operator added with its own length. */
+  plan: string;
+  days: number;
+  createdAt: string;
+  source: 'payment' | 'admin';
+  /** The payment service's id for the payment; at most one pass per payment. */
+  paymentId: string | null;
+  /** What was charged, in the currency's smallest unit (cents for USD). */
+  amount: number | null;
+  currency: string | null;
+  note: string | null;
+  /** Set when the pass was taken back: refunded, or ended by the operator. */
+  revokedAt: string | null;
+  revokedReason: string | null;
+  /** When it runs: from when it was added, or from the end of the pass before it. Null once revoked. */
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface AccessState {
+  /** A pass is running now. */
+  active: boolean;
+  /** When access ends, or ended; null if there has never been a pass. */
+  until: string | null;
+  /** The pass running now. */
+  current: PassRecord | null;
+}
+
+const DAY_MS = 24 * 3600_000;
+/** Checkout sessions are kept this long: long enough for the payment service's last webhook retry. */
+const CHECKOUT_KEEP_MS = 30 * DAY_MS;
 
 const ABSOLUTE_SESSION_MS = 30 * 24 * 3600_000;
 /** A session's expiry moves forward at most this often, so every request isn't a write. */
@@ -61,6 +97,28 @@ const SCHEMA = `
     calls INTEGER NOT NULL,
     PRIMARY KEY (user_id, day)
   );
+  CREATE TABLE IF NOT EXISTS passes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    plan TEXT NOT NULL,
+    days INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    payment_id TEXT UNIQUE,
+    amount INTEGER,
+    currency TEXT,
+    note TEXT,
+    revoked_at TEXT,
+    revoked_reason TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_passes_user ON passes(user_id);
+  CREATE TABLE IF NOT EXISTS checkouts (
+    session_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    plan TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_checkouts_user ON checkouts(user_id);
 `;
 
 type Row = Record<string, SQLInputValue>;
@@ -243,9 +301,135 @@ export class AccountStore {
     return Number(res.changes) === 1;
   }
 
+  // ---- passes ----------------------------------------------------------
+  //
+  // Nothing is cached: every check reads the table, so a pass the admin
+  // command adds (from another process) counts at once.
+
+  /** Every pass the account has had, oldest first, with when each runs. */
+  passes(userId: string): PassRecord[] {
+    const rows = this.db.prepare('SELECT * FROM passes WHERE user_id = ? ORDER BY created_at, rowid').all(userId) as Row[];
+    // Each pass starts when it was added, or when the one before it ends: passes bought early queue up.
+    let end = 0;
+    return rows.map((row) => {
+      const pass = toPass(row);
+      if (pass.revokedAt) return pass;
+      const start = Math.max(Date.parse(pass.createdAt), end);
+      end = start + pass.days * DAY_MS;
+      return { ...pass, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+    });
+  }
+
+  access(userId: string): AccessState {
+    const now = Date.now();
+    const running = this.passes(userId).filter((p) => p.endsAt !== null);
+    if (running.length === 0) return { active: false, until: null, current: null };
+    // Queued passes start exactly when the one before ends, so the last end is when access ends.
+    const until = running[running.length - 1]!.endsAt!;
+    const current = running.find((p) => Date.parse(p.startsAt!) <= now && now < Date.parse(p.endsAt!)) ?? null;
+    return { active: Date.parse(until) > now, until, current };
+  }
+
+  /** True while a pass runs, and for `graceMs` after the last one ends (so work already under way can finish). */
+  hasAccess(userId: string, graceMs = 0): boolean {
+    const { until } = this.access(userId);
+    return until !== null && Date.parse(until) + graceMs > Date.now();
+  }
+
+  /**
+   * Add a pass. A payment adds at most one: the same payment confirmed again
+   * (by a repeated webhook, or by the page the person returns to) changes
+   * nothing, and `created` is false.
+   */
+  grantPass(
+    userId: string,
+    p: { plan: string; days: number; source: 'payment' | 'admin'; paymentId?: string | null; amount?: number | null; currency?: string | null; note?: string | null },
+  ): { pass: PassRecord; created: boolean } {
+    if (!Number.isInteger(p.days) || p.days < 1 || p.days > 3650) throw new Error('A pass lasts from 1 to 3650 days.');
+    const id = randomUUID();
+    const res = this.run(
+      `INSERT INTO passes (id, user_id, plan, days, created_at, source, payment_id, amount, currency, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(payment_id) DO NOTHING`,
+      id,
+      userId,
+      p.plan,
+      p.days,
+      new Date(Date.now()).toISOString(),
+      p.source,
+      p.paymentId ?? null,
+      p.amount ?? null,
+      p.currency ?? null,
+      p.note?.slice(0, 200) ?? null,
+    );
+    const created = Number(res.changes) === 1;
+    const key = created ? id : String(this.get<Row>('SELECT id FROM passes WHERE payment_id = ?', p.paymentId ?? null)?.id);
+    const pass = this.passes(this.passOwner(key) ?? userId).find((x) => x.id === key);
+    if (!pass) throw new Error('The pass could not be read back.');
+    return { pass, created };
+  }
+
+  /** Who a pass belongs to. */
+  private passOwner(passId: string): string | null {
+    const row = this.get<Row>('SELECT user_id FROM passes WHERE id = ?', passId);
+    return row ? String(row.user_id) : null;
+  }
+
+  /** The pass bought with a payment, and whose it is. */
+  passForPayment(paymentId: string): { userId: string; pass: PassRecord } | null {
+    const row = this.get<Row>('SELECT id, user_id FROM passes WHERE payment_id = ?', paymentId);
+    if (!row) return null;
+    const pass = this.passes(String(row.user_id)).find((p) => p.id === String(row.id));
+    return pass ? { userId: String(row.user_id), pass } : null;
+  }
+
+  /** Take back the pass a payment bought (it was refunded). Passes queued after it move up. False if there was none to take back. */
+  revokePaymentPass(paymentId: string, reason: string): boolean {
+    const res = this.run('UPDATE passes SET revoked_at = ?, revoked_reason = ? WHERE payment_id = ? AND revoked_at IS NULL', new Date(Date.now()).toISOString(), reason.slice(0, 200), paymentId);
+    return Number(res.changes) === 1;
+  }
+
+  /** End someone's access now: every pass they have is taken back. Returns how many were. */
+  endAccess(userId: string, reason: string): number {
+    const res = this.run('UPDATE passes SET revoked_at = ?, revoked_reason = ? WHERE user_id = ? AND revoked_at IS NULL', new Date(Date.now()).toISOString(), reason.slice(0, 200), userId);
+    return Number(res.changes);
+  }
+
+  // ---- checkout sessions ----------------------------------------------
+
+  /** A checkout session this server started, so its payment can be matched to the account and plan. */
+  recordCheckout(sessionId: string, userId: string, plan: string): void {
+    const now = Date.now();
+    this.run('INSERT OR REPLACE INTO checkouts (session_id, user_id, plan, created_at) VALUES (?, ?, ?, ?)', sessionId, userId, plan, new Date(now).toISOString());
+    this.run('DELETE FROM checkouts WHERE created_at < ?', new Date(now - CHECKOUT_KEEP_MS).toISOString());
+  }
+
+  checkout(sessionId: string): { userId: string; plan: string } | null {
+    const row = this.get<Row>('SELECT user_id, plan FROM checkouts WHERE session_id = ?', sessionId);
+    return row ? { userId: String(row.user_id), plan: String(row.plan) } : null;
+  }
+
   close(): void {
     this.db.close();
   }
+}
+
+function toPass(row: Row): PassRecord {
+  const str = (v: SQLInputValue | undefined): string | null => (v === null || v === undefined ? null : String(v));
+  return {
+    id: String(row.id),
+    plan: String(row.plan),
+    days: Number(row.days),
+    createdAt: String(row.created_at),
+    source: row.source === 'payment' ? 'payment' : 'admin',
+    paymentId: str(row.payment_id),
+    amount: row.amount === null || row.amount === undefined ? null : Number(row.amount),
+    currency: str(row.currency),
+    note: str(row.note),
+    revokedAt: str(row.revoked_at),
+    revokedReason: str(row.revoked_reason),
+    startsAt: null,
+    endsAt: null,
+  };
 }
 
 function toAccount(row: Row): Account {

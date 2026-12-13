@@ -3,11 +3,11 @@ import { Check, Copy, Download, FileText, FolderDown, FolderOpen, Loader2, Penci
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { AnyDocument, DocumentKind, TemplateId } from '../../shared/documents.ts';
-import { VERDICT_LABEL } from '../../shared/screening.ts';
+import { VERDICT_LABEL, type Verdict } from '../../shared/screening.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { DocumentEditor } from '../components/DocumentEditor.tsx';
 import { DocumentSheet } from '../components/DocumentSheet.tsx';
-import { EvidenceMark, MeasureStrip, StateGlyph } from '../components/marks.tsx';
+import { EvidenceMark, GapRing, MeasureStrip, StateGlyph } from '../components/marks.tsx';
 import { ScreeningTab } from '../components/ScreeningTab.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice } from '../components/ui.tsx';
 import { api, ApiError, fetchBlob, postForBlob, type ApplicationView, type DocumentRevision, type OperationView, type SavedFolder } from '../lib/api.ts';
@@ -16,6 +16,8 @@ import { retentionNote } from '../lib/ai-names.ts';
 import { qk, useApplication, useApplications, useStatus } from '../lib/hooks.ts';
 
 type Tab = 'resume' | 'cover_letter' | 'screening' | 'fit' | 'checks';
+/** The panel's verdict in the colour it means: green would pass, amber at risk, red held. */
+const PANEL_TAG: Record<Verdict, string> = { elite: 'tag-sage', strong: 'tag-sage', at_risk: 'tag-buff', held: 'tag-red' };
 
 // pdf.js is large; load it only when a document is on screen.
 const PdfPages = lazy(() => import('../components/PdfPages.tsx').then((m) => ({ default: m.PdfPages })));
@@ -275,12 +277,9 @@ function FitTab({ app }: { app: ApplicationView }) {
   const byId = new Map(gap.requirements.map((r) => [r.requirementId, r]));
   return (
     <div className="stack-lg">
-      <div className="grid" style={{ alignItems: 'end' }}>
-        <div className="c-4">
-          <div className="figure" style={{ fontSize: 96 }}>
-            {gap.score}
-            <sup>%</sup>
-          </div>
+      <div className="grid" style={{ alignItems: 'center' }}>
+        <div className="c-4 row" style={{ gap: 'var(--s-4)', flexWrap: 'nowrap' }}>
+          <GapRing score={gap.score} threshold={gap.threshold} band={gap.band} size={112} />
           <div className={`band-word band-${gap.band}`}>{BAND_LABEL[gap.band]}</div>
         </div>
         <div className="c-8">
@@ -457,7 +456,7 @@ function Application({ id }: { id: string }) {
           </div>
           <div className="row">
             <span className={`tag ${app.validation.passed ? 'tag-sage' : 'tag-red'}`}>{app.validation.passed ? 'Fact-checked' : 'Check warnings'}</span>
-            {app.validation.screening && <span className={`tag ${app.validation.screening.verdict === 'elite' || app.validation.screening.verdict === 'strong' ? 'tag-sage' : 'tag-chalk'}`}>Panel: {VERDICT_LABEL[app.validation.screening.verdict]}</span>}
+            {app.validation.screening && <span className={`tag ${PANEL_TAG[app.validation.screening.verdict]}`}>Panel: {VERDICT_LABEL[app.validation.screening.verdict]}</span>}
             <span className="tag tnum">Gap {app.score}%</span>
             <span className="tag">Profile v{app.profile.versionNo}, rev {app.profile.revisionNo}</span>
           </div>

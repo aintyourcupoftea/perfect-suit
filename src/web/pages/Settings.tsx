@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, KeyRound, Loader2, LogOut, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import type { EffortChoice } from '../../shared/common.ts';
 import type { TemplateId } from '../../shared/documents.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
-import { api, type AppSettings, type ConnectionView, type DownloadCandidate, type ProviderStatus, type SystemStatus } from '../lib/api.ts';
+import { api, ApiError, type AppSettings, type ConnectionView, type DownloadCandidate, type ProviderStatus, type SystemStatus } from '../lib/api.ts';
 import { modelChoices, retentionNote, serviceName } from '../lib/ai-names.ts';
 import { fmtDate, fmtDateTime, pluralize, revealLabel } from '../lib/format.ts';
 import { qk, useFittings, useSettings, useStatus } from '../lib/hooks.ts';
@@ -54,6 +55,8 @@ function AiConnection({ ai }: { ai: ProviderStatus }) {
     },
   });
   const c = conn.data;
+  // A setup that fixes the AI connection (tests, demos) says so plainly: it is not a fault.
+  if (!c && conn.error instanceof ApiError && conn.error.code === 'NOT_AVAILABLE') return <Notice title={conn.error.message} />;
   if (!c) return conn.error ? <ErrorNotice error={conn.error} /> : <LoadingBlock />;
   const choose = (provider: ConnectionView['provider']) => () => change.mutate({ provider });
   return (
@@ -404,6 +407,17 @@ function Account({ account }: { account: NonNullable<SystemStatus['account']> })
       <dl className="kv">
         <dt>Email</dt>
         <dd>{account.email}</dd>
+        {account.pass.required && (
+          <>
+            <dt>Pass</dt>
+            <dd>
+              {account.pass.active ? `Until ${fmtDate(account.pass.until)}` : account.pass.until ? `Ended ${fmtDate(account.pass.until)}` : 'None'}{' '}
+              <span className="muted small">
+                — <Link to="/plans">{account.pass.active ? 'add days' : 'see plans'}</Link>
+              </span>
+            </dd>
+          </>
+        )}
         <dt>AI requests today</dt>
         <dd className="tnum">
           {account.aiCallsToday} of {account.dailyAiCalls} <span className="muted small">— resets at midnight UTC</span>
@@ -456,7 +470,10 @@ function Account({ account }: { account: NonNullable<SystemStatus['account']> })
           if (password) remove.mutate();
         }}
       >
-        <p>Your account, resumes, profile, job analyses and every suit are permanently erased from this service. Download anything you want to keep first.</p>
+        <p>
+          Your account, resumes, profile, job analyses and every suit are permanently erased from this service. Download anything you want to keep first.
+          {account.pass.active ? ' Your pass ends with your account.' : ''}
+        </p>
         <div className="field">
           <label htmlFor="pw-delete">Your password</label>
           <input id="pw-delete" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />

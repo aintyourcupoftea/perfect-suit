@@ -1,164 +1,194 @@
 ---
 name: The Perfect Suit
-description: A local job-fit workbench drawn as a survey sheet, where the gap to a role is terrain and your limit is the index contour.
+description: A bright, calm resume tool that measures the gap to a role before it tailors anything, with the gap and the verdict always in plain view.
 colors:
-  ground-0: "#f3f5ef"
+  ground-0: "#f6f7fb"
   ground-1: "#ffffff"
-  ground-2: "#ebefe6"
-  ground-3: "#dfe5d8"
-  rule: "#dde3d6"
-  rule-strong: "#c3ccbc"
-  ink: "#17201b"
-  ink-2: "#46544b"
-  ink-3: "#5c6a60"
-  rail: "#23402e"
-  rail-2: "#183022"
-  rail-hover: "#2c4b38"
-  rail-ink: "#f1f5ef"
-  rail-ink-2: "#c2d2c5"
-  rail-rule: "#3a5a45"
-  rail-mark: "#eaa769"
-  rail-mark-ink: "#24140a"
-  rail-ok: "#8fd3a2"
-  rail-warn: "#f0c46a"
-  rail-bad: "#ff8f86"
-  accent: "#a2521f"
-  accent-hover: "#8e4718"
-  accent-press: "#7a3c13"
+  ground-2: "#f1f3f9"
+  ground-3: "#e6e9f2"
+  rule: "#e4e7ef"
+  rule-strong: "#cfd4e0"
+  ink: "#111827"
+  ink-2: "#4b5266"
+  ink-3: "#646a7f"
+  accent: "#4f46e5"
+  accent-hover: "#4338ca"
+  accent-press: "#3730a3"
   accent-ink: "#ffffff"
-  accent-text: "#974a1a"
-  accent-wash: "rgba(162, 82, 31, 0.09)"
-  water: "#2b6a99"
-  water-wash: "rgba(43, 106, 153, 0.1)"
-  ok: "#2c6a3c"
-  ok-wash: "rgba(44, 106, 60, 0.09)"
-  warn: "#835511"
-  warn-wash: "rgba(196, 140, 40, 0.13)"
-  bad: "#b2332a"
-  bad-wash: "rgba(178, 51, 42, 0.08)"
-  tint-g1: "#e2edd2"
-  tint-g2: "#d1e3bb"
-  tint-g3: "#bdd6a0"
-  tint-b1: "#efe2b5"
-  tint-b2: "#e6cd93"
-  tint-b3: "#d8b17b"
-  tint-b4: "#c79563"
-  tint-b5: "#b17b4f"
-  profile-line: "#7a3f18"
-  contour: "rgba(122, 63, 24, 0.28)"
-  paper: "#fbfaf7"
+  accent-text: "#4338ca"
+  accent-wash: "#eef0ff"
+  accent-wash-2: "#e0e4ff"
+  link: "#4338ca"
+  focus: "#6366f1"
+  ok: "#15803d"
+  ok-fill: "#16a34a"
+  ok-wash: "#ecfdf3"
+  warn: "#b45309"
+  warn-fill: "#f59e0b"
+  warn-wash: "#fff7e6"
+  bad: "#b91c1c"
+  bad-fill: "#dc2626"
+  bad-wash: "#fef2f2"
+  paper: "#ffffff"
   paper-ink: "#1b1b1f"
-  paper-frame: "#e2e7dc"
-  backdrop: "rgba(16, 24, 19, 0.45)"
-  ground-0-night: "#111814"
-  ground-1-night: "#18221c"
-  ground-2-night: "#202b24"
-  ground-3-night: "#2a372f"
-  rule-night: "#26322a"
-  rule-strong-night: "#37463c"
-  ink-night: "#e6ece4"
-  ink-2-night: "#aab7ac"
-  ink-3-night: "#8f9c92"
-  accent-night: "#dc8a4f"
-  accent-hover-night: "#e69c66"
-  accent-press-night: "#c87639"
-  accent-ink-night: "#1b0f06"
-  accent-text-night: "#e9a172"
-  accent-wash-night: "rgba(220, 138, 79, 0.12)"
-  water-night: "#8bbfe6"
-  water-wash-night: "rgba(139, 191, 230, 0.12)"
-  ok-night: "#7fc794"
-  ok-wash-night: "rgba(127, 199, 148, 0.1)"
-  warn-night: "#e3b765"
-  warn-wash-night: "rgba(227, 183, 101, 0.11)"
-  bad-night: "#f2837a"
-  bad-wash-night: "rgba(242, 131, 122, 0.1)"
-  tint-g1-night: "#24432c"
-  tint-g2-night: "#2d5636"
-  tint-g3-night: "#376a40"
-  tint-b1-night: "#4d4826"
-  tint-b2-night: "#64542d"
-  tint-b3-night: "#78562f"
-  tint-b4-night: "#8a4f2e"
-  tint-b5-night: "#9b4530"
-  profile-line-night: "#e0a674"
-  contour-night: "rgba(224, 166, 116, 0.22)"
-  paper-frame-night: "#0b100d"
-  backdrop-night: "rgba(4, 8, 6, 0.66)"
+  paper-frame: "#e9ecf3"
+  backdrop: "rgba(15, 23, 42, 0.45)"
+  ground-0-dark: "#0b1020"
+  ground-1-dark: "#121829"
+  ground-2-dark: "#1a2135"
+  ground-3-dark: "#232b42"
+  rule-dark: "#232b40"
+  rule-strong-dark: "#333c56"
+  ink-dark: "#e8eaf2"
+  ink-2-dark: "#aab1c6"
+  ink-3-dark: "#8f96ab"
+  accent-dark: "#5850ec"
+  accent-hover-dark: "#6a63f0"
+  accent-press-dark: "#4338ca"
+  accent-text-dark: "#a5b4fc"
+  accent-wash-dark: "rgba(129, 140, 248, 0.13)"
+  accent-wash-2-dark: "rgba(129, 140, 248, 0.22)"
+  link-dark: "#a5b4fc"
+  focus-dark: "#818cf8"
+  ok-dark: "#4ade80"
+  ok-fill-dark: "#22c55e"
+  ok-wash-dark: "rgba(74, 222, 128, 0.11)"
+  warn-dark: "#fbbf24"
+  warn-wash-dark: "rgba(251, 191, 36, 0.11)"
+  bad-dark: "#f87171"
+  bad-fill-dark: "#ef4444"
+  bad-wash-dark: "rgba(248, 113, 113, 0.11)"
+  paper-frame-dark: "#070b16"
+  backdrop-dark: "rgba(3, 6, 14, 0.66)"
 typography:
-  figure:
+  display:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "clamp(104px, 12vw, 172px)"
-    fontWeight: 820
-    lineHeight: 0.8
-    letterSpacing: "-0.035em"
-    fontFeature: "lnum, pnum"
-    fontVariation: "'wdth' 70"
+    fontSize: "clamp(40px, 5.2vw, 64px)"
+    fontWeight: 740
+    lineHeight: 1.03
+    letterSpacing: "-0.038em"
+  section-display:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "clamp(30px, 3.4vw, 42px)"
+    fontWeight: 700
+    lineHeight: 1.1
+    letterSpacing: "-0.032em"
+  feature-title:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "clamp(26px, 2.6vw, 34px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.028em"
+  standalone-title:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "clamp(32px, 4vw, 44px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.034em"
   headline:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "42px"
-    fontWeight: 760
-    lineHeight: 1.12
-    letterSpacing: "-0.03em"
-    fontVariation: "'wdth' 92"
+    fontSize: "32px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.028em"
+  headline-compact:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "28px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+  headline-sm:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "26px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.024em"
   title:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "30px"
+    fontSize: "20px"
     fontWeight: 700
-    lineHeight: 1.12
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 94"
+    lineHeight: 1.15
+    letterSpacing: "-0.018em"
   title-sm:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "22px"
+    fontSize: "17px"
     fontWeight: 700
-    lineHeight: 1.12
-    letterSpacing: "-0.01em"
-  fact:
+    lineHeight: 1.25
+    letterSpacing: "-0.012em"
+  brand:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "30px"
-    fontWeight: 760
-    lineHeight: 1.1
-    letterSpacing: "-0.02em"
-    fontFeature: "lnum, pnum"
-    fontVariation: "'wdth' 82"
-  band-word:
-    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "22px"
+    fontSize: "17px"
     fontWeight: 720
-    letterSpacing: "-0.01em"
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+  landing-sub:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "19px"
+    fontWeight: 400
+    lineHeight: 1.55
   lead:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "18px"
+    fontSize: "17px"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.55
   body:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
     fontSize: "15px"
     fontWeight: 400
-    lineHeight: 1.5
-  control:
-    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: "15px"
-    fontWeight: 620
-    lineHeight: 1
+    lineHeight: 1.55
   label:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
     fontSize: "13.5px"
-    fontWeight: 620
+    fontWeight: 600
+    lineHeight: 1.35
   caption:
     fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
     fontSize: "12px"
     fontWeight: 400
-  document-serif:
+    lineHeight: 1.35
+  figure-price:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "52px"
+    fontWeight: 740
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+    fontFeature: "lnum, pnum"
+  figure-plan:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "44px"
+    fontWeight: 720
+    lineHeight: 1.1
+    letterSpacing: "-0.035em"
+    fontFeature: "lnum, pnum"
+  figure-fact:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "26px"
+    fontWeight: 720
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+    fontFeature: "lnum, pnum"
+  grade:
+    fontFamily: "'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+    fontSize: "52px"
+    fontWeight: 750
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  doc-sans:
+    fontFamily: "'Doc Sans', 'Archivo Variable', sans-serif"
+    fontWeight: 400
+  doc-serif:
     fontFamily: "'Doc Serif', Georgia, serif"
-  document-sans:
-    fontFamily: "'Doc Sans', Calibri, sans-serif"
+    fontWeight: 400
+  mono:
+    fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace"
+    fontSize: "0.88em"
 rounded:
-  strip: "3px"
-  sm: "4px"
-  md: "6px"
-  dialog: "10px"
+  xs: "3px"
+  sm: "8px"
+  md: "10px"
+  lg: "12px"
+  xl: "16px"
+  2xl: "24px"
   pill: "99px"
 spacing:
   s-1: "4px"
@@ -171,53 +201,59 @@ spacing:
   s-8: "64px"
   s-9: "96px"
   gutter: "24px"
-  page-max: "1200px"
-  sidebar: "248px"
+  page-max: "1160px"
+  landing-max: "1200px"
+  sidebar: "256px"
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.accent-ink}"
-    typography: "{typography.control}"
+    typography: "{typography.body}"
     rounded: "{rounded.md}"
-    padding: "0 18px"
+    padding: "0 16px"
     height: "40px"
   button-primary-hover:
     backgroundColor: "{colors.accent-hover}"
     textColor: "{colors.accent-ink}"
   button-primary-active:
     backgroundColor: "{colors.accent-press}"
+    textColor: "{colors.accent-ink}"
   button-primary-disabled:
     backgroundColor: "{colors.ground-3}"
     textColor: "{colors.ink-3}"
-  button-primary-lg:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.accent-ink}"
-    rounded: "{rounded.md}"
-    padding: "0 26px"
-    height: "52px"
   button-secondary:
     backgroundColor: "{colors.ground-1}"
     textColor: "{colors.ink}"
-    typography: "{typography.control}"
+    typography: "{typography.body}"
     rounded: "{rounded.md}"
-    padding: "0 18px"
+    padding: "0 16px"
     height: "40px"
   button-secondary-hover:
     backgroundColor: "{colors.ground-2}"
+    textColor: "{colors.ink}"
   button-quiet:
     textColor: "{colors.ink-2}"
     rounded: "{rounded.md}"
     padding: "0 10px"
+    height: "40px"
   button-quiet-hover:
     backgroundColor: "{colors.ground-2}"
     textColor: "{colors.ink}"
   button-danger:
     textColor: "{colors.bad}"
     rounded: "{rounded.md}"
-    padding: "0 18px"
+    padding: "0 16px"
+    height: "40px"
   button-danger-hover:
     backgroundColor: "{colors.bad-wash}"
+    textColor: "{colors.bad}"
+  button-lg:
+    rounded: "{rounded.md}"
+    padding: "0 22px"
+    height: "48px"
   button-sm:
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
     padding: "0 12px"
     height: "32px"
   input:
@@ -227,263 +263,347 @@ components:
     rounded: "{rounded.md}"
     padding: "0 14px"
     height: "44px"
-  textarea:
-    backgroundColor: "{colors.ground-1}"
+  input-landing:
+    rounded: "{rounded.lg}"
+    padding: "0 14px"
+    height: "52px"
+  nav-item:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "40px"
+  nav-item-hover:
+    backgroundColor: "{colors.ground-2}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "10px 14px"
+  nav-item-active:
+    backgroundColor: "{colors.accent-wash}"
+    textColor: "{colors.accent-text}"
   segmented:
     backgroundColor: "{colors.ground-2}"
     rounded: "{rounded.md}"
     padding: "3px"
-  segmented-selected:
+  segmented-option:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "0 14px"
+    height: "32px"
+  segmented-option-selected:
     backgroundColor: "{colors.ground-1}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    height: "32px"
+  segmented-option-yes:
+    backgroundColor: "{colors.ok-fill}"
+    textColor: "{colors.accent-ink}"
+  segmented-option-no:
+    backgroundColor: "{colors.bad-fill}"
+    textColor: "{colors.accent-ink}"
+  tab-selected:
+    textColor: "{colors.accent-text}"
+    typography: "{typography.body}"
+    padding: "12px 2px"
   tag:
     backgroundColor: "{colors.ground-2}"
     textColor: "{colors.ink-2}"
+    typography: "{typography.caption}"
     rounded: "{rounded.pill}"
-    padding: "0 9px"
-    height: "22px"
-  tag-sienna:
+    padding: "0 10px"
+    height: "24px"
+  tag-indigo:
     backgroundColor: "{colors.accent-wash}"
     textColor: "{colors.accent-text}"
   tag-ok:
     backgroundColor: "{colors.ok-wash}"
     textColor: "{colors.ok}"
-  tag-buff:
+  tag-warn:
     backgroundColor: "{colors.warn-wash}"
     textColor: "{colors.warn}"
   tag-bad:
     backgroundColor: "{colors.bad-wash}"
     textColor: "{colors.bad}"
-  tag-water:
-    backgroundColor: "{colors.water-wash}"
-    textColor: "{colors.water}"
   panel:
     backgroundColor: "{colors.ground-1}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.lg}"
     padding: "24px"
-  terrain-panel:
+  notice:
     backgroundColor: "{colors.ground-1}"
-    rounded: "{rounded.md}"
-    padding: "16px 24px 12px"
-  ledger:
-    backgroundColor: "{colors.ground-1}"
-    typography: "{typography.label}"
-    rounded: "{rounded.md}"
-  rail:
-    backgroundColor: "{colors.rail}"
-    textColor: "{colors.rail-ink}"
-    width: "248px"
-  nav-item:
-    textColor: "{colors.rail-ink-2}"
-    rounded: "{rounded.md}"
-    padding: "9px 12px"
-  nav-item-hover:
-    backgroundColor: "{colors.rail-hover}"
-    textColor: "{colors.rail-ink}"
-  nav-item-active:
-    backgroundColor: "{colors.rail-2}"
-    textColor: "{colors.rail-ink}"
-  theme-switch:
-    backgroundColor: "{colors.rail-2}"
-    rounded: "{rounded.md}"
-    padding: "2px"
-  theme-switch-selected:
-    backgroundColor: "{colors.rail-hover}"
-    textColor: "{colors.rail-mark}"
-    rounded: "{rounded.sm}"
-    size: "34px x 28px"
-  waypoint:
-    backgroundColor: "{colors.ground-1}"
-    textColor: "{colors.accent-text}"
-    rounded: "{rounded.pill}"
-    size: "18px"
+    rounded: "{rounded.lg}"
+    padding: "16px 24px"
+  notice-error:
+    backgroundColor: "{colors.bad-wash}"
+  notice-warn:
+    backgroundColor: "{colors.warn-wash}"
+  notice-ok:
+    backgroundColor: "{colors.ok-wash}"
   dialog:
     backgroundColor: "{colors.ground-1}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.dialog}"
+    rounded: "{rounded.xl}"
     padding: "32px"
     width: "min(520px, calc(100vw - 32px))"
+  auth-card:
+    backgroundColor: "{colors.ground-1}"
+    rounded: "{rounded.xl}"
+    padding: "32px 32px 24px"
+    width: "440px"
+  ledger:
+    backgroundColor: "{colors.ground-1}"
+    typography: "{typography.label}"
+    rounded: "{rounded.lg}"
+  gap-bar:
+    backgroundColor: "{colors.ground-3}"
+    rounded: "{rounded.pill}"
+    height: "8px"
+  gap-meter-track:
+    backgroundColor: "{colors.ground-3}"
+    rounded: "{rounded.pill}"
+    height: "12px"
+  grade-tile:
+    backgroundColor: "{colors.ground-2}"
+    typography: "{typography.grade}"
+    size: "96px"
+  price-card:
+    backgroundColor: "{colors.ground-1}"
+    rounded: "{rounded.xl}"
+    padding: "32px"
+  landing-stage:
+    backgroundColor: "{colors.accent-wash}"
+    rounded: "{rounded.2xl}"
+    padding: "48px 32px"
+  landing-card:
+    backgroundColor: "{colors.ground-1}"
+    rounded: "{rounded.xl}"
+  sample-label:
+    backgroundColor: "{colors.ground-1}"
+    textColor: "{colors.accent-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+    padding: "3px 10px"
+  cta-band:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-ink}"
+    rounded: "{rounded.2xl}"
+    padding: "64px 48px"
   document-sheet:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.paper-ink}"
     width: "816px"
+    height: "1056px"
 ---
 
 # Design System: The Perfect Suit
 
 ## Overview
 
-**Creative North Star: "The Survey Sheet"**
+**Creative North Star: "The Clear Reading"**
 
-Every role is terrain. The app is drawn as a topographic survey sheet in the colours of a Survey of India map: a woodland-green rail down the left, a map-white ground by day and a green-black ground under a lamp by night, and one measuring instrument that recurs everywhere. The gap between the owner's evidence and a role is a cross-section that climbs away from a perfect fit, layer-tinted green up to the owner's limit and buff to brown above it. The limit itself is a bold sienna index contour; where the owner stands is a trig point on the slope; the growth plan is a numbered route back down to the contour.
+The Perfect Suit is built to look like the best product in its category: a bright, calm resume tool where the measured gap to a role and the honest verdict are always in plain view, and each screen offers one obvious next step. It plays the category standard straight. Panels sit on a cool grey canvas, corners are gently rounded, borders are hairlines, and shadows are soft and low. Indigo carries the one forward action, selection, focus and the score. Everything else stays in slate ink on white, so the reading of the gap is the brightest thing on the page.
 
-Density is moderate and working: ruled ledgers, a 12-column grid, generous section breaks marked by hairlines. One condensed, heavy figure owns the fit report; headings narrow only slightly, body and controls stay at normal width, headings and sentences are set in sentence case, flush left, and nothing in the interface is set in capitals or tracked out. The day sheet lifts white panels off the map-white ground with soft shadows; the night sheet steps panels up tonally. The two themes are a matched pair, chosen from a three-way switch (light, dark, match this computer) in the rail.
+Density is working rather than airy. The app has a white sidebar beside a 12-column canvas, ruled ledgers for requirement-by-requirement evidence, and generous section breaks. The public pages are roomier: white ground, large tightly tracked headlines, and product visuals built in HTML from the app's own components on indigo-wash stages. Light and dark are a matched pair. Dark is a deep navy with panels stepped up tonally, chosen from a three-way switch (light, dark, follow the computer).
 
-It refuses white SaaS cards with score rings, and it refuses the graphite-plus-one-accent console it replaced.
+The system refuses themed costumes (maps, survey sheets, terrain, contour motifs), clutter, invented social proof, and the dark-glow "premium" look. Documents are the one place a different voice is allowed: resumes and cover letters render in their own document faces on their own paper.
 
 **Key Characteristics:**
-- One 0 to 100 terrain scale on every surface, full on reports and mini in lists.
-- Woodland rail identical in both themes; ground, panels and tints change.
-- Contour sienna marks the limit and every forward step; water blue marks links, focus and the owner's own answers; settlement red marks only out of stock, errors and denials.
-- Archivo Variable with its width axis: condensed only for figures, normal width for the interface.
-- Soft 6px corners, hairline rules, drawn SVG marks instead of glyphs.
-- Documents live on their own paper in their own print faces.
+- Cool grey canvas, white panels, hairline rules, soft low shadows.
+- Indigo for the one primary action, selection, focus and the score; status colours only where they mean something.
+- One 0–100 gap scale on every surface, with the user's limit drawn as a dark tick.
+- Archivo at normal width throughout the interface, headings near 700 with negative tracking.
+- Pill tags, drawn SVG state marks and lucide line icons; no glyph stand-ins.
+- Public samples are fictional and carry a "Sample" label.
 
 ## Colors
 
-A muted map palette: greens and warm earth for the land, one sienna for the line that matters, one water blue for what you touch.
+The palette is cool, near-neutral slate, with one indigo voice and a reserved set of status colours.
 
 ### Primary
-- **Contour Sienna** (accent; night accent-night): the limit's index contour, the primary action ("Tailor My Suit" and its siblings), the route and waypoints, the active tab underline, the active stage line, range and checkbox controls, bullet markers and the text caret. Text in sienna uses the darker **Sienna Text** (accent-text) for contrast; tags and hover fields use the 9% **Sienna Wash**.
-
-### Secondary
-- **Water Blue** (water): links, the focus ring, selection, input focus halos, and the ring around any evidence the owner stated themselves. Never a fill larger than a wash.
+- **Signal Indigo** (accent): fills the primary button ("Tailor My Suit", "Get started"), the gap ring arc and meter fill in the stretch band, the active tab underline, the active stage line, checkbox and range controls, the brand tile and bullet markers. It deepens on hover to **Pressed Indigo** (accent-hover) and on press to **Deep Indigo** (accent-press). Indigo text uses the darker **Indigo Text** (accent-text, also link) for contrast. In dark mode the fill is a slightly brighter indigo and indigo text becomes a pale periwinkle.
+- **Indigo Wash** (accent-wash) and **Indigo Wash Strong** (accent-wash-2): the active nav item, indigo tags, profile monogram, step numerals, dropzone hover, the landing stages that frame product visuals, text selection and the input focus halo.
+- **Focus Indigo** (focus): the 2px focus outline on every interactive element.
 
 ### Tertiary
-- **Woodland Rail** (rail, rail-2, rail-hover): the navigation rail and the phone top bar, the same green in both themes. Its own ink (rail-ink, rail-ink-2), rules (rail-rule) and a warm **Rail Mark** apricot (rail-mark) for the brand triangle, the active nav icon, the profile monogram, count badges and the selected theme button. Rail-ok, rail-warn and rail-bad are the status dots legible on green.
-
-### Layer Tints
-- **Greens** (tint-g1 to tint-g3): terrain from 0 to the owner's limit, split into three equal bands.
-- **Buff to Brown** (tint-b1 to tint-b5): terrain above the limit, five equal bands to 100.
-- **Profile Line** (profile-line) draws the ridge; **Contour** (contour) draws the thin contour every 10 points.
+- **Evidence Green** (ok, ok-fill, ok-wash): demonstrated evidence, the strong band, passed checks, the "Yes" answer, a healthy AI-status dot and success notices.
+- **Caution Amber** (warn, warn-fill, warn-wash): partial evidence, the at-the-limit band, warnings.
+- **Verdict Red** (bad, bad-fill, bad-wash): contradicted or denied evidence, the outside band, the "No" answer, errors and destructive actions.
+  Each status has three strengths: a text colour (AA on white), a fill for bars, dots and marks, and a wash for tags, tiles and notice grounds.
 
 ### Neutral
-- **Map White** (ground-0): the page ground by day. **Panel White** (ground-1): panels, ledgers, inputs. **Field Ground** (ground-2, ground-3): hovers, segmented tracks, disabled primary, skeletons.
-- **Rules** (rule, rule-strong): hairlines between sections and rows; strong rules on control borders and the strip baseline.
-- **Ink** (ink, ink-2, ink-3): text in three steps, primary, secondary and faint. All pairs pass WCAG AA in both themes.
-- **Evidence states**: ok (demonstrated, strong fit), warn (buff: partial, notes from the posting), bad (settlement red), each with a matching wash.
-- **Paper** (paper, paper-ink, paper-frame): document sheets only.
+- **Cool Canvas** (ground-0): the app canvas behind panels, and the landing pricing band.
+- **Panel White** (ground-1): panels, the sidebar, cards, inputs and the whole landing page.
+- **Quiet Fill** (ground-2): hovers, neutral tags, the segmented-control well, the ledger header tint.
+- **Track Grey** (ground-3): pressed states, gap tracks, the disabled primary button.
+- **Hairline** (rule) and **Strong Hairline** (rule-strong): 1px dividers and panel borders. Rule-strong is used on button and input borders and on the dashed empty and dropzone outlines.
+- **Slate Ink** (ink), **Slate Secondary** (ink-2), **Slate Muted** (ink-3): text, secondary text, and meta, labels and inactive icons. Ink also draws the limit tick.
+- **Paper** (paper), **Paper Ink** (paper-ink), **Paper Frame** (paper-frame): the document sheet, its text, and the frame it sits on. The frame goes near-black in dark mode, while the sheet stays white.
+- **Scrim** (backdrop): the dialog backdrop.
 
 ### Named Rules
-**The Rail Stays Green Rule.** The rail tokens never change with the theme. Only the ground, panels, ink, accents and tints switch between day and night (the -night tokens).
+**The One Forward Action Rule.** Each view has one primary action in filled indigo. The landing page's sticky nav may repeat the hero's "Get started", and that repetition is the only exception. Every other action is a secondary (white, hairline), quiet or danger button.
 
-**The Sienna Means Forward Rule.** Sienna is a line, a mark or a wash. It fills a whole surface only on the primary button and on the linked segment of the composition bar.
+**The Meaningful Colour Rule.** Green, amber and red always mean something: evidence, a verdict or band, an answer, system status, an error, or a destructive action. They are never decoration, accents or brand colour.
 
-**The Settlement Red Rule.** Red (bad) is for out of stock, errors, denied or contradicted evidence (including denied segments of the composition bar), the "No" answer and destructive actions. Never for emphasis or decoration.
-
-**The Day and Night Pair Rule.** Every new colour token ships as a day value and a night value tuned to the same role and AA contrast; the theme is set by `data-theme` on the root or, when following the computer, by `prefers-color-scheme`.
+**The One Band Rule.** A gap's colour comes from one rule only, the band for the score against the user's limit. Above the limit is outside (red). Within a tenth of the limit, and at least one point, is at the limit (amber). Half the limit or less is strong (green). Anything between is a stretch (indigo). The ring, the meter, the mini bar, the band word and the grade tile all read from this rule.
 
 ## Typography
 
-**UI Font:** Archivo Variable, self-hosted with its width axis (with Helvetica Neue, Helvetica, Arial)
-**Document Fonts:** Doc Serif (Source Serif 4) and Doc Sans (Source Sans 3), the same files the PDF renderer embeds; on paper only
+**Display Font:** Archivo Variable at normal width, self-hosted (with 'Helvetica Neue', Helvetica, Arial, sans-serif)
+**Body Font:** Archivo Variable (same stack)
+**Label/Mono Font:** ui-monospace, 'SF Mono', Menlo, monospace (inline code only)
+**Document Fonts:** Doc Sans (Source Sans 3) and Doc Serif (Source Serif 4), self-hosted at 400, 400 italic, 600 and 700. They are used only inside resume and cover-letter sheets and are the same files the PDF renderer embeds.
 
-**Character:** A single sturdy grotesk does everything. Hierarchy comes from weight steps on the variable axis and from width: the gap figure is condensed to 70% and very heavy, headings are slightly narrowed, and running text stays at normal width.
+**Character:** A sturdy, slightly technical grotesque used straight, with heavy headings tightened by negative tracking and plain, readable body text. The variable weight axis is used in between steps (560, 620, 650, 680, 720, 740, 750) so that hierarchy comes from weight before it comes from size.
 
 ### Hierarchy
-- **Figure** (820, clamp(104px, 12vw, 172px), 0.8, width 70%): the gap percentage on the fit report, with a superscript % at 0.4em. One per screen.
-- **Headline** (760, 42px, 1.12, width 92%; 32px on phones): page titles.
-- **Title** (700, 30px, 1.12, width 94%): the decision sentence and second-level headings. Fact values use 760 at 30px, width 82%.
-- **Title Small** (700, 22px): section heads, dialog titles, the band word under the figure (720), the limit value (780, width 80%).
-- **Lead** (400, 18px, 1.5, max 60ch): page introductions in ink-2.
-- **Body** (400, 15px, 1.5, max 68ch where prose runs long): everything else. Ledger requirement text 560.
-- **Control** (620, 15px): buttons, tabs, segmented choices. Nav items 550, active 650.
-- **Label** (620, 13.5px): field labels; ledger body text at 13.5px.
-- **Caption** (400, 12px): hints, ledger headers (620, ink-3), tick numbers, terrain notes.
+- **Display** (740, clamp up to 64px, 1.03, -0.038em): the landing hero headline only. One phrase in it may be set in solid indigo.
+- **Section display** (700, clamp 30–42px, 1.1): centred landing section heads. **Feature title** (clamp 26–34px) heads landing features. **Standalone title** (clamp 32–44px) heads screens outside the app shell, such as Plans and Onboarding.
+- **Headline** (700, 32px, 1.15, -0.028em): the page h1 in the app. At 900px and below it drops to the **compact headline** (28px), which is also the auth-card heading and the fit-report job title.
+- **Headline small** (700, 26px): h2.
+- **Title** (700, 20px): h3, section heads inside pages, dialog titles, the band word ("Strong match").
+- **Title small** (17px): card titles, plan names and the fit-card role. The **brand name** sits at the same size, 720, -0.02em.
+- **Lead** (400, 17px, 1.55, max 62ch): page intros in Slate Secondary. The landing sub-copy uses 19px.
+- **Body** (400, 15px, 1.55, max 68ch): the base size for text, nav and buttons. Buttons and labels are 600.
+- **Label** (600, 13.5px): field labels, tags and secondary text in tables.
+- **Caption** (12px): hints, meter ticks, table headers and meta lines.
+- **Figures**: price amount (740, 52px, -0.04em), plan amount (720, 44px), fact value (720, 26px), grade letter (750, 52px), and the ring value at 0.27 of the ring's size with a superscript % at 0.48em. Figures use lining proportional numerals. Columns use tabular numerals.
 
 ### Named Rules
-**The Condensed Figure Rule.** Width below 90% is for the gap figure (70%), the limit value (80%), fact values (82%) and the brand name (90%). Headings narrow only slightly (92 to 94%); body text and controls stay at 100%.
+**The Sentence Case Rule.** Interface text is set in sentence case, flush left, at normal tracking or tighter. Nothing in the interface chrome is uppercase or tracked out. Uppercase, tracked section heads belong to the resume document's own typography, not the UI.
 
-**The Figures Hold Still Rule.** Numbers render at their true value immediately. They never count up or animate.
-
-**The Paper Rule.** Doc Serif and Doc Sans appear only on document sheets. The interface never borrows them, and document content never borrows Archivo (only the preview's page-break labels do).
+**The Document Voice Rule.** Doc Sans and Doc Serif appear only on document paper: the resume and cover-letter sheets, and the landing's sample resume card. The interface never borrows them.
 
 ## Layout
 
-A fixed 248px woodland rail on the left and a fluid main column capped at 1200px, padded 48px (32px under 1100px). Content sits on a 12-column grid with a 24px gutter and 32px row gaps. Sections are separated by a hairline and 48px of space, each with a baseline-aligned head: title on the left, a short ink-2 note on the right.
+The app is a two-column grid: a 256px sticky white sidebar beside a fluid main column. Pages are capped at 1160px and padded 48px on the sides (32px below 1100px, 16px below 900px). Inside a page a 12-column grid with a 24px gutter holds panels at spans of 12, 8, 7, 6, 5, 4 or 3. Spacing runs on a 4px base: 4, 8, 12, 16, 24, 32, 48, 64, 96. Sections are spaced 64px apart, page heads sit 32px above content, and panels are padded 24px.
 
-The fit report's first viewport splits five columns for the role, the figure and the band word against seven for the decision sentence and the action, with the full-width terrain panel beneath. The dashboard pairs the paste field (eight columns) with the owner's profile column, then the fitting-room terrain map, then ledgers.
+At 900px and below the sidebar becomes a full-height overlay under a 56px sticky top bar. The grid collapses to one column. Ledgers hide secondary columns and show a mini gap row in each cell instead. Every other tick label on the meter is hidden, but the limit's label always stays.
 
-Spacing follows a 4px base: 4, 8, 12, 16, 24, 32, 48, 64, 96.
-
-At 900px and below the rail becomes a 56px green top bar with a menu button that opens the rail as an overlay; the grid collapses to one column; ledgers hide secondary columns and show a mini terrain strip in the row instead; the terrain keeps every other tick label (plus the limit) and drops its right-hand note.
+The landing page uses a 1200px wrap with 32px side padding and a 72px sticky nav, which gains a hairline and a faint shadow once the page scrolls. The hero is a two-column split (0.95fr : 1.05fr, 64px gap). Features alternate copy and visual (1fr : 1.15fr, flipped every other row). Steps, prices and included items run in three or two columns. Everything stacks into one column at 1100px (hero and features) or 900px (the rest). Laptop-height screens tighten the hero's top padding so the whole sample card stays above the fold.
 
 ## Elevation & Depth
 
-A hybrid. By day, white panels sit on the map-white ground with a soft, low panel shadow, the way sheets lie on a table. By night the same panels are a tonal step up from the green-black ground with only a 1px dark shadow. Floating things (dialogs, finish notices) get a deeper float shadow; document sheets get a paper shadow on their frame.
+The system is a hybrid of layering and shadow. In light mode, white panels lift off the cool canvas with a hairline border and a very soft two-layer shadow. In dark mode, panels step up tonally on the navy ground and the shadow becomes a 1px dark edge. Shadows are cool and diffuse (tinted toward slate in light mode), never hard or offset.
 
 ### Shadow Vocabulary
-- **Panel** (`0 1px 2px rgba(23,32,27,0.05), 0 4px 14px rgba(23,32,27,0.04)`; night `0 1px 2px rgba(0,0,0,0.3)`): panels, terrain panel, ledgers.
-- **Float** (`0 12px 40px rgba(23,32,27,0.18)`; night `0 16px 48px rgba(0,0,0,0.5)`): dialogs and the finished-work notices.
-- **Paper** (`0 1px 3px rgba(23,32,27,0.14), 0 14px 40px rgba(23,32,27,0.14)`; night `0 2px 4px rgba(0,0,0,0.35), 0 18px 48px rgba(0,0,0,0.45)`): document sheets only.
-- **Trig** (`drop-shadow(0 1px 1px rgba(0,0,0,0.18))`): lifts the trig point off the slope.
+- **Panel** (`box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05)`): panels, ledgers, price cards, the save-suit bar.
+- **Raised** (`box-shadow: 0 2px 6px rgba(16, 24, 40, 0.05), 0 12px 32px rgba(16, 24, 40, 0.08)`): the auth card, landing product cards, and the suggested plan or price card.
+- **Paper** (`box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1), 0 12px 36px rgba(16, 24, 40, 0.1)`): the document sheet on its frame.
+- **Float** (`box-shadow: 0 16px 48px rgba(16, 24, 40, 0.16)`): dialogs and finish announcements.
+- **Control** (`box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05)`): buttons and inputs at rest. The primary button adds an inner top highlight (`inset 0 1px 0 rgba(255, 255, 255, 0.12)`).
 
 ### Named Rules
-**The Sheets Not Cards Rule.** A panel is a sheet: 1px rule border, 6px corners, panel shadow. Nothing hovers, tilts or glows at rest.
+**The Soft Lift Rule.** Depth comes from soft, low, diffuse shadows and tonal steps. Never use a hard offset shadow, a glow, or a coloured shadow on a surface.
 
 ## Shapes
 
-Soft but firm corners: 6px on panels, buttons, inputs, nav items and notices; 4px on inner pieces (segment buttons, focus rings, small labels); 10px only on dialogs; pills for tags, count badges and waypoints; 3px on terrain strips. Borders are 1px hairlines; the dropzone and empty states use a 1.5px dashed rule.
+Corners are gently rounded on a small family:
+- 8px for small buttons, nav items, segmented options and focus outlines.
+- 10px for buttons, inputs and the segmented well.
+- 12px for panels, notices, ledgers and the paper frame.
+- 16px for dialogs, the auth card, landing cards and price cards.
+- 24px for the large landing stages and the call-to-action band.
 
-The recurring geometry is cartographic: the trig-point triangle with a dot (brand mark, score marker, fitting-room points), the vertical index contour, the survey bracket for a plausible range, dashed route lines, and circular evidence marks sized on a fixed 7/9/11/13px ramp by a requirement's weight.
+Tags, the theme switch, gap tracks, count marks and 2px rules (the selected-tab underline, the active stage line, the limit ticks) are full pills (99px). The one micro radius is 3px (xs), on the gap breakdown's inner segments and its legend swatches.
+
+Borders are 1px hairlines. Two exceptions carry meaning: the suggested plan or price card uses a 2px indigo border, and empty states and the dropzone use 1.5px dashed outlines. Circles mark identity and sequence: the profile monogram, step numerals, the 24px numbered growth-plan markers, status dots with a 3px wash halo, and the gap ring itself. Icons are lucide line icons at 18px (stroke 1.75) or 15px (stroke 1.9). Drawn 16px SVG state glyphs stand in for every check, cross, warning and spinner.
 
 ## Components
 
 ### Buttons
-Plain and solid; the primary one is the only filled colour block on a page.
-- **Shape:** gently rounded (6px), 40px tall, 18px side padding, 620 weight.
-- **Primary:** sienna fill, white ink by day and near-black ink by night, a 1px soft shadow. Large variant 52px, 18px text at 700, for the one decisive action. Disabled primary goes to field ground with faint ink, not a faded sienna.
-- **Secondary:** panel white with a strong rule border; hover moves to field ground with an ink-3 border.
-- **Quiet:** no border or fill until hover. **Danger:** red outline and text, red wash on hover, kept apart from other actions.
-- **Press:** 1px downward nudge. **Focus:** 2px water-blue ring, 2px offset.
+Buttons are solid, compact and quietly tactile.
+- **Shape:** gently rounded (10px). 40px tall by default, 48px large, 32px small (8px radius).
+- **Primary:** Signal Indigo fill with white text, weight 600, 16px side padding, and a soft indigo-tinted shadow with an inner top highlight. Hover deepens to Pressed Indigo and press to Deep Indigo.
+- **Disabled primary:** turns Track Grey with muted text and no shadow rather than fading. Other disabled buttons fade to 50%.
+- **Secondary:** Panel White with a Strong Hairline border and ink text. On hover it fills with Quiet Fill.
+- **Quiet:** borderless and transparent, with secondary text. On hover it fills with Quiet Fill.
+- **Danger:** transparent, with a Verdict Red outline and text. On hover it fills with Verdict Red Wash.
+- **Press:** every button nudges down 1px. Transitions run 180ms on the shared ease-out.
+- **On the CTA band:** the button inverts to white with deep indigo text.
 
-### Chips (Tags)
-- **Style:** 22px pills, 12px at 650, wash background with the matching ink: neutral, sienna (mandatory), ok (demonstrated), buff (partly evidenced), bad, water.
+### Chips (tags)
+- **Style:** a 24px pill in 12px type, weight 620. Neutral tags are Quiet Fill with secondary text. Indigo, green, amber and red tags pair each wash with its own text colour.
+- **Use:** evidence state ("Demonstrated", "Partly evidenced"), plan notes, job status. A tag's colour follows the Meaningful Colour Rule.
 
 ### Cards / Containers
-- **Corner Style:** 6px.
-- **Background:** panel white (ground-1); the owner's profile column is woodland-tinted (tint-g1 mixed into the panel, with a green-tinted border).
-- **Shadow Strategy:** panel shadow (see Elevation).
-- **Border:** 1px rule.
-- **Internal Padding:** 24px.
-- **Notices:** a tinted sheet with a drawn icon in the state colour and a 35% state border; never a thick side stripe.
+- **Corner Style:** 12px for app panels, 16px for landing cards, price cards, dialogs and the auth card.
+- **Background:** Panel White on Cool Canvas in the app. On the landing page, cards sit on Indigo Wash stages with a faint 10% indigo inner hairline.
+- **Shadow Strategy:** Panel at rest. Raised for focal or suggested cards (see Elevation & Depth).
+- **Border:** a 1px Hairline. The suggested plan gets a 2px indigo border.
+- **Internal Padding:** 24px for panels, 32px for price cards and dialogs.
+- **Notices:** a tinted panel with an icon in the status colour, a status wash ground and a 28% status border. Never use a side stripe.
 
 ### Inputs / Fields
-- **Style:** panel white, strong rule border, 6px corners, 44px tall (textareas from 120px), 15px text, faint-ink placeholders.
-- **Focus:** border turns water blue with a 3px water-wash halo.
-- **Error / Disabled:** border turns red on invalid.
-- **Segmented choices:** a field-ground track; the chosen option lifts to panel white, or fills ok or red for Yes and No answers.
+- **Style:** Panel White with a Strong Hairline border, 10px corners, 44px tall (52px on the landing sign-up, 12px corners) and a faint control shadow. The select draws its own chevron.
+- **Focus:** the border turns Signal Indigo with a 4px Indigo Wash Strong halo.
+- **Hover:** the border darkens toward Slate Muted.
+- **Error:** the border turns Verdict Red, with `aria-invalid`.
+- **Labels:** 13.5px at 600 above the field. Hints are 12px in Slate Muted.
+
+### Segmented control
+A Quiet Fill well (3px padding, 10px corners) holds 32px options. The selected option is a white chip with a small shadow. For Yes/No answers, the selected "Yes" fills Evidence Green and the selected "No" fills Verdict Red, both with white text. Theme switching uses the same idea as a pill.
+
+### Tabs
+Text tabs at 15px/600 in Slate Muted sit over a hairline. The selected tab turns Indigo Text with a 2px indigo underline. Counts are part of the label ("All 12").
 
 ### Navigation
-- **Rail:** woodland green, brand mark and name at top ("Perfect Suit" at 780, width 90%), the active profile line, nav items with 18px line icons (550 weight, rail-ink-2), hover to rail-hover, active to the deeper rail-2 with an apricot icon. Below: what is under way, the Claude status dot, the local-data note and the theme switch.
-- **Tabs:** text tabs on a hairline; the selected tab gets a 2px sienna underline.
-- **Mobile:** a 56px green top bar with the brand and a menu button carrying a count badge for work under way.
+- **Sidebar:** white, 256px, with a hairline right edge. From top to bottom it holds the brand (30px indigo tile with a white V-neck mark and button), an account line card, then nav items. Nav items are 40px, 8px corners and 15px/560 in secondary text with muted lucide icons.
+- **Nav states:** hover fills with Quiet Fill. The current page gets Indigo Wash, Indigo Text at 650 and an indigo icon.
+- **Sidebar foot:** an activity list, AI and pass status lines with dotted haloes, and the theme switch.
+- **Landing nav:** text links in secondary ink, "Sign in", and an indigo "Get started".
+- **Mobile:** a 56px top bar opens the sidebar as an overlay.
 
-### Ledgers
-Ruled tables on a sheet: panel white, 6px corners, panel shadow, 12px headers in faint ink on a lightly tinted head row, 13px row padding, hairlines between rows, hover tint. Numbers right-aligned in lining figures. The evidence column hangs the proof beside the requirement it proves.
+### Ledger (requirement table)
+A white table with 12px corners, a Panel shadow, a lightly tinted caption-size header row and 14px cell padding with hairline row rules. On hover a row takes a light Quiet Fill. Requirement text is 15px/580 with 12px meta beneath, and gap values are right-aligned.
 
-### The Terrain Strip (signature)
-One instrument at one 0 to 100 scale. **Full** (112px tall in a terrain panel): layer tints clipped under an always-rising ridge, thin contours every 10, a 1.6px profile line, a 3.5px sienna index contour at the limit labelled "Your limit N%", a trig point at the score (red when over the limit) that settles onto the slope once, a survey bracket for the plausible range, and for out-of-range roles a dashed sienna route down through numbered waypoint discs (18px, sienna ring) matching the growth plan's numbers. Ticks every 10 beneath. **Mini** (18px): the same tints with a 2.5px sienna limit line and a 3px score line, in ledger rows. **Terrain map** (fitting room): every measured job as a linked trig point on one slope; dragging the limit slider moves the contour and tints live.
+### Gap ring (signature)
+The headline measure of a fit report. It is a 9-unit stroke ring (148px by default, 176px on the landing sample, 136px on small screens) on a Track Grey track. The arc reaches as far as the gap and takes its band colour. A short dark ink tick on the ring marks the user's limit. The centre shows the value with a superscript % and a 12px label ("gap"). The arc draws once over 900ms when motion is allowed.
 
-### Evidence Marks and State Glyphs
-Drawn SVG, never characters. Evidence: solid (demonstrated), half (partial), dotted (inferred), hollow (unknown), slashed (contradicted or denied), with a water-blue ring for anything the owner stated. State glyphs: 16px circles with a drawn tick, warning bar, cross or a turning sienna arc for active.
+### Gap meter and mini gap bar (signature)
+The same 0–100 scale as a line. The full meter is a 12px pill track. Its zone up to the limit is tinted with green on grey, and the fill takes the band colour. An 18px white score knob carries a 4px band-coloured ring. The limit is a 2px ink tick labelled "Your limit N%". An open bracket shows the plausible range. Ticks are labelled every 10, and the limit's tick is bold. The mini bar is the list form: an 8px pill with the same fill colours and an ink limit tick that overhangs the bar by 3px.
 
-### Stages
-Long work lists named stages, one per ruled row; the active stage draws a 2px sienna line left to right under itself. No invented percentages.
+### Gap breakdown bar
+A 10px segmented bar in which each requirement's share of the gap is a segment coloured by its evidence: amber for partial, indigo for open, red for denied. Hovering a segment or legend item dims the others to 40%.
 
-### Document Sheet
-816px wide US Letter sheets on paper with the paper shadow, in a paper frame; previews render the real PDF page by page so breaks match the download.
+### Grade tile
+The screening grade is a 52px letter on a 96px tile with 24px corners, tinted with the verdict's wash.
+
+### Plan and price cards
+Three cards in a row with the price in large figures (52px on the landing page, 44px in the app) and a full-width button at the foot. The suggested card has a 2px indigo border and the Raised shadow.
+
+### Evidence marks and state glyphs
+Drawn SVG marks on a 22px box, sized on a fixed 7/9/11/13px ramp by the requirement's weight:
+- solid: demonstrated
+- half-filled: partial
+- dotted: implied
+- hollow: not in profile
+- slashed: not met
+
+An indigo ring around a mark means the user stated that requirement themselves. State glyphs are 16px circles with a drawn check, cross, bang or spinning arc.
+
+### Landing stage and Sample label
+Product visuals sit on an Indigo Wash stage with 24px corners. On the stage, white cards rebuild the app's own pieces (ring, meter, segmented control, ledger rows, document card). Floating cards overlap the main card by about 22–52px. Every sample card carries a "Sample" pill: 12px/650, Indigo Text on white, with a 22% indigo hairline.
+
+### Document sheet
+Letter-size paper (816 × 1056px) in white with Paper Ink text, on a Paper Frame with the Paper shadow. Page breaks are dashed rules labelled in 10px UI type. Typography inside the sheet belongs to the document template.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** draw every gap on the same 0 to 100 terrain, full on reports and mini in lists, with the limit as the sienna index contour.
-- **Do** keep the rail woodland green in both themes and give every new colour a day and a night value that passes AA.
-- **Do** keep motion short and settling: 180ms on the ease cubic-bezier(0.16, 1, 0.3, 1), dialogs rise in 220ms, content reveals in 260ms, and the trig point settles once. Honour reduced motion by cutting all of it.
-- **Do** draw icons and states as line SVG (1.7px stroke at 18px), and evidence with the evidence marks.
-- **Do** set headings and sentences in sentence case and never use all-caps or tracked labels in the interface; nav names and the fixed action label keep their title case. Reserve condensed width for figures.
-- **Do** keep "Tailor My Suit" as the primary button label and "This suit is currently out of stock." as the out-of-range headline.
+- **Do** keep one filled indigo primary action per view (the landing nav's repeat of "Get started" is the one exception).
+- **Do** colour every gap through the one band rule: green strong, indigo stretch, amber at the limit, red outside.
+- **Do** draw the limit as a dark ink tick on the same 0–100 scale wherever a gap appears: ring, meter or mini bar.
+- **Do** label every public product visual "Sample" and fill it with the fictional fixture, never real or invented customer data.
+- **Do** set panels white on Cool Canvas (#f6f7fb) with a 1px hairline, 12px corners and the soft Panel shadow.
+- **Do** use Archivo Variable at normal width for all interface text, with headings near 700 and negative tracking.
+- **Do** use drawn SVG state glyphs and lucide line icons for status marks.
+- **Do** keep the fixed copy exactly: "Tailor My Suit" and "This suit is currently out of stock."
+- **Do** design light and dark as a pair and honour reduced motion (every draw and reveal collapses to an instant).
 
 ### Don't:
-- **Don't** use score rings, donuts, dials or white SaaS cards to show fit.
-- **Don't** return to a graphite console with a single accent.
-- **Don't** count figures up or animate a number toward its value.
-- **Don't** mark notices with a thick coloured side stripe.
-- **Don't** use Unicode characters as status icons.
-- **Don't** use red for anything but out of stock, errors, denied or contradicted evidence, the "No" answer and destructive actions.
-- **Don't** put Doc Serif or Doc Sans, the paper colour or the paper shadow in the interface.
+- **Don't** use green, amber or red as decoration, brand accents or generic check marks; they mean evidence, verdicts, answers, status, errors or destruction.
+- **Don't** put eyebrow kickers or tracked uppercase labels above headings in the interface.
+- **Don't** use gradient text or decorative gradient fills; gradients are only mechanics (the select chevron, the loading shimmer).
+- **Don't** mark notices or cards with thick side-stripe borders; tint the panel and use an icon.
+- **Don't** bring back map, terrain, contour or survey-sheet motifs, or any themed costume.
+- **Don't** use hard offset shadows, glows or the dark-glow "premium" look.
+- **Don't** use unicode or emoji glyphs as icons.
+- **Don't** use the document faces outside document paper.
+- **Don't** invent testimonials, logos, user counts or outcome claims on public pages.

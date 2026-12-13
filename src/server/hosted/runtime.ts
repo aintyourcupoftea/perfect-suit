@@ -9,6 +9,8 @@ import { AppError } from '../errors.ts';
 import { createSafeFetcher, type SafeFetcher } from '../jobs/retrieval/safe-fetch.ts';
 import { cleanTmp, resolveDataPaths } from '../storage/paths.ts';
 import { AccountStore } from './accounts.ts';
+import { Billing, PASS_GRACE_MS } from './billing.ts';
+import { DodoPayments, type PaymentProvider } from './dodo.ts';
 import { RateLimiter } from './rate-limit.ts';
 import type { HostedSecrets } from './secrets.ts';
 import { TenantAi } from './tenant-ai.ts';
@@ -32,13 +34,15 @@ export interface HostedRuntimeOptions {
   ai?: AiProvider;
   fetcher?: SafeFetcher;
   log?: Console;
+  /** Tests answer Dodo Payments' API themselves. */
+  paymentsFetch?: typeof fetch;
 }
 
 /**
  * Everything the hosted server shares: the accounts database, one AI
  * service connection on the operator's key (the Claude API or any
- * OpenAI-compatible service), one fetcher for job links, and an open
- * context per active person. Each person's data lives in its own folder and
+ * OpenAI-compatible service), passes and the payment service, one fetcher
+ * for job links, and an open context per active person. Each person's data lives in its own folder and
  * database (users/<id>/), exactly like a profile of the local app, so no
  * query can reach another person's records.
  */
@@ -47,6 +51,7 @@ export class HostedRuntime {
   readonly accounts: AccountStore;
   readonly limiter = new RateLimiter();
   readonly ai: AiProvider;
+  readonly billing: Billing;
   private readonly fetcher: SafeFetcher;
   private readonly log: Console;
   private readonly tenants = new Map<string, OpenTenant>();
@@ -82,6 +87,11 @@ export class HostedRuntime {
             label: 'Claude',
             log: this.log,
           }));
+    const plans = config.hosted.plans;
+    const keys = secrets.payments();
+    const payments: PaymentProvider | null =
+      plans.dodo && keys ? new DodoPayments({ mode: plans.dodo.mode, apiKey: () => keys.apiKey, webhookKey: keys.webhookKey, fetch: opts.paymentsFetch, log: this.log }) : null;
+    this.billing = new Billing({ accounts: this.accounts, plans, provider: payments, publicOrigin: config.hosted.publicOrigin, dailyAiCalls: config.hosted.dailyAiCalls, log: this.log });
     this.fetcher = opts.fetcher ?? createSafeFetcher();
     this.sweeper = setInterval(() => void this.sweep(), 60_000);
     this.sweeper.unref();
@@ -101,7 +111,16 @@ export class HostedRuntime {
     if (this.closing) throw new AppError('SHUTTING_DOWN', 'The server is restarting.', { status: 503, action: 'Try again in a moment.' });
     let t = this.tenants.get(userId);
     if (!t) {
-      const ai = new TenantAi({ inner: this.ai, accounts: this.accounts, userId, dailyLimit: this.hosted.dailyAiCalls, parallel: this.hosted.perUserParallel, log: this.log });
+      const ai = new TenantAi({
+        inner: this.ai,
+        accounts: this.accounts,
+        userId,
+        dailyLimit: this.hosted.dailyAiCalls,
+        parallel: this.hosted.perUserParallel,
+        // Requests are refused at the door without a pass; this catches anything that gets past, and lets running work finish.
+        gate: () => this.billing.requirePass(userId, PASS_GRACE_MS),
+        log: this.log,
+      });
       const ctx = createContext(
         { ...this.config, dataDir: this.dirOf(userId), maxParallel: this.hosted.perUserParallel },
         { log: this.log, shared: { ai, fetcher: this.fetcher, runtimeRoot: this.config.dataDir } },

@@ -1,6 +1,7 @@
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { checkBaseUrl } from './ai/base-url.ts';
+import { PLAN_IDS, PLANS, type PlanId } from '../shared/plans.ts';
 
 export const APP_NAME = 'Perfect Suit';
 export const APP_VERSION = '1.0.0';
@@ -31,6 +32,27 @@ export interface HostedAiConfig {
   keyless: boolean;
 }
 
+/** Dodo Payments, the merchant of record that takes payments (and handles sales tax) for passes. */
+export interface DodoConfig {
+  /** Test mode moves no real money; its keys and products are separate from live mode's. */
+  mode: 'test' | 'live';
+  /** The Dodo product for each plan: a one-time payment at the plan's price. */
+  products: Record<PlanId, string>;
+}
+
+/** Passes people pay for (src/shared/plans.ts). The keys for online payment are secrets, loaded separately. */
+export interface PlansConfig {
+  /** AI work needs a pass. Off only for a private server whose operator pays for everyone. */
+  required: boolean;
+  /** Prices shown in the app, in the currency's main unit. Online, the Dodo product's own price is what is charged. */
+  prices: Record<PlanId, number>;
+  currency: string;
+  /** Where people write to buy a pass by hand or ask about payments; null shows no address. */
+  contact: string | null;
+  /** Null: no online payment, and passes are added with the admin command. */
+  dodo: DodoConfig | null;
+}
+
 export interface HostedConfig {
   /** The address people use, e.g. https://suit.example.com. Requests for any other host or origin are refused. */
   publicOrigin: string;
@@ -46,6 +68,7 @@ export interface HostedConfig {
   /** Days a sign-in lasts without use; a sign-in never lasts longer than 30 days. */
   sessionDays: number;
   ai: HostedAiConfig;
+  plans: PlansConfig;
 }
 
 export interface AppConfig {
@@ -152,7 +175,55 @@ export function loadHostedConfig(env: NodeJS.ProcessEnv): HostedConfig {
     maxUsers: parseIntIn('PERFECT_SUIT_MAX_USERS', env.PERFECT_SUIT_MAX_USERS, 1000, 1, 10_000_000),
     sessionDays: parseIntIn('PERFECT_SUIT_SESSION_DAYS', env.PERFECT_SUIT_SESSION_DAYS, 14, 1, 30),
     ai: loadHostedAiConfig(env),
+    plans: loadPlansConfig(env),
   };
+}
+
+/** Prices in US dollars when none are set. Per day, 14 days costs a quarter more than a month, and three months about a fifth less. */
+export const DEFAULT_PRICES: Record<PlanId, number> = { '14d': 25, '1m': 39, '3m': 89 };
+
+const PRODUCT_ID = /^[A-Za-z0-9_-]{3,100}$/;
+const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+export function loadPlansConfig(env: NodeJS.ProcessEnv): PlansConfig {
+  const onOff = env.PERFECT_SUIT_PLANS?.trim().toLowerCase() || 'on';
+  if (onOff !== 'on' && onOff !== 'off') throw new Error(`PERFECT_SUIT_PLANS must be on or off (got "${env.PERFECT_SUIT_PLANS}")`);
+  const currency = (env.PERFECT_SUIT_PLAN_CURRENCY?.trim() || 'USD').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`PERFECT_SUIT_PLAN_CURRENCY must be a three-letter currency code such as USD, EUR or INR (got "${env.PERFECT_SUIT_PLAN_CURRENCY}")`);
+  const prices = {} as Record<PlanId, number>;
+  for (const id of PLAN_IDS) {
+    const name = `PERFECT_SUIT_PRICE_${id.toUpperCase()}`;
+    const raw = env[name]?.trim();
+    if (!raw) {
+      // The defaults are dollar amounts: another currency needs its own prices.
+      if (currency !== 'USD') throw new Error(`${name} is required when PERFECT_SUIT_PLAN_CURRENCY is ${currency}: the default prices are in US dollars.`);
+      prices[id] = DEFAULT_PRICES[id];
+      continue;
+    }
+    // No currency sign: "$12" in a shell would lose its "$1".
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw) || Number(raw) <= 0) throw new Error(`${name} must be an amount such as 12 or 11.99, without a currency sign (got "${raw}")`);
+    prices[id] = Number(raw);
+  }
+  const contact = env.PERFECT_SUIT_BILLING_CONTACT?.trim() || null;
+  if (contact && (contact.length > 254 || !EMAIL.test(contact))) throw new Error(`PERFECT_SUIT_BILLING_CONTACT must be an email address (got "${contact}")`);
+
+  const mode = env.PERFECT_SUIT_DODO_MODE?.trim().toLowerCase() || '';
+  const productVar = (id: PlanId): string => `PERFECT_SUIT_DODO_PRODUCT_${id.toUpperCase()}`;
+  const named = PLAN_IDS.some((id) => env[productVar(id)]?.trim());
+  let dodo: DodoConfig | null = null;
+  if (mode || named) {
+    if (mode !== 'test' && mode !== 'live') throw new Error(`PERFECT_SUIT_DODO_MODE must be test or live when Dodo Payments is set up (got "${env.PERFECT_SUIT_DODO_MODE ?? ''}")`);
+    const products = {} as Record<PlanId, string>;
+    for (const plan of PLANS) {
+      const value = env[productVar(plan.id)]?.trim() ?? '';
+      if (!PRODUCT_ID.test(value)) throw new Error(`${productVar(plan.id)} is required for online payment: the id (pdt_…) of the Dodo Payments product for the ${plan.name} pass.`);
+      products[plan.id] = value;
+    }
+    if (new Set(Object.values(products)).size !== PLAN_IDS.length) throw new Error('Each plan needs its own Dodo Payments product: two PERFECT_SUIT_DODO_PRODUCT_* settings name the same one.');
+    dodo = { mode, products };
+  }
+  if (onOff === 'off' && dodo) throw new Error('PERFECT_SUIT_PLANS is off, but Dodo Payments is set up. Turn plans on, or remove the PERFECT_SUIT_DODO_* settings.');
+  return { required: onOff === 'on', prices, currency, contact, dodo };
 }
 
 const MODEL_NAME = /^[\w.:/@+-]{1,200}$/;

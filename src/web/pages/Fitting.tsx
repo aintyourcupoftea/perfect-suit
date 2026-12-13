@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { ClarificationAnswer, ClarificationPrompt, GapResult, RequirementScore } from '../../shared/gap.ts';
 import type { Importance, RequirementCategory } from '../../shared/job.ts';
-import { EvidenceMark, MeasureStrip } from '../components/marks.tsx';
+import { EvidenceMark, GapRing, MeasureStrip } from '../components/marks.tsx';
 import { MustHaves } from '../components/MustHaves.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, OperationProgress } from '../components/ui.tsx';
 import { api, type FittingView, type OperationView } from '../lib/api.ts';
@@ -43,24 +43,11 @@ function planSteps(f: FittingView, gap: GapResult) {
     });
 }
 
-/** Waypoints down the terrain: the gap after each step that wins points back. */
-function routeOf(f: FittingView, gap: GapResult): Array<{ at: number; n: number }> {
-  let at = gap.score;
-  return planSteps(f, gap)
-    .filter((s) => s.recover > 0.05)
-    .map((s) => {
-      at -= s.recover;
-      return { at: Math.round(at * 10) / 10, n: s.n };
-    });
-}
-
 function GapFigure({ gap }: { gap: GapResult }) {
   return (
-    <div className="reveal">
-      <div className="figure" aria-label={`Gap ${gap.score} percent`}>
-        {gap.score}
-        <sup>%</sup>
-      </div>
+    <div className="reveal row" style={{ gap: 'var(--s-5)', flexWrap: 'nowrap', alignItems: 'center' }}>
+      <GapRing score={gap.score} threshold={gap.threshold} band={gap.band} size={136} animate />
+      <div>
       {gap.decision === 'needs_clarification' && gap.band === 'outside' ? (
         <div className="band-word band-at_limit">Above your limit — for now</div>
       ) : gap.decision === 'blocked_prerequisite' ? (
@@ -69,8 +56,9 @@ function GapFigure({ gap }: { gap: GapResult }) {
         <div className={`band-word band-${gap.band}`}>{BAND_LABEL[gap.band]}</div>
       )}
       <p className="small muted" style={{ marginTop: 'var(--s-2)' }}>
-        Estimated requirements gap · plausible range {gap.range.min}–{gap.range.max}%
+        Estimated requirements gap · plausible range {gap.range.min}–{gap.range.max}% · your limit {gap.threshold}%
       </p>
+      </div>
     </div>
   );
 }
@@ -142,22 +130,48 @@ function DecisionPanel({ f, gap, onGenerate, generating }: { f: FittingView; gap
   );
 }
 
-function CompositionBar({ reqs, linked, setLinked }: { reqs: RequirementScore[]; linked: string | null; setLinked: (id: string | null) => void }) {
+/** The colour a requirement's part of the gap takes: amber partly shown, indigo not known yet, red ruled out. */
+function partTone(status: RequirementScore['status']): string {
+  if (status === 'contradicted' || status === 'user_denied') return 'is-denied';
+  if (status === 'unknown') return 'is-open';
+  return 'is-part';
+}
+
+/** Where the gap comes from: each requirement's share of it, largest first, linked to its row in the table below. */
+function CompositionBar({ reqs, score, linked, setLinked }: { reqs: RequirementScore[]; score: number; linked: string | null; setLinked: (id: string | null) => void }) {
   const parts = reqs.filter((r) => r.contribution > 0.05).sort((a, b) => b.contribution - a.contribution);
+  if (parts.length === 0) return null;
+  const shown = parts.slice(0, 4);
+  const hover = (id: string | null) => () => setLinked(id);
   return (
-    <div className="comp-bar" role="list" aria-label="What makes up the gap">
-      {parts.map((r) => (
-        <span
-          key={r.requirementId}
-          role="listitem"
-          aria-label={`${r.text}: ${r.contribution} points`}
-          title={`${r.text} — ${r.contribution} pts`}
-          className={[linked === r.requirementId ? 'is-linked' : '', r.status === 'user_denied' || r.status === 'contradicted' ? 'is-denied' : ''].join(' ').trim()}
-          style={{ width: `${r.contribution}%` }}
-          onMouseEnter={() => setLinked(r.requirementId)}
-          onMouseLeave={() => setLinked(null)}
-        />
-      ))}
+    <div className="comp">
+      <div className="comp-head">
+        <span>Where the {score}% comes from</span>
+      </div>
+      <div className="comp-bar" role="list" aria-label={`Where the ${score}% gap comes from`}>
+        {parts.map((r) => (
+          <span
+            key={r.requirementId}
+            role="listitem"
+            aria-label={`${r.text}: ${r.contribution} points`}
+            title={`${r.text}: ${r.contribution} points`}
+            className={[partTone(r.status), linked === r.requirementId ? 'is-linked' : ''].join(' ').trim()}
+            style={{ flexGrow: r.contribution }}
+            onMouseEnter={hover(r.requirementId)}
+            onMouseLeave={hover(null)}
+          />
+        ))}
+      </div>
+      <ul className="comp-legend" aria-hidden="true">
+        {shown.map((r) => (
+          <li key={r.requirementId} className={linked === r.requirementId ? 'is-linked' : undefined} onMouseEnter={hover(r.requirementId)} onMouseLeave={hover(null)}>
+            <i className={`comp-dot ${partTone(r.status)}`} />
+            <span>{r.text}</span>
+            <b className="tnum">+{r.contribution}</b>
+          </li>
+        ))}
+        {parts.length > shown.length && <li className="faint">and {parts.length - shown.length} more</li>}
+      </ul>
     </div>
   );
 }
@@ -346,7 +360,7 @@ function Ledger({ gap, linked, setLinked }: { gap: GapResult; linked: string | n
 }
 
 function GrowthPlan({ f, gap }: { f: FittingView; gap: GapResult }) {
-  // Still-open gaps first; items you have since confirmed move to the end. Each open step is a waypoint on the terrain above.
+  // Still-open gaps first; items you have since confirmed move to the end. Each open step is a numbered waypoint on the gap meter above.
   const steps = planSteps(f, gap);
   return (
     <section className="section" id="plan" aria-labelledby="plan-h">
@@ -757,16 +771,16 @@ function Fitting({ id }: { id: string }) {
                 </div>
               )}
             </div>
-            <div className="c-12 terrain">
-              <div className="terrain-head">
-                <span>The gap as terrain: 0 is a perfect fit, higher ground is further from this role.</span>
+            <div className="c-12 panel gap-panel">
+              <div className="gap-panel-head">
+                <span>0 is a perfect fit; the further right, the more of this role your evidence doesn’t reach yet.</span>
                 <span>Plausible range {gap.range.min}–{gap.range.max}%</span>
               </div>
-              <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} route={routeOf(f, gap)} animate />
-              <CompositionBar reqs={reqs} linked={linked} setLinked={setLinked} />
+              <MeasureStrip score={gap.score} range={gap.range} threshold={gap.threshold} band={gap.band} animate />
+              <CompositionBar reqs={reqs} score={gap.score} linked={linked} setLinked={setLinked} />
               <div className="strip-caption">
-                <span>What the {gap.score}% is made of: hover a segment or a requirement below to link them.</span>
-                <span>The bracket shows how far open questions could still move it; numbered waypoints follow your growth plan below.</span>
+                <span className="hover-hint">Hover a part of the breakdown to find its requirement below.</span>
+                <span>The bracket over the bar shows how far open questions could still move the gap.</span>
               </div>
               <p className="sheet-data">
                 {[

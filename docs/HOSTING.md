@@ -6,6 +6,7 @@ Perfect Suit has two modes.
 |---|---|---|
 | Who uses it | One person, on their own computer | Many people, each with an account |
 | AI | Their own Claude Code and subscription, the Claude API with their own key, or any OpenAI-compatible service (Settings → *AI connection*) | The service **you** choose, on **your** key: the Claude API, or any OpenAI-compatible service (OpenAI, OpenRouter, Groq, Gemini, your own model server…). Claude Code is never used |
+| Paying | Nothing: their own AI account pays | A pass of 14 days, 1 month or 3 months before any AI work, with no free trial (see *Plans and payments*) |
 | Data | The local data folder, profiles | One folder and database per account, under `users/<id>/` |
 | Network | Loopback only (127.0.0.1) | Any interface, behind your HTTPS proxy |
 | Folders, Finder, Downloads, profiles, diagnostics, AI connection | Available | Not registered at all (404) |
@@ -38,6 +39,14 @@ Anthropic's terms allow a Claude subscription only for the person's own use (and
 | `PERFECT_SUIT_AI_KEYLESS` | | `0` | `1` for a service that needs no key (such as a private model server) |
 | `PERFECT_SUIT_SECRET_FILE` or `PERFECT_SUIT_SECRET` | yes | — | At least 32 random characters (`openssl rand -base64 48`). Keys the hashes of session tokens and invite codes. Changing it signs everyone out and voids unused invites. |
 | `PERFECT_SUIT_SIGNUP` | | `invite` | `open` (anyone), `invite` (a one-time code from the admin command), `closed` (accounts made by the admin command only) |
+| `PERFECT_SUIT_PLANS` | | `on` | `on`: AI work needs a pass, with no free trial (see *Plans and payments*). `off`: every account can use it within the daily allowance |
+| `PERFECT_SUIT_PRICE_14D`, `PERFECT_SUIT_PRICE_1M`, `PERFECT_SUIT_PRICE_3M` | | `25`, `39`, `89` | The prices people see, without a currency sign (`11.99`). With online payment, Dodo Payments charges its products' prices, so keep them the same |
+| `PERFECT_SUIT_PLAN_CURRENCY` | | `USD` | A three-letter currency code. Another currency needs all three prices set |
+| `PERFECT_SUIT_BILLING_CONTACT` | | — | An email address the Plans page gives for buying a pass by hand, and for payment problems |
+| `PERFECT_SUIT_DODO_MODE` | for online payment | — | `test` or `live` |
+| `PERFECT_SUIT_DODO_PRODUCT_14D`, `PERFECT_SUIT_DODO_PRODUCT_1M`, `PERFECT_SUIT_DODO_PRODUCT_3M` | for online payment | — | The Dodo Payments product id (`pdt_…`) of each plan, in that mode |
+| `PERFECT_SUIT_DODO_API_KEY_FILE` or `PERFECT_SUIT_DODO_API_KEY` | for online payment | — | Dodo Payments' API key for that mode |
+| `PERFECT_SUIT_DODO_WEBHOOK_SECRET_FILE` or `PERFECT_SUIT_DODO_WEBHOOK_SECRET` | for online payment | — | The webhook's signing secret (`whsec_…`) |
 | `PERFECT_SUIT_DAILY_AI_CALLS` | | `60` | AI requests per account per UTC day. Reading a resume takes 2, measuring a job 2, and a tailored suit about 3 to 5 (writing, screening reads, fact-check); a later screening run takes 1. |
 | `PERFECT_SUIT_USER_PARALLEL` | | `2` | AI requests one account may run at once |
 | `PERFECT_SUIT_MAX_PARALLEL` | | `4` | AI requests the whole server runs at once (1 to 8) |
@@ -105,7 +114,71 @@ docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/h
 docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts users
 ```
 
-An invite link can carry the code: `https://suit.example.com/?invite=CODE` fills it in on the sign-up form. There is no email sending: password resets go through you. People delete their own accounts in Settings, which removes their folder and database at once.
+Before signing in, people see a front page at `/`: what Perfect Suit does, shown with a sample fit report built from the fictional test resume and job and labelled as a sample, then how it works, the passes with their prices, and common questions. Signing in is at `/signin` and creating an account at `/signup` (with `PERFECT_SUIT_SIGNUP=closed` the front page offers sign-in only). The front page makes no claims beyond what the app does: no testimonials, customer logos or results.
+
+An invite link can carry the code: `https://suit.example.com/?invite=CODE` (or `/signup?invite=CODE`) opens the sign-up form with it filled in. There is no email sending: password resets go through you. People delete their own accounts in Settings, which removes their folder and database at once.
+
+## Plans and payments
+
+Passes are on by default. Every AI request needs one, and there is no free trial. Without a pass, people can still sign up, read the privacy notice and see the prices, which the front page and the sign-up form show to anyone.
+
+- **Three passes:** 14 days, 1 month (30 days) and 3 months (90 days), one payment each, at US$25, US$39 and US$89 unless you set `PERFECT_SUIT_PRICE_…`. Nothing renews on its own.
+- **Everything is included in each.** The passes differ only in length, and the daily allowance is the same for all.
+- **Passes queue.** One bought while another runs starts when that one ends, so no days are lost.
+- **When a pass ends,** nothing new starts that needs the AI: reading a resume, measuring a job, tailoring, screening. Everything the person made stays, to read, edit and download. Work already under way may finish within an hour of the end.
+- **Accounts that existed before passes** keep their data and need a pass for new AI work. If you promised someone free use, give them a pass with `grant`.
+
+### Before online payment: passes by hand
+
+Until online payment is set up, the Plans page shows the prices and asks people to write to `PERFECT_SUIT_BILLING_CONTACT`. Take the payment however suits you (a bank transfer, UPI, a payment link), then add the pass:
+
+```bash
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts grant ana@example.com 1m "paid by bank transfer"
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts grant ana@example.com 45 "pilot"   # any number of days
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts passes ana@example.com
+docker exec perfect-suit node --disable-warning=ExperimentalWarning src/server/hosted/admin.ts end-pass ana@example.com "refunded"
+```
+
+A pass counts at once, without a restart, and `users` shows each account's pass.
+
+### Online payment with Dodo Payments
+
+[Dodo Payments](https://dodopayments.com) is the merchant of record: people pay on its own checkout page, and it handles tax and receipts and pays you out. Card details never reach your server; Dodo gets the person's email address with the checkout. Set it up in **test mode** first:
+
+1. In Dodo Payments' dashboard, in test mode, create three products, each a **one-time payment** (not a subscription) at the same price as its plan, and copy their ids (`pdt_…`).
+2. Create an API key.
+3. Add a webhook endpoint at `https://suit.example.com/api/billing/webhook` that sends at least `payment.succeeded` and `refund.succeeded`. Add the dispute events too: they are written to the log. Copy the endpoint's signing secret (`whsec_…`).
+4. Put the key and the secret in files, as with the AI key, and add the settings to the `docker run` command above (the `-e` lines go with the others):
+
+```bash
+printf '%s' '…api key…' > secrets/dodo_api_key
+printf '%s' 'whsec_…' > secrets/dodo_webhook_secret
+chmod 600 secrets/*
+
+  -e PERFECT_SUIT_DODO_MODE=test \
+  -e PERFECT_SUIT_DODO_PRODUCT_14D=pdt_… \
+  -e PERFECT_SUIT_DODO_PRODUCT_1M=pdt_… \
+  -e PERFECT_SUIT_DODO_PRODUCT_3M=pdt_… \
+  -e PERFECT_SUIT_DODO_API_KEY_FILE=/run/secrets/dodo_api_key \
+  -e PERFECT_SUIT_DODO_WEBHOOK_SECRET_FILE=/run/secrets/dodo_webhook_secret \
+  -e PERFECT_SUIT_BILLING_CONTACT=help@suit.example.com \
+```
+
+5. Restart. The startup log should say `plans: on, paid through Dodo Payments in test mode`, and the Plans page says it is in test mode. Buy each plan with one of Dodo's test cards: the pass should appear and the log should say `Pass added`. Check that the address you come back to looks like `/plans/return?payment_id=…`: the page uses that id to confirm at once. (Without it, the webhook still adds the pass, and it shows after a reload.) Refund one in the dashboard, and that pass is taken back.
+6. For real payments, repeat steps 1 to 3 in live mode (live products, keys and webhooks are separate from test ones), set `PERFECT_SUIT_DODO_MODE=live` and the live values, and restart.
+
+How a payment becomes a pass:
+
+- The checkout opens for the plan's own product, with the account's email filled in. Afterwards Dodo sends the person back to `/plans/return`.
+- The pass is added once the payment has succeeded, either when the webhook arrives or when the browser confirms on its return, whichever comes first, and never twice for one payment. Before adding one, the server reads the payment back from Dodo's API and checks that it was for the plan's product, so a forged or replayed webhook adds nothing.
+- If Dodo's API can't be reached, the webhook is answered with an error, so Dodo sends it again later.
+- A full refund takes the pass back on its own. A partial refund keeps it (end it with `end-pass` if you mean to), and a dispute is only written to the log for you to decide.
+
+**Before you take real payments,** check what Dodo Payments needs to approve your business. Merchant-of-record services usually review the website and expect public prices, terms of service, a refund policy, a privacy policy and a way to contact you. Perfect Suit doesn't write those for you. Check in test mode that the checkout's total, including any tax, matches what you mean to charge.
+
+### What a pass can cost you
+
+Price for the worst case: someone who uses the whole allowance every day of their pass. A 1-month pass then allows 30 × `PERFECT_SUIT_DAILY_AI_CALLS` requests (1,800 at the default 60). After a few real applications, work out your cost per request from your AI service's bill, and check that the worst case stays below the price after Dodo's fee. If it doesn't, lower the allowance or raise the prices. The Plans page tells people the allowance in requests and roughly how many applications it covers.
 
 ## Security model
 
@@ -115,14 +188,15 @@ An invite link can carry the code: `https://suit.example.com/?invite=CODE` fills
 - **Isolation:** each account has its own SQLite database and files, opened only for that account's requests, so no query can reach another person's data. Tests check this, along with "every API route needs a session" and "no local-only route exists".
 - **Limits:** sign-in attempts per IP and per email, sign-ups per IP, overall requests per account, plus tighter limits on uploads, job-link fetches and previews. Daily AI allowances are stored in `auth.db`, so they survive restarts. Requests are counted when made, so failing requests can't be repeated for free.
 - **Job links:** fetched by the server through the SSRF-safe fetcher: no private, loopback or metadata addresses, through redirects and DNS rebinding.
-- **The API key** (whichever service) is read from a file or the environment at start, then removed from `process.env` so nothing loaded later can read it. It is never logged, put in a status or sent to a browser. Problems with your AI account (an invalid key, no credit, an unknown model) reach people only as "The AI service is unavailable right now"; the server log names the cause for you. **Use `_FILE` secrets:** a variable passed with `-e` stays readable to anyone who can `docker exec` into the container (`/proc/1/environ`), however the app treats it.
+- **Payments:** the webhook at `/api/billing/webhook` is the only route without a session, and it answers only when online payment is set up. It accepts only requests signed with your webhook secret in the last five minutes, and even then adds a pass only after reading the payment back from Dodo's API. The Dodo key and webhook secret are handled like the AI key. Every pass is checked on every request from `auth.db`, and requests that would start AI work without one are refused before anything is stored.
+- **The API key** (whichever service, and Dodo's) is read from a file or the environment at start, then removed from `process.env` so nothing loaded later can read it. It is never logged, put in a status or sent to a browser. Problems with your AI account (an invalid key, no credit, an unknown model) reach people only as "The AI service is unavailable right now"; the server log names the cause for you. **Use `_FILE` secrets:** a variable passed with `-e` stays readable to anyone who can `docker exec` into the container (`/proc/1/environ`), however the app treats it.
 - **The browser** gets minified code, no source maps (the server refuses to serve `.map` files), no diagnostics and no paths. Anyone can open developer tools in their own browser: that is fine, because nothing secret is ever sent to it.
 
 ## What you are responsible for
 
-- **A privacy policy and terms.** The in-app notice says what the app does. It doesn't name you, your jurisdiction or your retention promises. People's resumes are personal data, so check what your law (e.g. GDPR) requires of you.
+- **A privacy policy and terms.** The in-app notice says what the app does. It doesn't name you, your jurisdiction or your retention promises. People's resumes are personal data, so check what your law (e.g. GDPR) requires of you. If you sell passes, add terms of sale and a refund policy too. The front page's footer has no links to them yet: add yours before you take payments.
 - **Backups** of the `/data` volume. Stop the container, or use a filesystem snapshot, so the SQLite files are consistent.
-- **Cost.** Set a spend limit on the API key's account or project. Keep `PERFECT_SUIT_SIGNUP=invite` unless you want strangers spending your credit; the daily allowance caps each account, not the number of accounts.
+- **Cost.** Set a spend limit on the API key's account or project. With passes on, an account without one can't spend your credit, so `PERFECT_SUIT_SIGNUP=open` is reasonable; sign-ups are still limited per address and by `PERFECT_SUIT_MAX_USERS`. With `PERFECT_SUIT_PLANS=off`, keep `PERFECT_SUIT_SIGNUP=invite` unless you want strangers spending your credit: the daily allowance caps each account, not the number of accounts.
 - **Updates:** rebuild the image regularly for Node and dependency security fixes.
 - **One server process.** Rate limits and open databases live in memory, so run a single replica. Scaling out would need a shared rate limiter and session store.
 
@@ -148,10 +222,17 @@ Services differ in what they accept. The app asks for a schema-constrained answe
 
 ```bash
 npm run build
+openssl rand -base64 48 | tr -d '\n' > /tmp/ps-secret
 PERFECT_SUIT_MODE=hosted PERFECT_SUIT_PUBLIC_ORIGIN=http://localhost:7900 PERFECT_SUIT_PORT=7900 \
 PERFECT_SUIT_HOST=127.0.0.1 PERFECT_SUIT_SIGNUP=open PERFECT_SUIT_DATA_DIR=/tmp/ps-hosted \
-ANTHROPIC_API_KEY=sk-ant-… PERFECT_SUIT_SECRET="$(openssl rand -base64 48)" \
+PERFECT_SUIT_SECRET_FILE=/tmp/ps-secret ANTHROPIC_API_KEY=sk-ant-… \
 npm run serve:hosted
 ```
 
-Open http://localhost:7900. Over plain HTTP the cookie can't be `Secure`, so this is for trying it only.
+Open http://localhost:7900 and create an account. Passes are on, so it opens on the Plans page. Give yourself one from another terminal, or start the server with `PERFECT_SUIT_PLANS=off` to try it without:
+
+```bash
+PERFECT_SUIT_DATA_DIR=/tmp/ps-hosted PERFECT_SUIT_SECRET_FILE=/tmp/ps-secret npm run admin -- grant you@example.com 1m
+```
+
+Over plain HTTP the cookie can't be `Secure`, so this is for trying it only.

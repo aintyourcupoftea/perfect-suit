@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Download, Loader2, Pencil, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DatePart } from '../../shared/common.ts';
 import type { Confirmation, ConfirmationStatus, Experience, ProfileFacts, Skill } from '../../shared/profile.ts';
 import { displayName } from '../../shared/names.ts';
@@ -480,9 +480,23 @@ function Insights({ view }: { view: ProfileView }) {
   );
 }
 
-function Versions({ view, versions }: { view: ProfileView; versions: Array<ProfileView['version']> }) {
+function Versions({
+  view,
+  versions,
+  uploading,
+  setUploading,
+}: {
+  view: ProfileView;
+  versions: Array<ProfileView['version']>;
+  uploading: boolean;
+  setUploading: (open: boolean) => void;
+}) {
   const qc = useQueryClient();
-  const [uploading, setUploading] = useState(false);
+  const uploader = useRef<HTMLDivElement>(null);
+  // Opened from the button at the top of the page, which is far above this section.
+  useEffect(() => {
+    if (uploading) uploader.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [uploading]);
   const [toDelete, setToDelete] = useState<string | null>(null);
   const refresh = (): void => void qc.invalidateQueries();
   const activate = useMutation({ mutationFn: (id: string) => api('POST', `/api/profile/versions/${id}/activate`), onSuccess: refresh });
@@ -543,14 +557,19 @@ function Versions({ view, versions }: { view: ProfileView; versions: Array<Profi
           ))}
         </tbody>
       </table>
-      <div style={{ marginTop: 'var(--s-5)' }}>
+      <div ref={uploader} style={{ marginTop: 'var(--s-5)', scrollMarginTop: 'var(--s-7)' }}>
         {!uploading ? (
           <button className="btn" onClick={() => setUploading(true)}>
             <Upload className="icon-sm" /> Upload a new version
           </button>
         ) : (
           <div className="stack" style={{ maxWidth: 640 }}>
-            <p className="small muted">A changed resume becomes a new version and is analysed once. Your own answers carry over; an identical file is recognised and not re-analysed.</p>
+            <div className="row-between" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+              <p className="small muted" style={{ flex: 1 }}>A changed resume becomes a new version and is analysed once. Your own answers carry over; an identical file is recognised and not re-analysed.</p>
+              <button className="btn btn-quiet btn-sm" onClick={() => setUploading(false)}>
+                Cancel
+              </button>
+            </div>
             <ResumeUpload
               compact
               onStarted={() => {
@@ -571,6 +590,7 @@ function Versions({ view, versions }: { view: ProfileView; versions: Array<Profi
 export function Profile() {
   const qc = useQueryClient();
   const q = useProfile();
+  const [uploading, setUploading] = useState(false);
   const reanalyze = useMutation({
     mutationFn: (versionId: string) => api<{ operation: OperationView }>('POST', `/api/profile/versions/${versionId}/analyze`, { force: true }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.profile }),
@@ -595,11 +615,16 @@ export function Profile() {
         title={facts?.contact.fullName ? displayName(facts.contact.fullName) : 'My professional profile'}
         lead={facts ? facts.contact.headline ?? view.computed?.currentRole?.title : 'Your resume is being read.'}
         actions={
-          facts && (
-            <button className="btn btn-sm btn-quiet" onClick={() => reanalyze.mutate(view.version.id)} disabled={Boolean(view.operation) || reanalyze.isPending} title="Run a fresh analysis of this resume version">
-              <RefreshCw className="icon-sm" /> Re-analyse
+          <>
+            {facts && (
+              <button className="btn btn-sm btn-quiet" onClick={() => reanalyze.mutate(view.version.id)} disabled={Boolean(view.operation) || reanalyze.isPending} title="Run a fresh analysis of this resume version">
+                <RefreshCw className="icon-sm" /> Re-analyse
+              </button>
+            )}
+            <button className="btn btn-sm" onClick={() => setUploading(true)} title="Upload your latest resume as a new version of this profile">
+              <Upload className="icon-sm" /> Upload new resume
             </button>
-          )
+          </>
         }
       />
       {reanalyze.error && <ErrorNotice error={reanalyze.error} />}
@@ -674,7 +699,7 @@ export function Profile() {
           <Insights view={view} />
         </>
       )}
-      <Versions view={view} versions={q.data.versions} />
+      <Versions view={view} versions={q.data.versions} uploading={uploading} setUploading={setUploading} />
     </div>
   );
 }

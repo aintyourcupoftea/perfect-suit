@@ -13,6 +13,12 @@ export interface SecurityOptions {
    * host and origin are accepted, and browsers are told to use HTTPS only.
    */
   publicOrigin?: string;
+  /**
+   * POST routes another server calls (a payment service's webhooks). They
+   * carry no Origin or app header, so the browser checks are skipped for
+   * exactly these paths; each one must check the sender's signature itself.
+   */
+  webhooks?: string[];
 }
 
 export function allowedHosts(port: number): Set<string> {
@@ -53,6 +59,7 @@ export function registerSecurity(app: FastifyInstance, opts: SecurityOptions): v
     }
     origins = allowedOrigins(opts.port, opts.extraOrigins);
   }
+  const webhooks = new Set(opts.webhooks ?? []);
   const hsts = opts.publicOrigin?.startsWith('https://') ?? false;
   const hostMessage = opts.publicOrigin ? 'This server only answers requests addressed to its own name.' : 'This server only answers requests addressed to 127.0.0.1 or localhost.';
 
@@ -65,6 +72,8 @@ export function registerSecurity(app: FastifyInstance, opts: SecurityOptions): v
     }
     const isApi = req.url.startsWith('/api/');
     if (!isApi) return;
+    // Signed by the server that sends it, and checked by its route.
+    if (req.method === 'POST' && webhooks.has(req.url.split('?')[0] ?? '')) return;
     const site = req.headers['sec-fetch-site'];
     if (site === 'cross-site' || site === 'same-site') {
       return reject(reply, 403, 'CROSS_SITE', 'Cross-site requests are not allowed.');

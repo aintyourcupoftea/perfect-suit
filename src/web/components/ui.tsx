@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, errorText, type OperationView } from '../lib/api.ts';
+import { Link } from 'react-router';
+import { api, ApiError, errorText, type OperationView } from '../lib/api.ts';
 import { fmtDuration } from '../lib/format.ts';
 import { serviceName } from '../lib/ai-names.ts';
 import { qk, useElapsed, useStatus } from '../lib/hooks.ts';
@@ -45,6 +46,24 @@ export function Notice({
 
 export function ErrorNotice({ error, actions }: { error: unknown; actions?: ReactNode }) {
   const { title, action } = errorText(error);
+  // Not a failure: the work needs a pass, and the way on is the Plans page.
+  if (error instanceof ApiError && error.code === 'PASS_REQUIRED') {
+    return (
+      <Notice
+        tone="warn"
+        title={title}
+        actions={
+          actions ?? (
+            <Link to="/plans" className="btn btn-sm">
+              See plans
+            </Link>
+          )
+        }
+      >
+        {action}
+      </Notice>
+    );
+  }
   return (
     <Notice tone="error" title={title} actions={actions}>
       {action}

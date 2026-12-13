@@ -1,6 +1,5 @@
 import {
   METHODOLOGY_VERSION,
-  type Band,
   type ClarificationPrompt,
   type Confidence,
   type Decision,
@@ -9,6 +8,7 @@ import {
   type RequirementScore,
   type Shortfall,
 } from '../../shared/gap.ts';
+import { bandFor } from '../../shared/band.ts';
 import type { NormalizedRequirement, RequirementAssessment } from '../../shared/job.ts';
 import type { Confirmation } from '../../shared/profile.ts';
 import { conceptParts, mentions, normalizeConceptKey, type TermIndex } from '../text/concepts.ts';
@@ -177,13 +177,6 @@ function namedTerm(key: string): boolean {
 
 /** When the model assessed one requirement twice, keep the more cautious reading. */
 const CAUTION: Record<RequirementAssessment['status'], number> = { contradicted: 4, unknown: 3, partial: 2, inferred: 1, demonstrated: 0 };
-
-function bandFor(score: number, threshold: number): Band {
-  if (score > threshold) return 'outside';
-  if (score > threshold - Math.max(1, Math.round(threshold * 0.1))) return 'at_limit';
-  if (score <= threshold / 2) return 'strong';
-  return 'stretch';
-}
 
 function confidenceFor(coverage: number): Confidence {
   if (coverage >= CONFIDENCE_BANDS.high) return 'high';
