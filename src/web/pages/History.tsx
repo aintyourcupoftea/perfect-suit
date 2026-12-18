@@ -102,6 +102,7 @@ export function History() {
                       <div className="req-meta">
                         {a.company ?? ''}
                         {a.edited ? ' · edited' : ''}
+                        {a.kinds.length === 1 ? (a.kinds[0] === 'resume' ? ' · resume only' : ' · cover letter only') : ''}
                       </div>
                     </Link>
                   </td>
@@ -123,7 +124,12 @@ export function History() {
                         <FolderOpen className="icon-sm" />
                       </button>
                     )}
-                    <a className="btn btn-quiet btn-sm" href={`/api/applications/${a.id}/documents/resume/file?format=pdf&revision=latest`} download aria-label={`Download resume PDF for ${a.title ?? 'this role'}`}>
+                    <a
+                      className="btn btn-quiet btn-sm"
+                      href={`/api/applications/${a.id}/documents/${a.kinds[0] ?? 'resume'}/file?format=pdf&revision=latest`}
+                      download
+                      aria-label={`Download ${a.kinds[0] === 'cover_letter' ? 'cover letter' : 'resume'} PDF for ${a.title ?? 'this role'}`}
+                    >
                       <Download className="icon-sm" />
                     </a>
                     <button className="btn btn-quiet btn-sm" onClick={() => setTarget(a)} aria-label={`Delete ${a.title ?? 'this suit'}`}>

@@ -42,6 +42,8 @@ export interface ApplicationSummary {
   threshold: number;
   profileVersionNo: number | null;
   edited: boolean;
+  /** The documents the suit holds: both, or the one it was made as. */
+  kinds: DocumentKind[];
   /** Saved to a suit folder on disk (added by the list route). */
   inFolder?: boolean;
 }
@@ -145,6 +147,7 @@ export class ApplicationService {
       threshold: gap.threshold,
       profileVersionNo: row.profile_version_no,
       edited,
+      kinds: this.kindsOf(row.id),
     };
   }
 

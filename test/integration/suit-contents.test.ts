@@ -86,6 +86,10 @@ describe('tailoring only a resume or only a cover letter', () => {
     expect((await t.get(`/api/applications/${app.id}/documents/resume/file?format=pdf`)).statusCode).toBe(404);
     expect((await t.send('PUT', `/api/applications/${app.id}/documents/resume`, { content: {} })).statusCode).toBe(404);
 
+    // The history list says what each suit holds, so its download button fetches a file that exists.
+    const listed = (await t.get('/api/applications')).json() as Array<{ id: string; kinds: string[] }>;
+    expect(listed.find((a) => a.id === app.id)!.kinds).toEqual(['cover_letter']);
+
     // The panel reads a resume, so a letter on its own is not sent to it.
     const screen = await t.send('POST', `/api/applications/${app.id}/screen`);
     expect(screen.statusCode).toBe(409);
