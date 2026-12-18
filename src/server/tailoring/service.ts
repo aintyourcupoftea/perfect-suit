@@ -3,7 +3,7 @@ import { TEMPLATE_IDS, type AnyDocument } from '../../shared/documents.ts';
 import type { GapResult } from '../../shared/gap.ts';
 import type { JobDetails, NormalizedRequirement } from '../../shared/job.ts';
 import type { ScreeningReport } from '../../shared/screening.ts';
-import { AuditOutputSchema, StrengthenOutputSchema, TailoringOutputSchema, type ValidationCheck, type ValidationReport } from '../../shared/tailoring.ts';
+import { AuditOutputSchema, StrengthenOutputSchema, TailoringOutputSchema, keptKinds, type SuitContents, type ValidationCheck, type ValidationReport } from '../../shared/tailoring.ts';
 import type { AiProvider, CallMeta } from '../ai/types.ts';
 import { verifyExport } from '../documents/export-check.ts';
 import { renderText } from '../documents/format.ts';
@@ -32,6 +32,26 @@ export const GENERATE_STAGES = [
   { key: 'finish', label: 'Final checks, pressing PDF and Word files' },
   { key: 'panel', label: 'Final inspection: a blind read of the finished PDF' },
 ];
+
+/**
+ * The stages a run goes through. The letter is always written from a tailored
+ * resume, so the writing and fact-check run for every kind; the screener's
+ * reads are of the resume, so a letter on its own skips them.
+ */
+export function generateStages(contents: SuitContents): typeof GENERATE_STAGES {
+  if (contents === 'both') return GENERATE_STAGES;
+  if (contents === 'resume') {
+    return GENERATE_STAGES.map((s) => (s.key === 'generate' ? { ...s, label: 'Cutting the cloth: writing your resume' } : s));
+  }
+  return GENERATE_STAGES.filter((s) => s.key !== 'strengthen' && s.key !== 'panel').map((s) =>
+    s.key === 'generate' ? { ...s, label: 'Cutting the cloth: writing your cover letter from a tailored record' } : s,
+  );
+}
+
+/** A problem's location ('resume.experience.0.bullets.1', 'cover.p2', 'cover') belongs to one of the documents. */
+function inKept(location: string, kinds: ReadonlyArray<'resume' | 'cover_letter'>): boolean {
+  return kinds.some((k) => location.startsWith(k === 'resume' ? 'resume' : 'cover'));
+}
 
 export interface TailoringServiceDeps {
   db: Database;
@@ -167,10 +187,13 @@ export class TailoringService {
     return { gap: view.gap, job: view.job, requirements: view.requirements, match: view.match, jobText: view.jobText, jobUrl: view.jobUrl };
   }
 
-  start(fittingId: string): OperationView {
+  start(fittingId: string, contents: SuitContents = 'both'): OperationView {
     this.gate(fittingId);
     const settings = this.d.settings.get();
-    return this.d.operations.start('suit.generate', fittingId, GENERATE_STAGES, async (op) => {
+    const kinds = keptKinds(contents);
+    const wantsResume = kinds.includes('resume');
+    const wantsCover = kinds.includes('cover_letter');
+    return this.d.operations.start('suit.generate', fittingId, generateStages(contents), async (op) => {
       // Re-validate inside the operation: state may have changed while queued.
       const { gap, job, requirements, match, jobText, jobUrl } = this.gate(fittingId);
       const profile = this.d.profiles.snapshot();
@@ -211,10 +234,11 @@ export class TailoringService {
       };
 
       // A blind read of the draft: what can't it see that the person really has? The audit below checks whatever changes.
-      op.stage('strengthen');
+      // It reads the resume, so a cover letter on its own goes straight to the fact-check.
       let firstRead: ScreeningReport['firstRead'] = null;
       let strengthened = false;
-      try {
+      if (wantsResume) try {
+        op.stage('strengthen');
         const text = renderText(draft.resume);
         const first = await readResume(panelDeps, { job, requirements, doc: draft.resume, facts: profile.facts, text });
         calls.push({ task: 'suit.screen', ...first.meta });
@@ -282,23 +306,27 @@ export class TailoringService {
           `Added the posting’s own words to your skills so keyword filters find them: ${named.map((n) => (n.via ? `${n.term} (you have ${n.via})` : n.term)).join(', ')}.`,
         );
       }
-      const { fixes: enforced, stuck } = enforceUntilClean(draft, ctx);
+      const { fixes: enforced, stuck: stuckAll } = enforceUntilClean(draft, ctx);
       const finished = finishDraft(draft);
       // The order a seven-second skim needs: each role and each skills group leads with what the posting asks for most.
       const weight = mustHaveWeight(ctx);
       orderBullets(draft, weight);
       orderSkills(draft, weight);
       // Fit the page budget in every template, so switching template later never spills a page.
-      const fit = fitResume(draft, {
-        templates: TEMPLATE_IDS.map(getTemplate),
-        primary: template,
-        paper,
-        budget,
-        keepEvidenceFor: new Set(evidenced.filter((r) => r.importance !== 'bonus').map((r) => r.id)),
-        soleProof: (d, location) => soleProofsLost(d, ctx, location, null).length > 0,
-      });
-      draft.assemblyNotes.push(...fit.notes);
-      const remaining = findProblems(draft, ctx);
+      const fit = wantsResume
+        ? fitResume(draft, {
+            templates: TEMPLATE_IDS.map(getTemplate),
+            primary: template,
+            paper,
+            budget,
+            keepEvidenceFor: new Set(evidenced.filter((r) => r.importance !== 'bonus').map((r) => r.id)),
+            soleProof: (d, location) => soleProofsLost(d, ctx, location, null).length > 0,
+          })
+        : null;
+      if (fit) draft.assemblyNotes.push(...fit.notes);
+      // Only the documents being made are judged: a problem in the one left out cannot fail the run.
+      const stuck = stuckAll.filter((p) => inKept(p.location, kinds));
+      const remaining = findProblems(draft, ctx).filter((p) => inKept(p.location, kinds));
       const unfixable = [...stuck, ...remaining.filter((p) => p.severity === 'must_fix' && !stuck.some((s) => s.location === p.location && s.kind === p.kind))];
       if (unfixable.length) {
         throw new AppError('VALIDATION_FAILED', 'The documents did not pass validation, so they were not saved.', {
@@ -308,24 +336,28 @@ export class TailoringService {
           retryable: true,
         });
       }
-      const [resumePdf, coverPdf] = await Promise.all([renderPdf(draft.resume, template, paper, { maxPages: fit.target }), renderPdf(draft.cover, template, paper, { maxPages: 1 })]);
-      const [resumeDocx, coverDocx] = await Promise.all([
-        renderDocx(draft.resume, template, paper, { level: resumePdf.level }),
-        renderDocx(draft.cover, template, paper, { level: coverPdf.level }),
+      // Press, re-open and read back only the documents being made.
+      const press = async (doc: AnyDocument, maxPages: number) => {
+        const pdf = await renderPdf(doc, template, paper, { maxPages });
+        const docx = await renderDocx(doc, template, paper, { level: pdf.level });
+        return { doc, pdf, docx, check: await verifyExport(doc, pdf.buffer, docx) };
+      };
+      const [resumeOut, coverOut] = await Promise.all([
+        wantsResume && fit ? press(draft.resume, fit.target) : null,
+        wantsCover ? press(draft.cover, 1) : null,
       ]);
-      const resumeCheck = await verifyExport(draft.resume, resumePdf.buffer, resumeDocx);
-      const coverCheck = await verifyExport(draft.cover, coverPdf.buffer, coverDocx);
       const report = buildReport({
         draft,
-        auditFixes,
-        enforced,
+        contents,
+        auditFixes: auditFixes.filter((f) => inKept(f.location, kinds)),
+        enforced: enforced.filter((f) => inKept(f.location, kinds)),
         remaining,
         auditSummary: audit.data.overall,
         coverage: gen.data.requirementCoverage,
         requirements,
-        exports: { resume: resumeCheck, cover: coverCheck },
+        exports: { resume: resumeOut?.check ?? null, cover: coverOut?.check ?? null },
         fit,
-        unaddressed: unaddressedRequirements(draft, ctx),
+        unaddressed: wantsResume ? unaddressedRequirements(draft, ctx) : [],
         emDashes: finished.emDashes,
       });
       if (!report.passed) {
@@ -338,13 +370,17 @@ export class TailoringService {
       }
 
       // The last word goes to a reader who has seen only the finished file.
-      op.stage('panel');
-      try {
-        const panel = await panelOnPdf(panelDeps, { ...panelFacts, pdf: resumePdf.buffer, doc: draft.resume, facts: profile.facts, now: new Date(), firstRead, strengthened });
-        calls.push({ task: 'suit.screen', ...panel.meta });
-        report.screening = panel.report;
-      } catch (err) {
-        if (op.signal.aborted) throw err;
+      if (resumeOut) {
+        op.stage('panel');
+        try {
+          const panel = await panelOnPdf(panelDeps, { ...panelFacts, pdf: resumeOut.pdf.buffer, doc: draft.resume, facts: profile.facts, now: new Date(), firstRead, strengthened });
+          calls.push({ task: 'suit.screen', ...panel.meta });
+          report.screening = panel.report;
+        } catch (err) {
+          if (op.signal.aborted) throw err;
+          report.screening = null;
+        }
+      } else {
         report.screening = null;
       }
 
@@ -352,12 +388,11 @@ export class TailoringService {
       const created = new Date().toISOString();
       const written: string[] = [];
       try {
-        const files: Array<{ kind: 'resume' | 'cover_letter'; format: 'pdf' | 'docx'; data: Buffer }> = [
-          { kind: 'resume', format: 'pdf', data: resumePdf.buffer },
-          { kind: 'resume', format: 'docx', data: resumeDocx },
-          { kind: 'cover_letter', format: 'pdf', data: coverPdf.buffer },
-          { kind: 'cover_letter', format: 'docx', data: coverDocx },
-        ];
+        const pressed = [resumeOut, coverOut].filter((x) => x !== null);
+        const files: Array<{ kind: 'resume' | 'cover_letter'; format: 'pdf' | 'docx'; data: Buffer }> = pressed.flatMap((p) => [
+          { kind: p.doc.kind, format: 'pdf' as const, data: p.pdf.buffer },
+          { kind: p.doc.kind, format: 'docx' as const, data: p.docx },
+        ]);
         const stored = files.map((f) => {
           const name = newStoredName(f.format);
           writeStoredFile(this.d.documentsDir, name, f.data);
@@ -397,16 +432,17 @@ export class TailoringService {
               paper,
               pageBudget: budget,
               layoutVersion: LAYOUT_VERSION,
-              density: { resume: resumePdf.level, coverLetter: coverPdf.level },
+              density: { resume: resumeOut?.pdf.level ?? null, coverLetter: coverOut?.pdf.level ?? null },
               threshold: gap.threshold,
               methodologyVersion: gap.methodologyVersion,
-              pages: { resume: resumeCheck.pages, coverLetter: coverCheck.pages },
+              pages: { resume: resumeOut?.check.pages ?? null, coverLetter: coverOut?.check.pages ?? null },
+              documents: contents,
               assemblyNotes: draft.assemblyNotes,
             }),
             template.id,
             created,
           );
-          for (const doc of [draft.resume, draft.cover] as AnyDocument[]) {
+          for (const doc of pressed.map((p) => p.doc)) {
             const docId = randomUUID();
             this.d.db.run(
               `INSERT INTO documents (id, application_id, kind, revision_no, origin, content, provenance, created_at) VALUES (?, ?, ?, 1, 'generated', ?, ?, ?)`,
@@ -448,16 +484,23 @@ function status(fixed: boolean, warn = false, fail = false): ValidationCheck['st
   return 'pass';
 }
 
+/** Checks about the resume's own content: not shown for a cover letter made on its own. */
+const RESUME_CHECKS = new Set(['history', 'skills', 'keywords', 'job_keywords', 'in_use', 'coverage']);
+
+type ExportCheck = { ok: boolean; problems: string[]; pages: number };
+
 function buildReport(input: {
   draft: Draft;
+  contents: SuitContents;
   auditFixes: FixRecord[];
   enforced: FixRecord[];
   remaining: ReturnType<typeof findProblems>;
   auditSummary: string;
   coverage: Array<{ requirementId: string; addressedIn: string; note: string }>;
   requirements: NormalizedRequirement[];
-  exports: { resume: { ok: boolean; problems: string[]; pages: number }; cover: { ok: boolean; problems: string[]; pages: number } };
-  fit: FitOutcome;
+  exports: { resume: ExportCheck | null; cover: ExportCheck | null };
+  /** Missing when no resume was made. */
+  fit: FitOutcome | null;
   unaddressed: EvidencedRequirement[];
   emDashes: number;
 }): ValidationReport {
@@ -467,10 +510,13 @@ function buildReport(input: {
   const describe = (fixes: FixRecord[], clean: string): string =>
     fixes.length ? `${fixes.length} item${fixes.length > 1 ? 's' : ''} corrected: ${fixes.slice(0, 3).map((f) => f.problem).join('; ')}` : clean;
   const historyFallback = input.draft.assemblyNotes.some((n) => n.startsWith('No tailored bullets'));
-  const exportProblems = [...input.exports.resume.problems, ...input.exports.cover.problems];
-  const { fit } = input;
+  const { fit, contents } = input;
+  const resumeExport = input.exports.resume;
+  const coverExport = input.exports.cover;
+  const exportProblems = [...(resumeExport?.problems ?? []), ...(coverExport?.problems ?? [])];
   const pageWord = (n: number): string => (n === 1 ? 'one page' : n === 2 ? 'two pages' : `${n} pages`);
-  const overBudget = input.exports.resume.pages > fit.budget || input.exports.cover.pages > 1;
+  const overBudget = (resumeExport !== null && fit !== null && resumeExport.pages > fit.budget) || (coverExport !== null && coverExport.pages > 1);
+  const pagesLine = [resumeExport ? `Resume: ${pageWord(resumeExport.pages)}.` : null, coverExport ? `Cover letter: ${pageWord(coverExport.pages)}.` : null].filter(Boolean).join(' ');
   const style = left('weak_opener', 'first_person', 'duplicate', 'self_undermining', 'no_call_to_action', 'i_heavy');
   const missing = left('missing_keyword');
   const listedOnly = left('listed_only');
@@ -547,22 +593,31 @@ function buildReport(input: {
     {
       id: 'layout',
       label: 'Fits the page cleanly',
-      status: status(fit.removed.length > 0 || fit.headline !== null, overBudget),
+      status: status(fit !== null && (fit.removed.length > 0 || fit.headline !== null), overBudget),
       detail: [
-        `Resume: ${pageWord(input.exports.resume.pages)}. Cover letter: ${pageWord(input.exports.cover.pages)}.`,
-        input.exports.resume.pages > 1
-          ? 'No bullet is split across the page break and headings stay with what follows. In the PDF, page one runs to the bottom margin and a role that carries onto page two is labelled as continued.'
-          : 'No bullet is split and every heading stays with what follows.',
-        ...fit.notes,
+        pagesLine,
+        !resumeExport
+          ? 'The letter fits on one page.'
+          : resumeExport.pages > 1
+            ? 'No bullet is split across the page break and headings stay with what follows. In the PDF, page one runs to the bottom margin and a role that carries onto page two is labelled as continued.'
+            : 'No bullet is split and every heading stays with what follows.',
+        ...(fit?.notes ?? []),
       ].join(' '),
     },
     {
       id: 'bullets',
-      label: 'Strong, distinct bullets and a confident letter',
+      label: contents === 'resume' ? 'Strong, distinct bullets' : contents === 'cover_letter' ? 'A confident letter' : 'Strong, distinct bullets and a confident letter',
       status: status(has('weak_bullet').length > 0, style.length > 0 || left('length').some((p) => p.location !== 'cover')),
       detail: style.length
         ? style.slice(0, 4).map((p) => p.message).join(' ')
-        : describe(has('weak_bullet'), 'Each bullet leads with what you did and what came of it; the letter argues for you.'),
+        : describe(
+            has('weak_bullet'),
+            contents === 'resume'
+              ? 'Each bullet leads with what you did and what came of it.'
+              : contents === 'cover_letter'
+                ? 'The letter argues for you.'
+                : 'Each bullet leads with what you did and what came of it; the letter argues for you.',
+          ),
     },
     {
       id: 'job_keywords',
@@ -620,12 +675,14 @@ function buildReport(input: {
       id: 'export',
       label: 'PDF and Word files verified',
       status: status(false, false, exportProblems.length > 0),
-      detail: exportProblems.length ? exportProblems.join(' ') : 'Both files were re-opened and their text read back successfully.',
+      detail: exportProblems.length ? exportProblems.join(' ') : 'The PDF and Word files were re-opened and their text read back successfully.',
     },
   ];
+  // A run that made one document is judged on that document alone.
+  const shown = checks.filter((c) => !(contents !== 'both' && c.id === 'consistency') && !(contents === 'cover_letter' && RESUME_CHECKS.has(c.id)));
   return {
-    passed: !checks.some((c) => c.status === 'fail'),
-    checks,
+    passed: !shown.some((c) => c.status === 'fail'),
+    checks: shown,
     fixesApplied: all.map((f) => ({ location: f.location, kind: f.kind, problem: f.problem, action: f.action })),
     warnings: input.draft.assemblyNotes,
     auditSummary: input.auditSummary,

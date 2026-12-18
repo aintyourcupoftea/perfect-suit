@@ -153,3 +153,13 @@ export interface ValidationReport {
   /** The blind panel's read of the finished file. Missing on suits made before the panel, or if it could not run. */
   screening?: ScreeningReport | null;
 }
+
+/** What one run of tailoring makes: the full suit, or just one of its two documents. */
+export const SUIT_CONTENTS = ['both', 'resume', 'cover_letter'] as const;
+export const SuitContentsSchema = z.enum(SUIT_CONTENTS);
+export type SuitContents = z.infer<typeof SuitContentsSchema>;
+
+/** The document kinds a run of this kind keeps. */
+export function keptKinds(contents: SuitContents): Array<'resume' | 'cover_letter'> {
+  return contents === 'both' ? ['resume', 'cover_letter'] : [contents];
+}

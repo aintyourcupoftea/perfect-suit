@@ -55,7 +55,8 @@ export interface ApplicationView extends ApplicationSummary {
   validation: ValidationReport;
   generation: Record<string, unknown>;
   template: TemplateId;
-  documents: Record<DocumentKind, { current: DocumentRevision; original: DocumentRevision; revisionCount: number }>;
+  /** A suit made as one document has only that one. */
+  documents: Partial<Record<DocumentKind, { current: DocumentRevision; original: DocumentRevision; revisionCount: number }>>;
   /** A panel run in progress for this suit, added by the route. */
   screeningOperation?: OperationView | null;
   /** Where the suit was saved on disk, added by the route. */
@@ -95,6 +96,8 @@ interface DocRow {
 /** Files pressed by this layout engine (or later) are served as stored; older ones are re-pressed with the same content. */
 /** Files from suits made before this version are rendered again on download (3: no em dashes; 4: section headings parsers can read; 5: the signature right below the closing). */
 export const LAYOUT_VERSION = 5;
+
+const DOCUMENT_KINDS = ['resume', 'cover_letter'] as const satisfies readonly DocumentKind[];
 
 interface GenerationMeta {
   paper?: PaperSize;
@@ -152,11 +155,11 @@ export class ApplicationService {
   get(id: string): ApplicationView {
     const row = this.row(id);
     const docs = {} as ApplicationView['documents'];
-    for (const kind of ['resume', 'cover_letter'] as const) {
+    for (const kind of DOCUMENT_KINDS) {
       const rows = this.docRows(id, kind);
-      if (!rows.length) throw new AppError('CORRUPT', 'This application is missing its documents.', { status: 500 });
-      docs[kind] = { current: this.toRevision(rows[rows.length - 1]!), original: this.toRevision(rows[0]!), revisionCount: rows.length };
+      if (rows.length) docs[kind] = { current: this.toRevision(rows[rows.length - 1]!), original: this.toRevision(rows[0]!), revisionCount: rows.length };
     }
+    if (!Object.keys(docs).length) throw new AppError('CORRUPT', 'This application is missing its documents.', { status: 500 });
     const profile = fromJson<{ facts: ProfileFacts; confirmations: Confirmation[]; computed: ProfileComputed }>(row.profile_snapshot);
     return {
       ...this.summaryOf(row),
@@ -179,9 +182,16 @@ export class ApplicationService {
     };
   }
 
+  /** The document kinds this suit holds, in reading order. */
+  kindsOf(id: string): DocumentKind[] {
+    const have = new Set(this.d.db.all<{ kind: string }>('SELECT DISTINCT kind FROM documents WHERE application_id = ?', id).map((r) => r.kind));
+    return DOCUMENT_KINDS.filter((k) => have.has(k));
+  }
+
   /** Save an edit as a new revision. The generated original is never modified. */
   saveDocument(id: string, kind: DocumentKind, content: unknown): DocumentRevision {
     this.row(id);
+    if (!this.docRows(id, kind).length) throw notFound('That document');
     const parsed = kind === 'resume' ? ResumeDocumentSchema.safeParse(content) : CoverLetterDocumentSchema.safeParse(content);
     if (!parsed.success) {
       throw new AppError('INVALID_DOCUMENT', 'The edited document is not valid.', {

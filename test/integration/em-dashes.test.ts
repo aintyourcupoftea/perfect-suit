@@ -62,13 +62,13 @@ describe('no em dashes in any suit', () => {
 
   it('saves both documents without one, says so in the checks, and keeps the meaning readable', () => {
     expect(JSON.stringify(app.documents)).not.toMatch(EM);
-    expect(app.documents.resume.current.content.kind === 'resume' && app.documents.resume.current.content.header.headline).toBe('Senior Backend Engineer | Go, Kafka');
+    expect(app.documents.resume!.current.content.kind === 'resume' && app.documents.resume!.current.content.header.headline).toBe('Senior Backend Engineer | Go, Kafka');
     const check = app.validation.checks.find((c) => c.id === 'dashes')!;
     expect(check.status).toBe('fixed');
     expect(check.detail).toMatch(/replaced/);
     expect(app.validation.passed).toBe(true);
     // Date ranges keep their en dash.
-    expect(JSON.stringify(app.documents.resume.current.content)).toMatch(/\d{4} – (?:Present|\w{3} \d{4})/);
+    expect(JSON.stringify(app.documents.resume!.current.content)).toMatch(/\d{4} – (?:Present|\w{3} \d{4})/);
   });
 
   it('writes PDF, Word and text files without one, for the resume and the letter', async () => {
@@ -93,7 +93,7 @@ describe('no em dashes in any suit', () => {
     expect(text).toContain('from an older version');
     expect(text).not.toMatch(EM);
 
-    const edited = structuredClone(app.documents.resume.current.content);
+    const edited = structuredClone(app.documents.resume!.current.content);
     if (edited.kind !== 'resume') throw new Error('kind');
     edited.header.headline = 'Backend Engineer — my own wording';
     const saved = (await t.send('PUT', `/api/applications/${app.id}/documents/resume`, { content: edited })).json() as { content: { header: { headline: string } } };

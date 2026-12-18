@@ -154,7 +154,7 @@ export function ScreeningTab({ app }: { app: ApplicationView }) {
       </div>
     );
   }
-  const stale = report.documentRevision !== app.documents.resume.current.revisionNo;
+  const stale = report.documentRevision !== app.documents.resume?.current.revisionNo;
   const denser = report.numbers.bullets > 0 ? `${report.numbers.withNumbers} of ${report.numbers.bullets}` : '0';
   return (
     <div className="stack-lg">

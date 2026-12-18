@@ -80,7 +80,7 @@ describe('saving suits to a folder of their own', () => {
 
   it('says when the suit was edited after it was saved', async () => {
     const app = (await t.get(`/api/applications/${first}`)).json() as ApplicationView;
-    const edited = { ...app.documents.resume.current.content, header: { ...app.documents.resume.current.content.header, headline: 'Backend engineer, edited' } };
+    const edited = { ...app.documents.resume!.current.content, header: { ...app.documents.resume!.current.content.header, headline: 'Backend engineer, edited' } };
     expect((await t.send('PUT', `/api/applications/${first}/documents/resume`, { content: edited })).statusCode).toBe(200);
     expect(((await t.get(`/api/applications/${first}`)).json() as ApplicationView).saved!.editedSince).toBe(true);
     await t.send('POST', `/api/applications/${first}/folder`, {});

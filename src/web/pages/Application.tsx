@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { AnyDocument, DocumentKind, TemplateId } from '../../shared/documents.ts';
 import { VERDICT_LABEL, type Verdict } from '../../shared/screening.ts';
+import type { SuitContents } from '../../shared/tailoring.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { DocumentEditor } from '../components/DocumentEditor.tsx';
 import { DocumentSheet } from '../components/DocumentSheet.tsx';
@@ -21,6 +22,19 @@ const PANEL_TAG: Record<Verdict, string> = { elite: 'tag-sage', strong: 'tag-sag
 
 // pdf.js is large; load it only when a document is on screen.
 const PdfPages = lazy(() => import('../components/PdfPages.tsx').then((m) => ({ default: m.PdfPages })));
+
+const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The documents this suit holds: both, or the one it was made as. */
+function suitKinds(app: ApplicationView): DocumentKind[] {
+  return (['resume', 'cover_letter'] as const).filter((k) => app.documents[k]);
+}
+
+/** “the resume and cover letter”, “the resume” or “the cover letter”. */
+function suitWords(app: ApplicationView): string {
+  const kinds = suitKinds(app);
+  return kinds.length === 2 ? 'the resume and cover letter' : kinds[0] === 'resume' ? 'the resume' : 'the cover letter';
+}
 
 function fileHref(id: string, kind: DocumentKind, format: 'pdf' | 'docx' | 'txt', revision: 'original' | 'latest', template: TemplateId): string {
   return `/api/applications/${id}/documents/${kind}/file?format=${format}&revision=${revision}&template=${template}`;
@@ -77,13 +91,15 @@ function SaveSuit({ app, template }: { app: ApplicationView; template: TemplateI
                   ? 'Another suit for this job was saved here since, so the files there are that suit’s. Save again to put this one’s back.'
                   : saved.editedSince
                     ? `Edited since you saved it on ${fmtDateTime(saved.savedAt)}. Save again to update the files.`
-                    : `${fmtDateTime(saved.savedAt)} · the resume, cover letter and job posting.`}
+                    : `${fmtDateTime(saved.savedAt)} · ${suitWords(app)} and the job posting.`}
             </div>
           </>
         ) : (
           <>
             <div className="small">Keep this suit in a folder of its own, ready to attach.</div>
-            <div className="xs faint">The resume and cover letter as PDFs, with your latest edits in the {style} style, plus the job posting. Saving again replaces them: no duplicate copies.</div>
+            <div className="xs faint">
+              {capitalize(suitWords(app))} as {suitKinds(app).length === 2 ? 'PDFs' : 'a PDF'}, with your latest edits in the {style} style, plus the job posting. Saving again replaces them: no duplicate copies.
+            </div>
           </>
         )}
       </div>
@@ -112,7 +128,7 @@ function SaveSuit({ app, template }: { app: ApplicationView; template: TemplateI
         onConfirm={() => save.mutate(true)}
       >
         <p>
-          You tailored this job again{newer ? ` on ${fmtDateTime(newer.tailoredAt)}` : ''}, and that newer suit is already saved in this folder. Saving this one puts its resume and cover letter there instead.
+          You tailored this job again{newer ? ` on ${fmtDateTime(newer.tailoredAt)}` : ''}, and that newer suit is already saved in this folder. Saving this one puts {suitWords(app).replace(/^the /, 'its ')} there instead.
         </p>
         <p className="small">Both suits stay in your history, and you can save the newer one again at any time.</p>
       </ConfirmDialog>
@@ -122,7 +138,8 @@ function SaveSuit({ app, template }: { app: ApplicationView; template: TemplateI
 
 function DocumentPane({ app, kind, paper, template, onTemplate }: { app: ApplicationView; kind: DocumentKind; paper: 'letter' | 'a4'; template: TemplateId; onTemplate: (t: TemplateId) => void }) {
   const qc = useQueryClient();
-  const docs = app.documents[kind];
+  // Only shown for a document the suit holds.
+  const docs = app.documents[kind]!;
   const setTemplate = onTemplate;
   const [which, setWhich] = useState<'latest' | 'original'>('latest');
   const [editing, setEditing] = useState(false);
@@ -418,7 +435,7 @@ function Application({ id }: { id: string }) {
   const qc = useQueryClient();
   const q = useApplication(id);
   const all = useApplications();
-  const [tab, setTab] = useState<Tab>('resume');
+  const [chosenTab, setTab] = useState<Tab | null>(null);
   // One style for the whole suit: the resume and cover letter match, and Save uses it.
   const [chosenTemplate, setTemplate] = useState<TemplateId | null>(null);
   const [confirm, setConfirm] = useState<'delete' | 'regenerate' | null>(null);
@@ -430,7 +447,9 @@ function Application({ id }: { id: string }) {
     },
   });
   const regenerate = useMutation({
-    mutationFn: (fittingId: string) => api<{ operation: OperationView }>('POST', `/api/fittings/${fittingId}/generate`),
+    // Tailoring again makes the same kind of suit: both documents, or the one this was made as.
+    mutationFn: (fittingId: string) =>
+      api<{ operation: OperationView }>('POST', `/api/fittings/${fittingId}/generate`, { contents: (q.data?.generation.documents as SuitContents | undefined) ?? 'both' }),
     onSuccess: (_r, fittingId) => {
       // The job's page must show the run that just started, not what it showed a moment ago.
       void qc.invalidateQueries({ queryKey: qk.fitting(fittingId) });
@@ -443,6 +462,18 @@ function Application({ id }: { id: string }) {
   const index = all.data ? all.data.length - all.data.findIndex((a) => a.id === app.id) : null;
   const paper = (app.generation.paper as 'letter' | 'a4' | undefined) ?? 'letter';
   const template = chosenTemplate ?? app.template;
+  const kinds = suitKinds(app);
+  const hasResume = kinds.includes('resume');
+  const tabs = (
+    [
+      ['resume', 'Resume'],
+      ['cover_letter', 'Cover letter'],
+      ['screening', 'Screening'],
+      ['fit', 'Fit & growth plan'],
+      ['checks', `Checks${app.validation.fixesApplied.length ? ` · ${app.validation.fixesApplied.length} fixed` : ''}`],
+    ] as const
+  ).filter(([key]) => (key === 'resume' || key === 'cover_letter' ? kinds.includes(key) : key !== 'screening' || hasResume));
+  const tab: Tab = chosenTab && tabs.some(([key]) => key === chosenTab) ? chosenTab : (kinds[0] ?? 'fit');
   return (
     <div className="page">
       <header className="page-head">
@@ -457,6 +488,7 @@ function Application({ id }: { id: string }) {
           <div className="row">
             <span className={`tag ${app.validation.passed ? 'tag-sage' : 'tag-red'}`}>{app.validation.passed ? 'Fact-checked' : 'Check warnings'}</span>
             {app.validation.screening && <span className={`tag ${PANEL_TAG[app.validation.screening.verdict]}`}>Panel: {VERDICT_LABEL[app.validation.screening.verdict]}</span>}
+            {kinds.length === 1 && <span className="tag">{hasResume ? 'Resume only' : 'Cover letter only'}</span>}
             <span className="tag tnum">Gap {app.score}%</span>
             <span className="tag">Profile v{app.profile.versionNo}, rev {app.profile.revisionNo}</span>
           </div>
@@ -465,21 +497,14 @@ function Application({ id }: { id: string }) {
       {params.get('new') && (
         <div style={{ marginBottom: 'var(--s-5)' }}>
           <Notice tone="ok" title="Your suit is ready and saved to history.">
-            Read it through once, make it sound like you, then {hosted ? 'download it' : 'save it to its folder'}. Every claim was checked against your profile. The Screening tab shows what a blind reader made of the finished file.
+            Read it through once, make it sound like you, then {hosted ? 'download it' : 'save it to its folder'}. Every claim was checked against your profile.
+            {hasResume ? ' The Screening tab shows what a blind reader made of the finished file.' : ''}
           </Notice>
         </div>
       )}
       {!hosted && <SaveSuit app={app} template={template} />}
       <div className="tabs" role="tablist">
-        {(
-          [
-            ['resume', 'Resume'],
-            ['cover_letter', 'Cover letter'],
-            ['screening', 'Screening'],
-            ['fit', 'Fit & growth plan'],
-            ['checks', `Checks${app.validation.fixesApplied.length ? ` · ${app.validation.fixesApplied.length} fixed` : ''}`],
-          ] as const
-        ).map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
             {label}
           </button>
@@ -515,7 +540,7 @@ function Application({ id }: { id: string }) {
         </div>
       </section>
       <ConfirmDialog open={confirm === 'delete'} title="Delete this suit?" confirmLabel="Delete" busy={remove.isPending} onClose={() => setConfirm(null)} onConfirm={() => remove.mutate()}>
-        <p>The resume, cover letter, their stored files, and the job analysis behind them are permanently removed from Perfect Suit.{app.saved ? ' The copies you saved to its folder are yours and stay where they are.' : ''}</p>
+        <p>{capitalize(suitWords(app))}, {kinds.length === 2 ? 'their' : 'its'} stored files, and the job analysis behind them are permanently removed from Perfect Suit.{app.saved ? ' The copies you saved to its folder are yours and stay where they are.' : ''}</p>
         <p className="small">{retentionNote(statusQuery.data?.ai, hosted)}</p>
       </ConfirmDialog>
       <ConfirmDialog

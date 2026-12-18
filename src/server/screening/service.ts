@@ -14,6 +14,12 @@ export interface ScreeningServiceDeps {
   applications: ApplicationService;
 }
 
+const NO_RESUME = (): AppError =>
+  new AppError('NO_RESUME', 'This suit is a cover letter on its own, so there is no resume for the panel to read.', {
+    status: 409,
+    action: 'Tailor the job again with the resume included to have it screened.',
+  });
+
 const STAGES = [{ key: 'panel', label: 'A blind read of the resume’s PDF' }];
 
 /** Run the panel on a suit that already exists: one made before the panel, or one the person has since edited. */
@@ -24,11 +30,12 @@ export class ScreeningService {
   }
 
   start(applicationId: string): OperationView {
-    this.d.applications.get(applicationId);
+    if (!this.d.applications.get(applicationId).documents.resume) throw NO_RESUME();
     return this.d.operations.start('suit.screen', applicationId, STAGES, async (op) => {
       op.stage('panel');
       const app = this.d.applications.get(applicationId);
-      const current = app.documents.resume.current;
+      const current = app.documents.resume?.current;
+      if (!current) throw NO_RESUME();
       if (current.content.kind !== 'resume') throw new AppError('CORRUPT', 'This suit’s resume could not be read.', { status: 500 });
       const file = await this.d.applications.file(applicationId, 'resume', 'pdf', 'latest');
       const now = new Date();

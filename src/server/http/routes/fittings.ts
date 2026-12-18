@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ClarificationSubmitSchema } from '../../../shared/gap.ts';
+import { SuitContentsSchema } from '../../../shared/tailoring.ts';
 
 import { CreateFittingSchema, UpdateFittingSchema } from '../../jobs/fittings.ts';
 import { retrieveJob } from '../../jobs/retrieval/service.ts';
@@ -60,7 +61,8 @@ export function registerFittingRoutes(app: FastifyInstance): void {
   app.post('/api/fittings/:id/generate', async (req) => {
     requirePrivacy(req.ctx);
     const { id } = parseInput(IdParam, req.params);
-    return { operation: req.ctx.tailoring.start(id) };
+    const body = parseInput(z.object({ contents: SuitContentsSchema.default('both') }).strict(), req.body ?? {});
+    return { operation: req.ctx.tailoring.start(id, body.contents) };
   });
 
   app.delete('/api/fittings/:id', async (req) => {

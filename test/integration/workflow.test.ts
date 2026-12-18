@@ -184,14 +184,14 @@ describe('end-to-end workflow over the HTTP API (scripted Claude, everything els
 
   it('keeps generated originals untouched and stores edits as new revisions', async () => {
     const before = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
-    const edited = structuredClone(before.documents.resume.current.content);
+    const edited = structuredClone(before.documents.resume!.current.content);
     if (edited.kind !== 'resume') throw new Error('kind');
     edited.header.headline = 'Backend Engineer — my own wording';
     const put = await t.send('PUT', `/api/applications/${appId}/documents/resume`, { content: edited });
     expect(put.json().revisionNo).toBe(2);
     const after = (await t.get(`/api/applications/${appId}`)).json() as ApplicationView;
-    expect(after.documents.resume.revisionCount).toBe(2);
-    expect(after.documents.resume.original.content).toEqual(before.documents.resume.original.content);
+    expect(after.documents.resume!.revisionCount).toBe(2);
+    expect(after.documents.resume!.original.content).toEqual(before.documents.resume!.original.content);
     const original = await t.get(`/api/applications/${appId}/documents/resume/file?format=txt&revision=original`);
     const latest = await t.get(`/api/applications/${appId}/documents/resume/file?format=txt&revision=latest`);
     expect(original.body).not.toContain('my own wording');

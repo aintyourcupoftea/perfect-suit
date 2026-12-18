@@ -37,7 +37,7 @@ Measurement before tailoring. A deterministic, explainable gap score (importance
 - Resume analysis runs once per resume version; edits and answers create profile revisions; every application keeps the exact profile version it used.
 - Requirement evidence states: demonstrated, partial, inferred, unknown, contradicted, and user-confirmed / limited / denied. Unknown is never treated as missing.
 - The gap threshold is configurable (default 30%, inclusive). Mandatory prerequisites can block a role on their own.
-- Terminology: a "suit" is a tailored application package (resume + cover letter); a "fitting" is the analysis of one job; "out of stock" means outside the threshold.
+- Terminology: a "suit" is a tailored application package (resume + cover letter, or either one alone when the person chooses); a "fitting" is the analysis of one job; "out of stock" means outside the threshold.
 - Generated documents stay ATS-friendly: single column, real selectable text, real bullets, nothing hidden. Resumes run one to three pages, as the evidence needs.
 - A blind panel reads each finished PDF the way big-company screeners do, must-haves first (docs/SCREENING.md). It only ever credits what is true and on the page, and it never promises an outcome.
 - Hosted multi-user version (`PERFECT_SUIT_MODE=hosted`, docs/HOSTING.md): accounts, the operator's API key, and paid passes of 14 days, 1 month or 3 months. One payment each, no free trial, nothing renews on its own. When a pass ends, the person's work stays readable and downloadable; only new AI work stops.

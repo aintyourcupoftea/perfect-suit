@@ -267,7 +267,7 @@ export class SuitFolders {
 
     const dir = this.abs(folder);
     const files: Array<{ name: string; data: Buffer | string }> = [];
-    for (const kind of ['resume', 'cover_letter'] as const satisfies DocumentKind[]) {
+    for (const kind of this.d.applications.kindsOf(id)) {
       const f = await this.d.applications.file(id, kind, 'pdf', 'latest', opts.template);
       files.push({ name: f.filename, data: f.data });
     }

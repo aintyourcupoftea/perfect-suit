@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { ClarificationAnswer, ClarificationPrompt, GapResult, RequirementScore } from '../../shared/gap.ts';
 import type { Importance, RequirementCategory } from '../../shared/job.ts';
+import type { SuitContents } from '../../shared/tailoring.ts';
 import { EvidenceMark, GapRing, MeasureStrip } from '../components/marks.tsx';
 import { MustHaves } from '../components/MustHaves.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, OperationProgress } from '../components/ui.tsx';
@@ -63,7 +64,27 @@ function GapFigure({ gap }: { gap: GapResult }) {
   );
 }
 
-function DecisionPanel({ f, gap, onGenerate, generating }: { f: FittingView; gap: GapResult; onGenerate: () => void; generating: boolean }) {
+/** What Tailor My Suit makes: the label on its choice, and what the run does. */
+const CONTENTS: Array<{ id: SuitContents; label: string; does: string }> = [
+  {
+    id: 'both',
+    label: 'Resume + cover letter',
+    does: 'Writes a tailored resume and cover letter, has a blind reader check what the file proves, closes what it can’t see, then fact-checks every claim against your profile. About four minutes.',
+  },
+  {
+    id: 'resume',
+    label: 'Resume only',
+    does: 'Writes a tailored resume, has a blind reader check what the file proves, closes what it can’t see, then fact-checks every claim against your profile. About four minutes.',
+  },
+  {
+    id: 'cover_letter',
+    label: 'Cover letter only',
+    does: 'Writes a cover letter from a tailored reading of your record, then fact-checks every claim against your profile. Quicker than a full suit: the blind reader’s checks are of a resume, so they’re skipped.',
+  },
+];
+
+function DecisionPanel({ f, gap, onGenerate, generating }: { f: FittingView; gap: GapResult; onGenerate: (contents: SuitContents) => void; generating: boolean }) {
+  const [contents, setContents] = useState<SuitContents>('both');
   const blocked = gap.decision === 'out_of_stock' || gap.decision === 'blocked_prerequisite';
   if (blocked) {
     return (
@@ -118,14 +139,21 @@ function DecisionPanel({ f, gap, onGenerate, generating }: { f: FittingView; gap
           Optional: {gap.clarifications.length === 1 ? 'one question' : `${gap.clarifications.length} questions`} below could sharpen the measurement and your documents.
         </p>
       )}
+      <div className="seg" role="group" aria-label="What to make" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
+        {CONTENTS.map((c) => (
+          <button key={c.id} aria-pressed={contents === c.id} onClick={() => setContents(c.id)} disabled={generating}>
+            {c.label}
+          </button>
+        ))}
+      </div>
       <div className="row">
-        <button className="btn btn-primary btn-lg" onClick={onGenerate} disabled={disabled}>
+        <button className="btn btn-primary btn-lg" onClick={() => onGenerate(contents)} disabled={disabled}>
           {generating ? <Loader2 className="icon spin" /> : null}
           Tailor My Suit
           {!generating && <ArrowRight className="icon" />}
         </button>
       </div>
-      <p className="xs faint">Writes a tailored resume and cover letter, has a blind reader check what the file proves, closes what it can’t see, then fact-checks every claim against your profile. About four minutes.</p>
+      <p className="xs faint">{CONTENTS.find((c) => c.id === contents)!.does}</p>
     </div>
   );
 }
@@ -628,7 +656,7 @@ function Fitting({ id }: { id: string }) {
   const watched = useRef<string | null>(null);
 
   const generate = useMutation({
-    mutationFn: () => api<{ operation: OperationView }>('POST', `/api/fittings/${id}/generate`),
+    mutationFn: (contents: SuitContents) => api<{ operation: OperationView }>('POST', `/api/fittings/${id}/generate`, { contents }),
     onSuccess: ({ operation }) => {
       // Known at once, so progress shows without waiting for the first check, and is still there if you leave and come straight back.
       qc.setQueryData(qk.operation(operation.id), operation);
@@ -767,7 +795,7 @@ function Fitting({ id }: { id: string }) {
                   )}
                   {generate.error && <ErrorNotice error={generate.error} />}
                   {rematch.error && <ErrorNotice error={rematch.error} />}
-                  <DecisionPanel f={f} gap={gap} generating={generate.isPending} onGenerate={() => generate.mutate()} />
+                  <DecisionPanel f={f} gap={gap} generating={generate.isPending} onGenerate={(contents) => generate.mutate(contents)} />
                 </div>
               )}
             </div>
