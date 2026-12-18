@@ -20,6 +20,8 @@ export default defineConfig({
     fs: { allow: [resolve(import.meta.dirname)] },
     proxy: {
       '/api': { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true },
+      // Sign in with Google, GitHub or LinkedIn (hosted mode) leaves and comes back through these.
+      '/auth': { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true },
     },
   },
 });

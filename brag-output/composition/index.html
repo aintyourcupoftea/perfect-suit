@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>The Perfect Suit</title>
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script src="assets/audio-data.js"></script>
+    <style>
+      @font-face {
+        font-family: "Schibsted Grotesk";
+        src: url("assets/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+        font-weight: 400 900;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Source Serif 4";
+        src: url("assets/fonts/SourceSerif4_400Regular.ttf") format("truetype");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "Source Serif 4";
+        src: url("assets/fonts/SourceSerif4_600SemiBold.ttf") format("truetype");
+        font-weight: 600;
+      }
+      @font-face {
+        font-family: "Source Serif 4";
+        src: url("assets/fonts/SourceSerif4_700Bold.ttf") format("truetype");
+        font-weight: 700;
+      }
+      @font-face {
+        font-family: "Source Serif 4";
+        src: url("assets/fonts/SourceSerif4_400Regular_Italic.ttf") format("truetype");
+        font-weight: 400;
+        font-style: italic;
+      }
+
+      :root {
+        --bg: #121417;
+        --panel: #181a1e;
+        --field: #202328;
+        --rule: #2c2f35;
+        --rule-strong: #3d4148;
+        --ink: #edebe5;
+        --ink-2: #a3a6ac;
+        --chalk: #f2c230;
+        --chalk-ink: #17140a;
+        --red: #e5484d;
+        --sage: #7fb89a;
+        --paper: #fbfaf7;
+        --paper-ink: #1b1b1f;
+        --paper-muted: #55565c;
+        --savile: #1f2f4d;
+        --savile-rule: #b9bcc4;
+      }
+      html, body { margin: 0; background: var(--bg); }
+      body {
+        color: var(--ink);
+        font-family: "Schibsted Grotesk", Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+
+      /* persistent backdrop: Swiss grid hairlines + a chalk glow that breathes with the music */
+      #backdrop { position: absolute; inset: 0; }
+      .grid-lines {
+        position: absolute; inset: 0;
+        background-image: linear-gradient(to right, rgba(237,235,229,0.035) 1px, transparent 1px);
+        background-size: 133.33px 100%;
+        background-position: 160px 0;
+      }
+      #glow {
+        position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+        background: radial-gradient(1100px 700px at 30% 60%, rgba(242,194,48,0.10), rgba(242,194,48,0) 70%);
+        opacity: 0.4;
+      }
+
+      .clip { position: absolute; inset: 0; }
+      .wrap { position: absolute; inset: 0; }
+      .abs { position: absolute; }
+
+      .display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.92; margin: 0; }
+      .headline { font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; margin: 0; }
+      .muted { color: var(--ink-2); }
+      .tnum { font-variant-numeric: tabular-nums; }
+
+      /* measure strip */
+      .strip { position: absolute; height: 120px; }
+      .strip .zone { position: absolute; left: 0; top: 36px; height: 34px; background: rgba(237,235,229,0.06); }
+      .strip .base { position: absolute; left: 0; top: 70px; height: 2px; background: var(--rule-strong); }
+      .strip .tick { position: absolute; top: 72px; width: 2px; background: #878b92; }
+      .strip .tlabel { position: absolute; top: 94px; width: 80px; margin-left: -40px; text-align: center; font-size: 28px; color: var(--ink-2); }
+      .strip .limit { position: absolute; top: 0; width: 7px; height: 88px; margin-left: -3px; background: var(--chalk); }
+      .strip .limit-label { position: absolute; top: -4px; font-size: 28px; font-weight: 700; color: var(--chalk); white-space: nowrap; }
+      .strip .marker { position: absolute; left: 0; top: 22px; width: 12px; height: 62px; margin-left: -6px; background: var(--ink); }
+      .strip .marker.red { background: var(--red); }
+      .strip .bracket { position: absolute; top: 44px; height: 16px; border: 3px solid rgba(163,166,172,0.8); border-top: 0; border-bottom: 0; }
+      .strip .bracket::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 3px; background: rgba(163,166,172,0.8); }
+
+      .btn {
+        display: inline-flex; align-items: center; gap: 16px;
+        height: 84px; padding: 0 36px; border-radius: 3px;
+        background: var(--chalk); color: var(--chalk-ink);
+        font-size: 36px; font-weight: 700; letter-spacing: -0.01em;
+      }
+      .tag {
+        display: inline-flex; align-items: center; height: 52px; padding: 0 18px;
+        border: 2px solid var(--rule-strong); border-radius: 3px;
+        font-size: 28px; font-weight: 600; color: var(--ink-2); white-space: nowrap;
+      }
+      .tag.sage { color: var(--sage); border-color: rgba(127,184,154,0.55); }
+      .tag.chalk { color: var(--chalk); border-color: rgba(242,194,48,0.55); }
+
+      /* paper (Savile template) */
+      .paper {
+        background: var(--paper); color: var(--paper-ink);
+        font-family: "Source Serif 4", Georgia, serif;
+        box-shadow: 0 40px 120px rgba(0,0,0,0.55);
+      }
+      .paper .name { font-size: 46px; font-weight: 600; color: var(--savile); text-align: center; margin: 0; }
+      .paper .role { font-size: 21px; text-align: center; margin: 6px 0 0; }
+      .paper .contact { font-size: 16px; text-align: center; color: var(--paper-muted); margin: 8px 0 0; }
+      .paper .sec { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; color: var(--savile); border-bottom: 1.5px solid var(--savile-rule); padding-bottom: 5px; margin: 26px 0 10px; }
+      .paper p, .paper li { font-size: 19px; line-height: 1.5; margin: 0; }
+      .paper ul { margin: 6px 0 0; padding-left: 22px; }
+      .paper li { margin-bottom: 7px; }
+      .paper .jobrow { display: flex; justify-content: space-between; font-size: 20px; font-weight: 600; margin-top: 12px; }
+      .paper .jobrow span:last-child { font-weight: 400; font-size: 18px; color: var(--paper-muted); }
+      .paper .org { font-style: italic; font-size: 18px; color: var(--paper-muted); }
+
+      .skill-row { display: flex; align-items: center; justify-content: space-between; height: 108px; border-top: 2px solid var(--rule); }
+      .skill-row .sk { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+
+      .stat { border-top: 2px solid var(--rule); padding-top: 18px; width: 360px; }
+      .stat .n { font-size: 72px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+      .stat .l { font-size: 30px; color: var(--ink-2); margin-top: 10px; }
+
+      .chip { display: flex; flex-direction: column; gap: 10px; padding: 26px 32px; border: 2px solid var(--rule); background: var(--panel); border-radius: 3px; }
+      .chip .row1 { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 600; }
+      .chip .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--sage); }
+      .chip .row2 { font-size: 30px; color: var(--ink-2); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="30">
+      <div id="backdrop">
+        <div class="grid-lines"></div>
+        <div id="glow"></div>
+      </div>
+
+      <!-- Scene 1: Out of stock -->
+      <section id="s1" class="clip" data-start="0" data-duration="3.6" data-track-index="1">
+        <div class="wrap" id="s1-wrap">
+          <h1 id="s1-line" class="headline abs" style="left:160px; top:300px; width:1600px; font-size:104px;">This suit is currently out of&nbsp;stock.</h1>
+          <div id="s1-strip" class="strip" style="left:160px; top:640px; width:1600px;"></div>
+        </div>
+      </section>
+
+      <!-- Scene 2: Reveal -->
+      <section id="s2" class="clip" data-start="3.6" data-duration="3.8" data-track-index="1">
+        <div class="wrap" id="s2-wrap">
+          <svg id="s2-mark" class="abs" style="left:160px; top:250px; width:150px; height:150px;" viewBox="0 0 26 26" aria-hidden="true">
+            <rect x="1" y="19" width="24" height="1.5" fill="#edebe5" />
+            <rect x="0.5" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect x="5.1" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect x="9.7" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect x="14.3" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect x="18.9" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect x="23.5" y="21.5" width="1" height="2.5" fill="#edebe5" opacity="0.55" />
+            <rect id="s2-mark-bar" x="8.2" y="3" width="3.2" height="17.5" fill="#f2c230" />
+          </svg>
+          <h1 id="s2-name" class="display abs" style="left:150px; top:430px; font-size:184px; white-space:nowrap;">The Perfect Suit</h1>
+          <p id="s2-tag" class="abs muted" style="left:164px; top:640px; margin:0; font-size:56px; font-weight:500;">Tailored, truthfully.</p>
+          <p id="s2-kick" class="abs" style="left:164px; top:760px; margin:0; font-size:36px; font-weight:700; color:var(--chalk);">Measure first. Then cut.</p>
+        </div>
+      </section>
+
+      <!-- Scene 3: Resume measured -->
+      <section id="s3" class="clip" data-start="7.4" data-duration="3.8" data-track-index="1">
+        <div class="wrap" id="s3-wrap">
+          <h2 id="s3-head" class="headline abs" style="left:160px; top:110px; font-size:72px;">Your master resume, analysed once.</h2>
+          <div id="s3-paper" data-layout-ignore class="paper abs" style="left:160px; top:290px; width:620px; height:700px; padding:44px 48px; box-sizing:border-box; overflow:hidden;">
+            <p class="name">Jordan A. Reyes</p>
+            <p class="role">Senior Software Engineer</p>
+            <div class="sec">EXPERIENCE</div>
+            <div class="jobrow" style="margin-top:0"><span>Senior Software Engineer</span><span>2021 to now</span></div>
+            <div class="org">Cascade Freight Technologies</div>
+            <ul>
+              <li>Designed a shipment-event pipeline in Go on Kafka, ~2.3M events/day.</li>
+              <li>Led 4 engineers moving a Django monolith to 9 Go services.</li>
+              <li>Mentored 3 junior engineers.</li>
+            </ul>
+            <div class="sec">SKILLS</div>
+            <p>Go, Python, Kafka, PostgreSQL, Kubernetes, AWS ECS</p>
+          </div>
+          <div class="abs" style="left:900px; top:360px; width:860px;">
+            <div class="skill-row" id="s3-r1"><span class="sk">Go, Kafka</span><span class="tag sage" id="s3-t1">Shown in your work</span></div>
+            <div class="skill-row" id="s3-r2"><span class="sk">Kubernetes</span><span class="tag" id="s3-t2">Listed only</span></div>
+            <div class="skill-row" id="s3-r3" style="border-bottom:2px solid var(--rule);"><span class="sk">Mentoring</span><span class="tag chalk" id="s3-t3">Implied</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: The fitting -->
+      <section id="s4" class="clip" data-start="11.2" data-duration="5.7" data-track-index="1">
+        <div class="wrap" id="s4-wrap">
+          <div id="s4-job" class="abs" style="left:160px; top:96px;">
+            <h2 class="headline" style="font-size:56px;">Senior Backend Engineer, Shipment Platform</h2>
+            <p class="muted" style="margin:12px 0 0; font-size:30px;">Northstar Logistics · Remote (US)</p>
+          </div>
+          <div class="abs" style="left:150px; top:250px; display:flex; align-items:flex-start;">
+            <span id="s4-fig" class="display tnum" style="font-size:330px; line-height:0.86; letter-spacing:-0.06em;">0</span>
+            <span class="display" style="font-size:150px; margin-top:4px; margin-left:6px;">%</span>
+          </div>
+          <div id="s4-verdict" class="abs" style="left:880px; top:300px;">
+            <p style="margin:0; font-size:68px; font-weight:700; color:var(--sage); letter-spacing:-0.02em;">Strong match</p>
+            <p class="muted" style="margin:14px 0 0; font-size:30px;">Estimated requirements gap · plausible range 9–17%</p>
+          </div>
+          <div id="s4-strip" class="strip" style="left:160px; top:610px; width:1600px;"></div>
+          <div class="abs" style="left:160px; top:820px; display:flex; gap:80px;">
+            <div class="stat" id="s4-st1"><div class="n">92%</div><div class="l">evidence coverage</div></div>
+            <div class="stat" id="s4-st2"><div class="n">8</div><div class="l">demonstrated</div></div>
+            <div class="stat" id="s4-st3"><div class="n">0</div><div class="l">confirmed gaps</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 5: Tailor -->
+      <section id="s5" class="clip" data-start="16.9" data-duration="5.7" data-track-index="1">
+        <div class="wrap" id="s5-wrap">
+          <h2 id="s5-head" class="headline abs" style="left:160px; top:200px; width:720px; font-size:84px;">This one fits you well.</h2>
+          <div id="s5-btn-wrap" class="abs" style="left:160px; top:440px;">
+            <div id="s5-btn" class="btn">Tailor My Suit <span style="font-weight:500;">→</span></div>
+          </div>
+          <div id="s5-tags" class="abs" style="left:160px; top:620px; display:flex; gap:14px;">
+            <span class="tag sage" id="s5-fc">Fact-checked</span>
+            <span class="tag" id="s5-gap">Gap 13%</span>
+            <span class="tag" id="s5-prof">Profile v1, rev 2</span>
+          </div>
+          <p id="s5-cap" class="abs" style="left:160px; top:720px; width:700px; margin:0; font-size:48px; font-weight:600; line-height:1.2; letter-spacing:-0.01em;">Every claim traced to your own record.</p>
+          <div id="s5-sheet-mask" data-layout-allow-overflow class="abs" style="left:980px; top:0; width:800px; height:1080px; overflow:hidden;">
+            <div id="s5-sheet" data-layout-ignore data-layout-allow-overflow class="paper abs" style="left:20px; top:110px; width:760px; height:1100px; padding:56px 60px; box-sizing:border-box;">
+              <p class="name">Jordan A. Reyes</p>
+              <p class="role">Senior Software Engineer, Backend &amp; Platform (Go, Kafka)</p>
+              <p class="contact">Portland, OR · jordan.reyes@example.com</p>
+              <div class="sec">SUMMARY</div>
+              <p>Senior backend engineer with 7+ years building logistics and payment systems in Go and Python. Designed an exactly-once shipment-event pipeline handling ~2.3M events/day.</p>
+              <div class="sec">EXPERIENCE</div>
+              <div class="jobrow" style="margin-top:0"><span>Senior Software Engineer</span><span>Mar 2021 – Present</span></div>
+              <div class="org">Cascade Freight Technologies · Portland, OR</div>
+              <ul>
+                <li>Led a team of 4 migrating the order-management monolith to 9 Go microservices; reduced p95 API latency from 820ms to 510ms (38%).</li>
+                <li>Introduced OpenTelemetry tracing and SLO alerting across 14 services, cutting P1 time to resolution from 3.1 to 1.4 hours.</li>
+                <li>Mentored 3 junior engineers; two were promoted within 18 months.</li>
+              </ul>
+              <div class="jobrow"><span>Software Engineer</span><span>Jun 2018 – Feb 2021</span></div>
+              <div class="org">Brightline Payments · Seattle, WA</div>
+              <ul>
+                <li>Automated deployment to AWS ECS, reducing release time from 2 days to 3 hours.</li>
+              </ul>
+            </div>
+          </div>
+          <svg id="s5-cursor" class="abs" style="left:0; top:0; width:44px; height:56px;" viewBox="0 0 22 28" aria-hidden="true">
+            <path d="M1 1 L1 22 L6.5 16.8 L10.4 26 L14 24.4 L10.2 15.4 L17.6 15.4 Z" fill="#edebe5" stroke="#121417" stroke-width="1.6" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- Scene 6: Yours, locally -->
+      <section id="s6" class="clip" data-start="22.6" data-duration="4.3" data-track-index="1">
+        <div class="wrap" id="s6-wrap">
+          <h2 id="s6-head" class="display abs" style="left:150px; top:250px; font-size:150px; white-space:nowrap;">Runs on your computer.</h2>
+          <p id="s6-sub" class="abs muted" style="left:160px; top:470px; margin:0; font-size:46px; font-weight:500;">Mac, Windows and Linux. Your own Claude Code.</p>
+          <div id="s6-chip" class="chip abs" style="left:160px; top:640px;">
+            <div class="row1"><span class="dot"></span>Claude ready · Pro plan</div>
+            <div class="row2">Your data stays local.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 7: Outro -->
+      <section id="s7" class="clip" data-start="26.9" data-duration="3.1" data-track-index="1">
+        <div class="wrap" id="s7-wrap" style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <svg id="s7-mark" style="width:200px; height:200px; display:block;" viewBox="0 0 26 26" aria-hidden="true">
+            <rect id="s7-base" x="1" y="19" width="24" height="1.5" fill="#edebe5" />
+            <g id="s7-ticks" opacity="0.55">
+              <rect x="0.5" y="21.5" width="1" height="2.5" fill="#edebe5" />
+              <rect x="5.1" y="21.5" width="1" height="2.5" fill="#edebe5" />
+              <rect x="9.7" y="21.5" width="1" height="2.5" fill="#edebe5" />
+              <rect x="14.3" y="21.5" width="1" height="2.5" fill="#edebe5" />
+              <rect x="18.9" y="21.5" width="1" height="2.5" fill="#edebe5" />
+              <rect x="23.5" y="21.5" width="1" height="2.5" fill="#edebe5" />
+            </g>
+            <rect id="s7-bar" x="8.2" y="3" width="3.2" height="17.5" fill="#f2c230" />
+          </svg>
+          <h1 id="s7-name" class="display" style="font-size:160px; margin-top:36px; white-space:nowrap;">The Perfect Suit</h1>
+          <p id="s7-tag" class="muted" style="margin:28px 0 0; font-size:52px; font-weight:500;">Tailored, truthfully.</p>
+        </div>
+      </section>
+
+      <!-- Audio -->
+      <audio id="bgm" src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3" data-start="0" data-duration="30" data-track-index="10" data-volume="0.32"></audio>
+      <audio id="sfx-stop" src="assets/sfx/impactSoft_medium_001.ogg" data-start="1.55" data-duration="0.18" data-track-index="11" data-volume="0.7"></audio>
+      <audio id="sfx-r1" src="assets/sfx/drop_001.ogg" data-start="8.17" data-duration="0.11" data-track-index="12" data-volume="0.55"></audio>
+      <audio id="sfx-r2" src="assets/sfx/drop_002.ogg" data-start="9.27" data-duration="0.19" data-track-index="13" data-volume="0.55"></audio>
+      <audio id="sfx-r3" src="assets/sfx/drop_001.ogg" data-start="10.35" data-duration="0.11" data-track-index="14" data-volume="0.55"></audio>
+      <audio id="sfx-13" src="assets/sfx/impactSoft_medium_004.ogg" data-start="13.09" data-duration="0.15" data-track-index="15" data-volume="0.7"></audio>
+      <audio id="sfx-click" src="assets/sfx/click_003.ogg" data-start="17.45" data-duration="0.05" data-track-index="16" data-volume="0.8"></audio>
+      <audio id="sfx-slide" src="assets/sfx/card-slide-1.ogg" data-start="17.9" data-duration="0.6" data-track-index="17" data-volume="0.45"></audio>
+      <audio id="sfx-fc" src="assets/sfx/bong_001.ogg" data-start="18.54" data-duration="0.12" data-track-index="18" data-volume="0.6"></audio>
+      <audio id="sfx-local" src="assets/sfx/impactSoft_medium_001.ogg" data-start="22.91" data-duration="0.18" data-track-index="19" data-volume="0.6"></audio>
+      <audio id="sfx-logo" src="assets/sfx/impactBell_heavy_000.ogg" data-start="27.28" data-duration="1.48" data-track-index="20" data-volume="0.55"></audio>
+    </div>
+
+    <script>
+      // Build the measure strip (same geometry as src/web/components/marks.tsx MeasureStrip).
+      function buildStrip(el, opts) {
+        var W = 1600;
+        var x = function (v) { return (v / 100) * W; };
+        var html = "";
+        html += '<div class="zone" style="width:' + x(opts.limit) + 'px"></div>';
+        html += '<div class="base" style="width:' + W + 'px"></div>';
+        for (var t = 0; t <= 100; t += 10) {
+          html += '<div class="tick" style="left:' + (x(t) - (t === 100 ? 2 : 0)) + "px;height:" + (t % 50 === 0 ? 16 : 10) + 'px"></div>';
+          html += '<div class="tlabel" style="left:' + x(t) + 'px">' + t + "</div>";
+        }
+        if (opts.range) {
+          html += '<div class="bracket" style="left:' + x(opts.range[0]) + "px;width:" + (x(opts.range[1]) - x(opts.range[0])) + 'px"></div>';
+        }
+        html += '<div class="limit" style="left:' + x(opts.limit) + 'px"></div>';
+        html += '<div class="limit-label" style="left:' + (x(opts.limit) + 20) + 'px">Your limit ' + opts.limit + "%</div>";
+        html += '<div class="marker' + (opts.red ? " red" : "") + '"></div>';
+        el.innerHTML = html;
+        return x;
+      }
+      var X1 = buildStrip(document.getElementById("s1-strip"), { limit: 30, red: true });
+      var X4 = buildStrip(document.getElementById("s4-strip"), { limit: 30, range: [9, 17] });
+
+      var tl = gsap.timeline({ paused: true });
+      var E = "power3.out";
+
+      // ---------- Scene 1: Out of stock (0 - 3.6) ----------
+      tl.fromTo("#s1-line", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: E }, 0.2);
+      tl.fromTo("#s1-strip .base", { scaleX: 0, transformOrigin: "0 50%" }, { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 0.1);
+      tl.fromTo("#s1-strip .tick, #s1-strip .tlabel", { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.025 }, 0.2);
+      tl.fromTo("#s1-strip .zone", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5);
+      tl.fromTo("#s1-strip .limit", { scaleY: 0, transformOrigin: "50% 0" }, { scaleY: 1, duration: 0.35, ease: "power4.out" }, 0.55);
+      tl.fromTo("#s1-strip .limit-label", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 }, 0.7);
+      tl.fromTo("#s1-strip .marker", { x: 0, opacity: 0 }, { x: X1(46), opacity: 1, duration: 0.7, ease: "expo.out" }, 0.9);
+      tl.to("#s1-wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 3.3);
+
+      // ---------- Scene 2: Reveal (3.6 - 7.4) ----------
+      tl.fromTo("#s2-mark", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 3.7);
+      tl.fromTo("#s2-mark-bar", { scaleY: 0, transformOrigin: "50% 100%" }, { scaleY: 1, duration: 0.5, ease: "power4.out" }, 3.85);
+      tl.fromTo("#s2-name", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: E }, 3.9);
+      tl.fromTo("#s2-tag", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: E }, 4.45);
+      tl.fromTo("#s2-kick", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 5.3);
+      tl.to("#s2-wrap", { opacity: 0, x: -40, duration: 0.35, ease: "power2.in" }, 7.05);
+
+      // ---------- Scene 3: Resume measured (7.4 - 11.2) ----------
+      tl.fromTo("#s3-head", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 7.45);
+      tl.fromTo("#s3-paper", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: E }, 7.55);
+      tl.fromTo("#s3-r1, #s3-r2, #s3-r3", { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.4, ease: E, stagger: 0.12 }, 7.7);
+      // beat-grid (every other beat for readability): tag 1 at 8.19s, tag 2 at 9.29s, tag 3 at 10.37s
+      [["#s3-t1", 8.19], ["#s3-t2", 9.29], ["#s3-t3", 10.37]].forEach(function (p) {
+        tl.fromTo(p[0], { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, p[1]);
+      });
+      tl.to("#s3-wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 10.9);
+
+      // ---------- Scene 4: The fitting (11.2 - 16.9) ----------
+      tl.fromTo("#s4-job", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 11.25);
+      tl.fromTo("#s4-strip .base", { scaleX: 0, transformOrigin: "0 50%" }, { scaleX: 1, duration: 0.6, ease: "power2.inOut" }, 11.5);
+      tl.fromTo("#s4-strip .tick, #s4-strip .tlabel, #s4-strip .zone, #s4-strip .limit, #s4-strip .limit-label", { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.015 }, 11.6);
+      tl.fromTo("#s4-strip .bracket", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 12.9);
+      // beat-locked: 13.11s (the figure and marker land on 13)
+      var count = { v: 0 };
+      var fig = document.getElementById("s4-fig");
+      tl.fromTo(count, { v: 0 }, {
+        v: 13, duration: 1.1, ease: "power2.out",
+        onUpdate: function () { fig.textContent = Math.round(count.v); }
+      }, 12.01);
+      tl.fromTo("#s4-fig", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 12.0);
+      tl.fromTo("#s4-strip .marker", { x: 0, opacity: 0 }, { x: X4(13), opacity: 1, duration: 1.1, ease: "power2.out" }, 12.01);
+      tl.fromTo("#s4-verdict", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 13.15);
+      // beat-grid: stats at 13.64s, 14.73s, 15.84s
+      [["#s4-st1", 13.64], ["#s4-st2", 14.73], ["#s4-st3", 15.84]].forEach(function (p) {
+        tl.fromTo(p[0], { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: E }, p[1]);
+      });
+      tl.to("#s4-wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 16.6);
+
+      // ---------- Scene 5: Tailor (16.9 - 22.6) ----------
+      tl.fromTo("#s5-head", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: E }, 16.9);
+      tl.fromTo("#s5-btn-wrap", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: E }, 16.95);
+      tl.fromTo("#s5-cursor", { x: 760, y: 820, opacity: 0 }, { x: 500, y: 492, opacity: 1, duration: 0.5, ease: "power2.inOut" }, 16.92);
+      // beat-locked: 17.47s (the click)
+      tl.to("#s5-btn", { scale: 0.95, duration: 0.08, ease: "power1.out" }, 17.45);
+      tl.to("#s5-cursor", { scale: 0.88, duration: 0.08, transformOrigin: "0 0" }, 17.45);
+      tl.to("#s5-btn", { scale: 1, duration: 0.25, ease: "back.out(3)" }, 17.53);
+      tl.to("#s5-cursor", { scale: 1, duration: 0.2 }, 17.53);
+      tl.to("#s5-cursor", { opacity: 0, x: 560, y: 560, duration: 0.4 }, 17.9);
+      tl.fromTo("#s5-sheet", { y: 1000 }, { y: 0, duration: 0.8, ease: "expo.out" }, 17.9);
+      tl.to("#s5-sheet", { y: -90, duration: 3.6, ease: "none" }, 18.7);
+      // beat-locked: 18.56s (Fact-checked)
+      tl.fromTo("#s5-fc", { opacity: 0, scale: 1.3 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 18.56);
+      tl.fromTo("#s5-gap, #s5-prof", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.12, ease: E }, 18.8);
+      tl.fromTo("#s5-cap", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 19.1);
+      tl.to("#s5-wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 22.3);
+
+      // ---------- Scene 6: Yours, locally (22.6 - 26.9) ----------
+      // beat-locked: 22.93s
+      tl.fromTo("#s6-head", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: E }, 22.85);
+      tl.fromTo("#s6-sub", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 23.6);
+      tl.fromTo("#s6-chip", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 24.4);
+      tl.to("#s6-wrap", { opacity: 0, duration: 0.3, ease: "power1.in" }, 26.6);
+
+      // ---------- Scene 7: Outro (26.9 - 30) ----------
+      tl.fromTo("#s7-mark", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: E }, 26.95);
+      tl.fromTo("#s7-bar", { scaleY: 0, transformOrigin: "50% 100%" }, { scaleY: 1, duration: 0.45, ease: "power4.out" }, 27.1);
+      // beat-locked: 27.30s (logo lands)
+      tl.fromTo("#s7-name", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: E }, 27.25);
+      tl.fromTo("#s7-tag", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: E }, 27.85);
+
+      // music fade under the logo
+      tl.fromTo("#bgm", { volume: 0.32 }, { volume: 0, duration: 1.5, ease: "power1.in" }, 28.5);
+
+      // audio-reactive: music RMS warms the chalk glow (subtle, seek-safe via a proxy tween)
+      var glow = document.getElementById("glow");
+      var proxy = { t: 0 };
+      tl.fromTo(proxy, { t: 0 }, {
+        t: 30, duration: 30, ease: "none",
+        onUpdate: function () {
+          var f = Math.min(window.AUDIO.rms.length - 1, Math.floor(proxy.t * 30));
+          var r = window.AUDIO.rms[f] || 0;
+          glow.style.opacity = (0.25 + r * 0.6).toFixed(3);
+        }
+      }, 0);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

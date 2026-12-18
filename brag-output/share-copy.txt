@@ -1,0 +1,2 @@
+Introducing The Perfect Suit: it measures your resume against a job before it writes a word, and when a role is out of reach it says so plainly. "This suit is currently out of stock."
+Fact-checked resumes and cover letters, running on your own computer with your own Claude Code.

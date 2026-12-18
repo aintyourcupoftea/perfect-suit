@@ -6,6 +6,7 @@ import { loadConfig } from '../../src/server/config.ts';
 import { buildHostedApp } from '../../src/server/http/app.ts';
 import { HostedRuntime } from '../../src/server/hosted/runtime.ts';
 import { loadHostedSecrets } from '../../src/server/hosted/secrets.ts';
+import type { ProviderId } from '../../src/server/hosted/oauth.ts';
 import type { AiProvider } from '../../src/server/ai/types.ts';
 import { planById, type PlanId } from '../../src/shared/plans.ts';
 import { ScriptedAi } from './scripted-ai.ts';
@@ -48,6 +49,8 @@ export interface HostedTestOptions {
   secrets?: Record<string, string>;
   /** Answers Dodo Payments' API. */
   paymentsFetch?: typeof fetch;
+  /** Answers the sign-in providers (Google, GitHub, LinkedIn). */
+  oauthFetch?: typeof fetch;
 }
 
 export async function makeHostedApp(env: Record<string, string> = {}, opts: HostedTestOptions = {}): Promise<HostedTestApp> {
@@ -62,10 +65,11 @@ export async function makeHostedApp(env: Record<string, string> = {}, opts: Host
   } as NodeJS.ProcessEnv);
   const secrets = loadHostedSecrets({ ANTHROPIC_API_KEY: API_KEY, PERFECT_SUIT_SECRET: SECRET, ...opts.secrets } as NodeJS.ProcessEnv, false, config.hosted!.ai, {
     payments: config.hosted!.plans.dodo !== null,
+    signInWith: Object.keys(config.hosted!.signInWith) as ProviderId[],
   });
   const ai = opts.ai ?? new ScriptedAi();
   const quiet = { ...console, error: () => {}, warn: () => {}, log: () => {}, info: () => {} } as Console;
-  const runtime = new HostedRuntime(config, secrets, { ai: opts.provider ?? ai, log: quiet, paymentsFetch: opts.paymentsFetch });
+  const runtime = new HostedRuntime(config, secrets, { ai: opts.provider ?? ai, log: quiet, paymentsFetch: opts.paymentsFetch, oauthFetch: opts.oauthFetch });
   const routes: Array<{ method: string; url: string }> = [];
   const app = await buildHostedApp(runtime, { logger: false, collectRoutes: routes });
   const bodies: string[] = [];

@@ -6,6 +6,7 @@ import { AppError } from '../../errors.ts';
 import { SettingsPatchSchema, PRIVACY_NOTICE_VERSION } from '../../services/settings.ts';
 import type { AppHost } from '../app.ts';
 import { parseInput } from '../validate.ts';
+import { PROVIDER_NAMES } from '../../hosted/oauth.ts';
 
 const SelfTestSchema = z.object({ status: z.literal('ready'), note: z.string().max(200) });
 
@@ -40,6 +41,12 @@ export function registerSystemRoutes(app: FastifyInstance, host: AppHost): void 
           aiCallsToday: host.runtime.accounts.aiCallsToday(account.id),
           dailyAiCalls: host.runtime.hosted.dailyAiCalls,
           pass: host.runtime.billing.state(account.id),
+          // How this person signs in: a password, and the providers connected or available to connect.
+          signIn: {
+            password: account.hasPassword,
+            connected: host.runtime.accounts.identities(account.id).map((i) => ({ provider: i.provider, email: i.email })),
+            available: host.runtime.oauth.providers().map((id) => ({ id, name: PROVIDER_NAMES[id] })),
+          },
         },
         profile: req.ctx.profiles.summary(),
         activeOperations: req.ctx.operations.listActive(),

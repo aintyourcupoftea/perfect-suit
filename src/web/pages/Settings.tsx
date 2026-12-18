@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, KeyRound, Loader2, LogOut, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { EffortChoice } from '../../shared/common.ts';
 import type { TemplateId } from '../../shared/documents.ts';
 import { TEMPLATE_TOKENS } from '../../shared/templates.ts';
 import { PrivacyNotice } from '../components/PrivacyNotice.tsx';
+import { ProviderMark, providerMessage } from '../components/ProviderButtons.tsx';
 import { ConfirmDialog, ErrorNotice, LoadingBlock, Notice, PageHead } from '../components/ui.tsx';
 import { api, ApiError, type AppSettings, type ConnectionView, type DownloadCandidate, type ProviderStatus, type SystemStatus } from '../lib/api.ts';
 import { modelChoices, retentionNote, serviceName } from '../lib/ai-names.ts';
@@ -385,20 +386,86 @@ function AcceptPrivacy({ service }: { service: string }) {
 }
 
 /** Hosted only: the signed-in account, its AI allowance, the password, and leaving. */
+/** How this person signs in: a password, and Google, GitHub or LinkedIn where the server offers them. */
+function SignInMethods({ account }: { account: NonNullable<SystemStatus['account']> }) {
+  const qc = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { password, connected, available } = account.signIn;
+  const params = new URLSearchParams(location.search);
+  const returned = params.get('auth');
+  const returnedName = available.find((p) => p.id === params.get('provider'))?.name ?? 'That provider';
+  const message = returned ? providerMessage(returned, returnedName, 'settings') : null;
+  const disconnect = useMutation({
+    mutationFn: (provider: string) => api('DELETE', `/api/auth/identities/${provider}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.status }),
+  });
+  const ways = (password ? 1 : 0) + connected.length;
+  if (available.length === 0 && connected.length === 0) return null;
+  return (
+    <div className="stack-sm">
+      <h4>Ways to sign in</h4>
+      {message && (
+        <Notice tone={message.tone} title={message.title} actions={<button className="btn btn-sm btn-quiet" onClick={() => navigate('/settings', { replace: true })}>Dismiss</button>}>
+          {message.body}
+        </Notice>
+      )}
+      <ul className="list-plain sign-in-methods">
+        <li>
+          <span className="sign-in-method">Email and password</span>
+          <span className="muted small">{password ? 'Set' : 'Not set: add one below'}</span>
+        </li>
+        {available.map((p) => {
+          const link = connected.find((c) => c.provider === p.id);
+          return (
+            <li key={p.id}>
+              <span className="sign-in-method">
+                <ProviderMark id={p.id} /> {p.name}
+              </span>
+              {link ? (
+                <span className="row" style={{ gap: 'var(--s-3)' }}>
+                  <span className="muted small">{link.email ? `Connected as ${link.email}` : 'Connected'}</span>
+                  <button
+                    className="btn btn-sm btn-quiet"
+                    onClick={() => disconnect.mutate(p.id)}
+                    disabled={disconnect.isPending || ways < 2}
+                    title={ways < 2 ? 'This is your only way to sign in. Add a password or connect another first.' : undefined}
+                  >
+                    Disconnect
+                  </button>
+                </span>
+              ) : (
+                <a className="btn btn-sm" href={`/auth/${p.id}/start?intent=link`}>
+                  Connect
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="xs faint">Connecting asks for a sign-in in the last ten minutes. If it says so, sign out and back in first.</p>
+      {disconnect.error && <ErrorNotice error={disconnect.error} />}
+    </div>
+  );
+}
+
 function Account({ account }: { account: NonNullable<SystemStatus['account']> }) {
+  const qc = useQueryClient();
+  const hasPassword = account.signIn.password;
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [password, setPassword] = useState('');
   const change = useMutation({
-    mutationFn: () => api('POST', '/api/auth/password', { current, next }),
+    mutationFn: () => api('POST', '/api/auth/password', hasPassword ? { current, next } : { next }),
     onSuccess: () => {
       setCurrent('');
       setNext('');
+      void qc.invalidateQueries({ queryKey: qk.status });
     },
   });
   const remove = useMutation({
-    mutationFn: () => api('DELETE', '/api/auth/account', { password, confirm: 'DELETE MY ACCOUNT' }),
+    mutationFn: () => api('DELETE', '/api/auth/account', hasPassword ? { password, confirm: 'DELETE MY ACCOUNT' } : { confirm: 'DELETE MY ACCOUNT' }),
     onSuccess: () => window.location.assign('/'),
   });
   const signOut = useMutation({ mutationFn: () => api('POST', '/api/auth/logout'), onSettled: () => window.location.assign('/') });
@@ -423,29 +490,36 @@ function Account({ account }: { account: NonNullable<SystemStatus['account']> })
           {account.aiCallsToday} of {account.dailyAiCalls} <span className="muted small">— resets at midnight UTC</span>
         </dd>
       </dl>
+      <SignInMethods account={account} />
       <form
         className="stack-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          if (current && next.length >= 12) change.mutate();
+          if ((current || !hasPassword) && next.length >= 12) change.mutate();
         }}
       >
-        <h4>Change password</h4>
+        <h4>{hasPassword ? 'Change password' : 'Add a password'}</h4>
         <div className="row" style={{ alignItems: 'flex-end' }}>
-          <div className="field" style={{ minWidth: 220 }}>
-            <label htmlFor="pw-current">Current password</label>
-            <input id="pw-current" className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          </div>
+          {hasPassword && (
+            <div className="field" style={{ minWidth: 220 }}>
+              <label htmlFor="pw-current">Current password</label>
+              <input id="pw-current" className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            </div>
+          )}
           <div className="field" style={{ minWidth: 220 }}>
             <label htmlFor="pw-next">New password</label>
             <input id="pw-next" className="input" type="password" autoComplete="new-password" minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
           </div>
-          <button className="btn btn-sm" type="submit" disabled={!current || next.length < 12 || change.isPending}>
-            {change.isPending && <Loader2 className="icon-sm spin" />} Change password
+          <button className="btn btn-sm" type="submit" disabled={(hasPassword && !current) || next.length < 12 || change.isPending}>
+            {change.isPending && <Loader2 className="icon-sm spin" />} {hasPassword ? 'Change password' : 'Add password'}
           </button>
         </div>
-        <p className="xs faint">At least 12 characters. Changing it signs you out everywhere else.</p>
-        {change.isSuccess && <Notice tone="ok" title="Password changed. Other devices are signed out." />}
+        <p className="xs faint">
+          {hasPassword
+            ? 'At least 12 characters. Changing it signs you out everywhere else.'
+            : 'At least 12 characters. Then you can sign in with your email too. Adding one needs a sign-in in the last ten minutes.'}
+        </p>
+        {change.isSuccess && <Notice tone="ok" title={hasPassword ? 'Password changed. Other devices are signed out.' : 'Password added. Other devices are signed out.'} />}
         {change.error && <ErrorNotice error={change.error} />}
       </form>
       <div className="row">
@@ -467,17 +541,21 @@ function Account({ account }: { account: NonNullable<SystemStatus['account']> })
           remove.reset();
         }}
         onConfirm={() => {
-          if (password) remove.mutate();
+          if (password || !hasPassword) remove.mutate();
         }}
       >
         <p>
           Your account, resumes, profile, job analyses and every suit are permanently erased from this service. Download anything you want to keep first.
           {account.pass.active ? ' Your pass ends with your account.' : ''}
         </p>
-        <div className="field">
-          <label htmlFor="pw-delete">Your password</label>
-          <input id="pw-delete" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
+        {hasPassword ? (
+          <div className="field">
+            <label htmlFor="pw-delete">Your password</label>
+            <input id="pw-delete" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+        ) : (
+          <p className="small muted">You sign in without a password, so this needs a sign-in in the last ten minutes.</p>
+        )}
         {remove.error && <ErrorNotice error={remove.error} />}
       </ConfirmDialog>
     </>

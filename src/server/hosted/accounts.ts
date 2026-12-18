@@ -6,9 +6,13 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 /*
  * Accounts for the hosted server, in a database of their own (auth.db),
  * apart from every person's data. It holds only what signing in and paying
- * need: email, password hash, sessions, invite codes, a count of each
- * person's AI requests per day, their passes, and the checkout sessions
- * they started.
+ * need: email, password hash, the sign-in providers (Google, GitHub,
+ * LinkedIn) connected to each account, sessions, invite codes, a count of
+ * each person's AI requests per day, their passes, and the checkout
+ * sessions they started.
+ *
+ * An account made through a provider has no password: its password hash is
+ * the empty string, which no password can match.
  *
  * Session tokens and invite codes are stored only as keyed hashes
  * (HMAC-SHA256 with the server secret), so a copy of this file can't be
@@ -20,11 +24,23 @@ export interface Account {
   email: string;
   createdAt: string;
   disabled: boolean;
+  /** False for an account that signs in only through a provider. */
+  hasPassword: boolean;
 }
 
 export interface SessionInfo {
   account: Account;
   expiresAt: string;
+  /** When this sign-in happened; deleting an account without a password asks for a recent one. */
+  startedAt: string;
+}
+
+/** A sign-in provider connected to an account. */
+export interface Identity {
+  provider: string;
+  /** The email the provider vouched for when it was connected. */
+  email: string | null;
+  createdAt: string;
 }
 
 /** One pass: bought through the payment service, or added by the operator. */
@@ -119,6 +135,15 @@ const SCHEMA = `
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_checkouts_user ON checkouts(user_id);
+  CREATE TABLE IF NOT EXISTS identities (
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (provider, subject),
+    UNIQUE (user_id, provider)
+  );
 `;
 
 type Row = Record<string, SQLInputValue>;
@@ -163,7 +188,7 @@ export class AccountStore {
 
   create(email: string, passwordHash: string): Account {
     const now = new Date().toISOString();
-    const account: Account = { id: randomUUID(), email: normalizeEmail(email), createdAt: now, disabled: false };
+    const account: Account = { id: randomUUID(), email: normalizeEmail(email), createdAt: now, disabled: false, hasPassword: passwordHash !== '' };
     this.run('INSERT INTO users (id, email, password_hash, created_at, password_changed_at) VALUES (?, ?, ?, ?, ?)', account.id, account.email, passwordHash, now, now);
     return account;
   }
@@ -229,7 +254,7 @@ export class AccountStore {
       expiresAt = new Date(Math.min(now + this.sessionMs, cap)).toISOString();
       this.run('UPDATE sessions SET touched_at = ?, expires_at = ? WHERE token_hash = ?', new Date(now).toISOString(), expiresAt, hash);
     }
-    return { account: toAccount(row), expiresAt };
+    return { account: toAccount(row), expiresAt, startedAt: String(row.s_created) };
   }
 
   endSession(token: string): void {
@@ -271,6 +296,64 @@ export class AccountStore {
     try {
       const account = this.create(email, passwordHash);
       if (!this.redeemInvite(code, account.id)) {
+        this.db.exec('ROLLBACK');
+        return null;
+      }
+      this.db.exec('COMMIT');
+      return account;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  // ---- sign-in providers ----------------------------------------------
+
+  identities(userId: string): Identity[] {
+    return (this.db.prepare('SELECT provider, email, created_at FROM identities WHERE user_id = ? ORDER BY created_at').all(userId) as Row[]).map((r) => ({
+      provider: String(r.provider),
+      email: r.email === null ? null : String(r.email),
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  /** The account a provider's person is connected to. */
+  byIdentity(provider: string, subject: string): Account | null {
+    const row = this.get<Row>('SELECT u.* FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.subject = ?', provider, subject);
+    return row ? toAccount(row) : null;
+  }
+
+  /** Connects a provider; false if this person (or another provider account) is already connected elsewhere, or the account already has this provider. */
+  addIdentity(userId: string, provider: string, subject: string, email: string | null): boolean {
+    try {
+      this.run('INSERT INTO identities (provider, subject, user_id, email, created_at) VALUES (?, ?, ?, ?, ?)', provider, subject, userId, email ? normalizeEmail(email) : null, new Date().toISOString());
+      return true;
+    } catch (err) {
+      if (/UNIQUE|PRIMARY KEY/i.test((err as Error).message)) return false;
+      throw err;
+    }
+  }
+
+  removeIdentity(userId: string, provider: string): boolean {
+    return Number(this.run('DELETE FROM identities WHERE user_id = ? AND provider = ?', userId, provider).changes) === 1;
+  }
+
+  /**
+   * The account's email was confirmed by a provider: one connected to it
+   * vouched for that same address. Accounts made with a password never had
+   * their email checked, so a provider is linked to them only from Settings,
+   * by someone signed in.
+   */
+  emailProven(userId: string): boolean {
+    return !!this.get("SELECT 1 FROM identities i JOIN users u ON u.id = i.user_id WHERE i.user_id = ? AND i.email = u.email", userId);
+  }
+
+  /** A new account from a provider sign-in: the account, its provider and any invite are written together, or nothing is. */
+  createFromIdentity(email: string, provider: string, subject: string, invite?: string): Account | null {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const account = this.create(email, '');
+      if ((invite !== undefined && !this.redeemInvite(invite, account.id)) || !this.addIdentity(account.id, provider, subject, email)) {
         this.db.exec('ROLLBACK');
         return null;
       }
@@ -433,5 +516,5 @@ function toPass(row: Row): PassRecord {
 }
 
 function toAccount(row: Row): Account {
-  return { id: String(row.id), email: String(row.email), createdAt: String(row.created_at), disabled: Number(row.disabled) === 1 };
+  return { id: String(row.id), email: String(row.email), createdAt: String(row.created_at), disabled: Number(row.disabled) === 1, hasPassword: String(row.password_hash ?? '') !== '' };
 }

@@ -1,6 +1,7 @@
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { checkBaseUrl } from './ai/base-url.ts';
+import { PROVIDER_IDS, type ProviderId } from './hosted/oauth.ts';
 import { PLAN_IDS, PLANS, type PlanId } from '../shared/plans.ts';
 
 export const APP_NAME = 'Perfect Suit';
@@ -69,6 +70,8 @@ export interface HostedConfig {
   sessionDays: number;
   ai: HostedAiConfig;
   plans: PlansConfig;
+  /** Sign in with Google, GitHub or LinkedIn: each provider set up here, by its OAuth client id. The client secrets are loaded separately. */
+  signInWith: Partial<Record<ProviderId, { clientId: string }>>;
 }
 
 export interface AppConfig {
@@ -176,7 +179,23 @@ export function loadHostedConfig(env: NodeJS.ProcessEnv): HostedConfig {
     sessionDays: parseIntIn('PERFECT_SUIT_SESSION_DAYS', env.PERFECT_SUIT_SESSION_DAYS, 14, 1, 30),
     ai: loadHostedAiConfig(env),
     plans: loadPlansConfig(env),
+    signInWith: loadSignInWith(env),
   };
+}
+
+const CLIENT_ID = /^[\w.-]{4,200}$/;
+
+/** PERFECT_SUIT_GOOGLE_CLIENT_ID and the like: a provider appears on the sign-in page once its id (and, separately, its secret) is set. */
+export function loadSignInWith(env: NodeJS.ProcessEnv): Partial<Record<ProviderId, { clientId: string }>> {
+  const out: Partial<Record<ProviderId, { clientId: string }>> = {};
+  for (const id of PROVIDER_IDS) {
+    const name = `PERFECT_SUIT_${id.toUpperCase()}_CLIENT_ID`;
+    const value = env[name]?.trim();
+    if (!value) continue;
+    if (!CLIENT_ID.test(value)) throw new Error(`${name} doesn’t look like an OAuth client id (got "${value}"). Copy it from the provider’s app settings.`);
+    out[id] = { clientId: value };
+  }
+  return out;
 }
 
 /** Prices in US dollars when none are set. Per day, 14 days costs a quarter more than a month, and three months about a fifth less. */

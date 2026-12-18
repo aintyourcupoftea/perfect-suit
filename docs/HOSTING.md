@@ -47,6 +47,8 @@ Anthropic's terms allow a Claude subscription only for the person's own use (and
 | `PERFECT_SUIT_DODO_PRODUCT_14D`, `PERFECT_SUIT_DODO_PRODUCT_1M`, `PERFECT_SUIT_DODO_PRODUCT_3M` | for online payment | — | The Dodo Payments product id (`pdt_…`) of each plan, in that mode |
 | `PERFECT_SUIT_DODO_API_KEY_FILE` or `PERFECT_SUIT_DODO_API_KEY` | for online payment | — | Dodo Payments' API key for that mode |
 | `PERFECT_SUIT_DODO_WEBHOOK_SECRET_FILE` or `PERFECT_SUIT_DODO_WEBHOOK_SECRET` | for online payment | — | The webhook's signing secret (`whsec_…`) |
+| `PERFECT_SUIT_GOOGLE_CLIENT_ID`, `PERFECT_SUIT_GITHUB_CLIENT_ID`, `PERFECT_SUIT_LINKEDIN_CLIENT_ID` | | — | Offer "Continue with Google", GitHub or LinkedIn: the OAuth client id of the app you registered with that provider (see [Sign in with Google, GitHub or LinkedIn](#sign-in-with-google-github-or-linkedin)) |
+| `PERFECT_SUIT_GOOGLE_CLIENT_SECRET_FILE` or `PERFECT_SUIT_GOOGLE_CLIENT_SECRET` (and `_GITHUB_`, `_LINKEDIN_`) | with its client id | — | That app's client secret |
 | `PERFECT_SUIT_DAILY_AI_CALLS` | | `60` | AI requests per account per UTC day. Reading a resume takes 2, measuring a job 2, and a tailored suit about 3 to 5 (writing, screening reads, fact-check); a later screening run takes 1. |
 | `PERFECT_SUIT_USER_PARALLEL` | | `2` | AI requests one account may run at once |
 | `PERFECT_SUIT_MAX_PARALLEL` | | `4` | AI requests the whole server runs at once (1 to 8) |
@@ -118,6 +120,25 @@ Before signing in, people see a front page at `/`: what Perfect Suit does, shown
 
 An invite link can carry the code: `https://suit.example.com/?invite=CODE` (or `/signup?invite=CODE`) opens the sign-up form with it filled in. There is no email sending: password resets go through you. People delete their own accounts in Settings, which removes their folder and database at once.
 
+### Sign in with Google, GitHub or LinkedIn
+
+Each provider you set up adds a "Continue with …" button above the email form. People can use it to create an account (following `PERFECT_SUIT_SIGNUP`: with `invite`, the sign-up page passes their invite code along; with `closed`, it signs in only accounts that already exist) or to sign in. An account made this way has no password; its owner can add one in Settings, and connect or disconnect providers there, but never remove the last way in.
+
+Register an app with each provider you want, using your public origin, and give it exactly this redirect (callback) address:
+
+| Provider | Where to register | Redirect address | What to turn on |
+|---|---|---|---|
+| Google | Google Cloud console → APIs & Services → Credentials → *Create OAuth client ID* (Web application). Set up the OAuth consent screen first. | `https://suit.example.com/auth/google/callback` | Scopes `openid` and `email` only. Publish the consent screen (out of "Testing") before opening to the public. |
+| GitHub | GitHub → Settings → Developer settings → *OAuth Apps* → New OAuth App | `https://suit.example.com/auth/github/callback` | Nothing else: the app asks for `user:email` to read the primary, verified address. |
+| LinkedIn | LinkedIn Developers → *Create app*, then Products → add **Sign In with LinkedIn using OpenID Connect** | `https://suit.example.com/auth/linkedin/callback` (under Auth → Authorized redirect URLs) | Scopes `openid` and `email`. |
+
+Then pass the client id as `PERFECT_SUIT_<PROVIDER>_CLIENT_ID` and the secret as a file (`PERFECT_SUIT_<PROVIDER>_CLIENT_SECRET_FILE`). A client id without its secret, or a secret without its id, stops the server at start. For trying it on your computer, register `http://localhost:7848/auth/<provider>/callback` as well: Google and GitHub accept `localhost` addresses over plain HTTP.
+
+How accounts are matched:
+- The provider's own id for the person is what signs them in, so changing their email at Google later doesn't matter.
+- Only an email the provider says is verified is used. Without one (some GitHub and LinkedIn accounts), the sign-in stops and asks them to verify it there.
+- A new provider is linked to an existing account by email only if that account's email was itself proven by a provider. Accounts made with an email and password never had their email checked, so a provider sign-in with the same address is refused and the person is told to sign in with their password and connect the provider in Settings. This stops anyone from making a password account with someone else's address and waiting for them to arrive through Google.
+
 ## Plans and payments
 
 Passes are on by default. Every AI request needs one, and there is no free trial. Without a pass, people can still sign up, read the privacy notice and see the prices, which the front page and the sign-up form show to anyone.
@@ -183,6 +204,7 @@ Price for the worst case: someone who uses the whole allowance every day of thei
 ## Security model
 
 - **Accounts:** scrypt password hashes (per-password salt, parameters stored with the hash), at least 12 characters. Unknown emails take as long to reject as wrong passwords, and both get the same answer.
+- **Provider sign-in:** the OAuth authorization-code flow, run on the server; the browser never holds a provider token, and the tokens are dropped once the server knows who signed in. Each sign-in carries a random `state`, and a PKCE verifier for Google and GitHub, in a ten-minute `HttpOnly` `SameSite=Lax` cookie signed with a key derived from the server secret; a callback is accepted only with that cookie and matching state. Only the provider's id for the person and the verified email are stored. Connecting a provider, adding a first password, or deleting an account without a password needs a sign-in from the last ten minutes. The `/auth/…` routes sit outside `/api/` because the provider's redirect back is a cross-site navigation, which the API refuses.
 - **Sessions:** a random 256-bit token in a `__Host-` cookie that is `HttpOnly`, `Secure` and `SameSite=Strict`. The server stores only an HMAC of the token, so a copy of `auth.db` can't be used to sign in. Changing the password ends every other session.
 - **Requests:** the `Host` must be the public origin's. State-changing requests must carry that `Origin`, must not be cross-site, and must carry the app's own header, which forces a CORS preflight the server never approves. Responses carry a strict Content-Security-Policy (no inline or third-party scripts), `frame-ancestors 'none'`, HSTS, `nosniff` and `no-referrer`.
 - **Isolation:** each account has its own SQLite database and files, opened only for that account's requests, so no query can reach another person's data. Tests check this, along with "every API route needs a session" and "no local-only route exists".

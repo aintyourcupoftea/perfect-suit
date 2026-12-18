@@ -25,6 +25,8 @@ export interface SessionInfo {
   mode: AppMode;
   signup: 'open' | 'invite' | 'closed' | null;
   account: { id: string; email: string } | null;
+  /** Sign-in providers set up on this server (hosted only). */
+  providers?: Array<{ id: string; name: string }>;
   /** Hosted with passes for sale: the plans and their prices, shown before signing in. */
   pricing?: { plans: PlanOffer[]; contact: string | null; /** AI requests each account may make a day. */ dailyAiCalls: number } | null;
 }
@@ -38,7 +40,13 @@ export interface SystemStatus {
   /** Local only: where the data lives on this computer. */
   storage: { dataDir: string; profileDir: string } | null;
   /** Hosted only: the signed-in person, their AI allowance today, and their pass. */
-  account: { email: string; aiCallsToday: number; dailyAiCalls: number; pass: PassState } | null;
+  account: {
+    email: string;
+    aiCallsToday: number;
+    dailyAiCalls: number;
+    pass: PassState;
+    signIn: { password: boolean; connected: Array<{ provider: string; email: string | null }>; available: Array<{ id: string; name: string }> };
+  } | null;
   /** The active profile (a "workspace" on the server) and how many there are. */
   workspace: WorkspaceView & { count: number };
   profile: {

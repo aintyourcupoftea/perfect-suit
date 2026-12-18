@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { formatPrice } from '../../shared/plans.ts';
 import { BrandMark } from '../components/marks.tsx';
-import { ErrorNotice } from '../components/ui.tsx';
+import { ProviderButtons, providerMessage } from '../components/ProviderButtons.tsx';
+import { ErrorNotice, Notice } from '../components/ui.tsx';
 import { api, type SessionInfo } from '../lib/api.ts';
 import { qk } from '../lib/hooks.ts';
 
@@ -23,6 +24,12 @@ export function SignIn({ session, mode: asked }: { session: SessionInfo; mode: '
   const [email, setEmail] = useState(typeof fromLanding === 'string' ? fromLanding : '');
   const [password, setPassword] = useState('');
   const [invite, setInvite] = useState(() => params.get('invite') ?? '');
+  const providers = session.providers ?? [];
+  // A provider sign-in that came back without finishing says why (?auth=code&provider=id).
+  const returned = params.get('auth');
+  const returnedName = providers.find((p) => p.id === params.get('provider'))?.name ?? 'that provider';
+  const message = returned ? providerMessage(returned, returnedName, 'signin') : null;
+  const needsInvite = mode === 'up' && session.signup === 'invite';
   const submit = useMutation({
     mutationFn: () =>
       mode === 'in'
@@ -66,6 +73,20 @@ export function SignIn({ session, mode: asked }: { session: SessionInfo; mode: '
               {signingUp ? 'Your resume, job reports and suits are kept in your account only.' : 'Sign in to pick up where you left off.'}
             </p>
           </header>
+          {message && (
+            <Notice tone={message.tone} title={message.title}>
+              {message.body}
+            </Notice>
+          )}
+          {providers.length > 0 && (
+            <>
+              <ProviderButtons providers={providers} verb="Continue" invite={needsInvite ? invite.trim() : undefined} disabled={needsInvite && !invite.trim()} />
+              {needsInvite && !invite.trim() && <p className="xs faint" style={{ textAlign: 'center', marginTop: 'calc(var(--s-2) * -1)' }}>Enter your invite code below first.</p>}
+              <div className="auth-divider" role="separator">
+                <span>or {signingUp ? 'sign up' : 'sign in'} with email</span>
+              </div>
+            </>
+          )}
           <div className="field">
             <label htmlFor="email">Email</label>
             <input id="email" className="input" type="email" autoComplete={signingUp ? 'email' : 'username'} required value={email} onChange={(e) => setEmail(e.target.value)} />

@@ -11,6 +11,7 @@ import { cleanTmp, resolveDataPaths } from '../storage/paths.ts';
 import { AccountStore } from './accounts.ts';
 import { Billing, PASS_GRACE_MS } from './billing.ts';
 import { DodoPayments, type PaymentProvider } from './dodo.ts';
+import { OAuthClient, PROVIDER_NAMES, type OAuthClientOptions, type ProviderId } from './oauth.ts';
 import { RateLimiter } from './rate-limit.ts';
 import type { HostedSecrets } from './secrets.ts';
 import { TenantAi } from './tenant-ai.ts';
@@ -36,6 +37,8 @@ export interface HostedRuntimeOptions {
   log?: Console;
   /** Tests answer Dodo Payments' API themselves. */
   paymentsFetch?: typeof fetch;
+  /** Tests answer the sign-in providers themselves. */
+  oauthFetch?: typeof fetch;
 }
 
 /**
@@ -52,6 +55,8 @@ export class HostedRuntime {
   readonly limiter = new RateLimiter();
   readonly ai: AiProvider;
   readonly billing: Billing;
+  /** Sign in with Google, GitHub or LinkedIn, for each provider the operator set up. */
+  readonly oauth: OAuthClient;
   private readonly fetcher: SafeFetcher;
   private readonly log: Console;
   private readonly tenants = new Map<string, OpenTenant>();
@@ -65,6 +70,13 @@ export class HostedRuntime {
     mkdirSync(join(config.dataDir, 'users'), { recursive: true, mode: 0o700 });
     cleanTmp(resolveDataPaths(config.dataDir));
     this.accounts = new AccountStore(join(config.dataDir, 'auth.db'), secrets.serverSecret(), { sessionDays: config.hosted.sessionDays });
+    const clients: OAuthClientOptions['clients'] = {};
+    for (const [id, c] of Object.entries(config.hosted.signInWith) as Array<[ProviderId, { clientId: string }]>) {
+      const secret = secrets.oauthSecret(id);
+      if (!secret) throw new Error(`${PROVIDER_NAMES[id]} sign-in has a client id but no client secret.`);
+      clients[id] = { clientId: c.clientId, clientSecret: () => secret };
+    }
+    this.oauth = new OAuthClient({ publicOrigin: config.hosted.publicOrigin, serverSecret: secrets.serverSecret(), clients, fetch: opts.oauthFetch });
     const ai = config.hosted.ai;
     const maxConcurrent = config.maxParallel ?? DEFAULT_MAX_PARALLEL;
     this.ai =

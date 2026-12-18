@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION, displayPath, loadConfig } from './config.ts';
 import { buildApp, buildHostedApp } from './http/app.ts';
+import type { ProviderId } from './hosted/oauth.ts';
 import { HostedRuntime } from './hosted/runtime.ts';
 import { loadHostedSecrets } from './hosted/secrets.ts';
 import { Workspaces } from './workspaces.ts';
@@ -40,7 +41,7 @@ let runtime: HostedRuntime | null = null;
 let workspaces: Workspaces | null = null;
 if (hosted) {
   try {
-    runtime = new HostedRuntime(config, loadHostedSecrets(process.env, true, config.hosted!.ai, { payments: config.hosted!.plans.dodo !== null }));
+    runtime = new HostedRuntime(config, loadHostedSecrets(process.env, true, config.hosted!.ai, { payments: config.hosted!.plans.dodo !== null, signInWith: Object.keys(config.hosted!.signInWith) as ProviderId[] }));
   } catch (err) {
     console.error(`Could not start in hosted mode: ${(err as Error).message}`);
     process.exit(1);
